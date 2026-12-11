@@ -54,7 +54,8 @@ data class Size(val width: Int, val height: Int)
 
 /** Pure pixel and size arithmetic of the ingest pipeline, kept free of Android types so it is unit-testable. */
 object ArtMath {
-    const val STORAGE_CAP_BYTES = 1_500L * 1024 * 1024
+    // LumenDo: 4 GB (Lumen: 1.5 GB), room for the RomM server's videos saved with the art
+    const val STORAGE_CAP_BYTES = 4_096L * 1024 * 1024
     const val MAX_SOURCE_DIMENSION = 8192
 
     /** The largest power of two that still decodes at least [reqWidth] x [reqHeight] (or the whole image if smaller). */

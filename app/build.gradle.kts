@@ -57,7 +57,8 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".dev"
-            versionNameSuffix = "-dev"
+            // LumenDo: the fork build's run number, so an app store (Obtainium) sees each build as newer
+            versionNameSuffix = "-dev" + (providers.gradleProperty("lumenDoBuild").orNull?.let { ".$it" } ?: "")
         }
         release {
             isMinifyEnabled = true

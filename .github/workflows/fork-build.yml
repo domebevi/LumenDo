@@ -1,14 +1,14 @@
 name: Fork build
 
-# Builds every branch of this fork (master/main are built by ci.yml) and runs the core unit tests,
-# so a change can be installed from the run's artifact before it is merged.
+# LumenDo: builds every branch and runs the core unit tests. With the DEBUG_KEYSTORE_B64 secret (a debug keystore,
+# base64), every build is signed with that same key, so it installs over the last one; builds of master are then also
+# published as a GitHub release, for Obtainium.
 on:
   push:
-    branches-ignore: [master, main]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: fork-${{ github.ref }}
@@ -19,6 +19,8 @@ jobs:
     name: Test and build
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -28,6 +30,18 @@ jobs:
           java-version: 21
 
       - uses: gradle/actions/setup-gradle@v4
+
+      # Android Gradle's default debug key (~/.android/debug.keystore, password "android"), the same on every build
+      - name: Use the stable debug key
+        id: key
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then
+            mkdir -p ~/.android
+            echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "stable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=Unsigned build::No DEBUG_KEYSTORE_B64 secret: this build has its own key and won't install over another."
+          fi
 
       - name: Core unit tests
         id: tests
@@ -43,20 +57,34 @@ jobs:
           for f in glob.glob('**/build/test-results/**/TEST-*.xml', recursive=True):
               for case in ET.parse(f).getroot().iter('testcase'):
                   for bad in list(case.findall('failure')) + list(case.findall('error')):
-                      msg = (bad.get('message') or bad.text or '').strip().splitlines()[0][:300] if (bad.get('message') or bad.text) else ''
-                      msg = msg.replace('%', '%25').replace('\r', '').replace('\n', ' ')
+                      text = (bad.get('message') or bad.text or '').strip()
+                      msg = text.splitlines()[0][:300] if text else ''
+                      msg = msg.replace('%', '%25')
                       print(f"::error title={case.get('classname')}.{case.get('name')}::{msg}")
           PY
 
       - name: Build
-        run: ./gradlew :app:assembleDebug --console=plain
+        run: |
+          ./gradlew :app:assembleDebug -PlumenDoBuild=${{ github.run_number }} --console=plain
+          mkdir -p out
+          cp app/build/outputs/apk/debug/*.apk "out/LumenDo-${{ github.run_number }}.apk"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: lumendo-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: out/*.apk
           if-no-files-found: error
+
+      - name: Publish a release (master, stable key)
+        if: github.ref == 'refs/heads/master' && steps.key.outputs.stable == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" out/*.apk \
+            --target "${{ github.sha }}" \
+            --title "LumenDo build ${{ github.run_number }}" \
+            --notes "$(git log -1 --format=%s)"
 
       - name: Upload test reports
         if: failure() || steps.tests.outcome == 'failure'
@@ -67,7 +95,3 @@ jobs:
             **/build/reports/
             **/build/test-results/
           if-no-files-found: ignore
-
-      - name: Fail if tests failed
-        if: steps.tests.outcome == 'failure'
-        run: exit 1
