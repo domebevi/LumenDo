@@ -294,7 +294,8 @@ internal data class CoverStage(val translationX: Float, val alpha: Float)
  */
 internal fun coverStage(staged: Boolean, offsetPx: Float, slidePx: Float, t: Float): CoverStage {
     val k = t.coerceIn(0f, 1f)
-    return if (staged) CoverStage(-offsetPx * k, 1f) else CoverStage(-slidePx * k, 1f - k)
+    // 0f - x, not -x: at rest the shift is +0, not -0
+    return if (staged) CoverStage(0f - offsetPx * k, 1f) else CoverStage(0f - slidePx * k, 1f - k)
 }
 
 /**
