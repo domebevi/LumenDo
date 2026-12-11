@@ -6,6 +6,7 @@ import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameArtwork
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.library.InstallState
+import dev.odinportal.lumen.core.metadata.HttpNotFoundException
 import dev.odinportal.lumen.core.metadata.SealedStorage
 import dev.odinportal.lumen.core.metadata.SecretCipher
 import org.json.JSONArray
@@ -42,6 +43,24 @@ data class RomMRom(
     val multipleFiles: Boolean,
     val coverPath: String?,
 )
+
+/**
+ * A ROM's pictures and videos on the server (`GET /api/roms/{id}`), as server paths ([RomMApi.resourcePath]): RomM's
+ * cover and screenshots, and what its ScreenScraper scan saved when that media is turned on (fanart, logo, video), plus
+ * IGDB's trailer on YouTube.
+ */
+data class RomMArt(
+    val coverPaths: List<String> = emptyList(),
+    val heroPaths: List<String> = emptyList(),
+    val logoPaths: List<String> = emptyList(),
+    val screenshotPaths: List<String> = emptyList(),
+    val videoPath: String? = null,
+    val youtubeId: String? = null,
+    val summary: String? = null,
+) {
+    val isEmpty: Boolean get() =
+        coverPaths.isEmpty() && heroPaths.isEmpty() && logoPaths.isEmpty() && screenshotPaths.isEmpty() && videoPath == null && youtubeId == null
+}
 
 /** Why the server couldn't be used, for the player. */
 class RomMException(message: String) : IOException(message)
@@ -91,6 +110,40 @@ object RomMApi {
         throw RomMException("The server's game list couldn't be read.")
     }
 
+    /** A ROM's art ([RomMArt]) from its detail (RomM 4.x/5.x `DetailedRomSchema`); fields the server lacks are left out. */
+    fun parseArt(json: String): RomMArt = try {
+        val o = JSONObject(json)
+        fun text(obj: JSONObject?, key: String): String? = obj?.optString(key)?.takeIf { it.isNotBlank() && it != "null" }
+        val ss = o.optJSONObject("ss_metadata")
+        val shots = o.optJSONArray("merged_screenshots")
+        RomMArt(
+            coverPaths = listOfNotNull(text(o, "path_cover_large")?.let(::resourcePath)),
+            heroPaths = listOfNotNull(text(ss, "fanart_path")?.let(::resourcePath)),
+            logoPaths = listOfNotNull(text(ss, "logo_path"), text(ss, "wheel_path")).mapNotNull(::resourcePath),
+            screenshotPaths = (0 until (shots?.length() ?: 0)).mapNotNull { i -> shots?.optString(i)?.takeIf { it.isNotBlank() }?.let(::resourcePath) },
+            videoPath = text(o, "path_video")?.let(::resourcePath),
+            youtubeId = text(o, "youtube_video_id")?.takeIf { YOUTUBE_ID.matches(it) },
+            summary = text(o, "summary"),
+        )
+    } catch (e: JSONException) {
+        throw RomMException("The server's game details couldn't be read.")
+    }
+
+    /**
+     * The server path of one of RomM's resource paths: cover and screenshot paths come whole (`/assets/romm/resources/...`),
+     * media paths relative to the resources folder (`roms/12/345/fanart/fanart.png`). Null for a link to another server,
+     * which Lumen doesn't follow.
+     */
+    fun resourcePath(path: String): String? {
+        val p = path.trim()
+        if (p.isEmpty() || p.contains("://") || p.startsWith("//") || p.contains("..")) return null
+        val whole = if (p.startsWith("/")) p else "$RESOURCES/$p"
+        return whole.replace(" ", "%20")
+    }
+
+    private const val RESOURCES = "/assets/romm/resources"
+    private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")
+
     /** Lumen's system for a RomM platform: by its slug, its folder name, or its IGDB slug; null for one Lumen can't play. */
     fun systemFor(platform: RomMPlatform): EmuSystem? =
         Emulation.systemForFolder(platform.fsSlug)
@@ -124,6 +177,11 @@ object RomMApi {
     const val EXTRA_SERVER = "romm.server"
 
     fun isRomM(extras: Map<String, String>): Boolean = extras[EXTRA_ROM_ID] != null
+
+    /** A ROMs-folder game's file name, from its document (`primary:ROMs/ps2/Game.chd` -> `Game.chd`). */
+    fun fileNameOf(extras: Map<String, String>): String? =
+        (extras[EXTRA_FILE] ?: extras[Emulation.EXTRA_DOCUMENT_ID]?.let { id -> id.substringAfterLast('/').substringAfterLast(':') })
+            ?.takeIf { it.isNotBlank() }
 }
 
 /**
@@ -162,6 +220,51 @@ class RomMClient(private val config: RomMConfig) {
         }
     }
 
+    /** A ROM's art ([RomMArt]). */
+    fun art(romId: Int): RomMArt = RomMApi.parseArt(getText("/api/roms/$romId"))
+
+    /** A file on the server ([RomMApi.resourcePath]) of at most [maxBytes]; a missing one is [HttpNotFoundException]. */
+    fun bytes(path: String, maxBytes: Int): ByteArray = request(path) { status, length, body ->
+        if (status == 404 || status == 403) throw HttpNotFoundException(path, status)
+        check(status, path)
+        if (length > maxBytes) throw RomMException("The server's file is too big.")
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(16_384)
+        while (true) {
+            val n = body.read(buffer)
+            if (n < 0) break
+            out.write(buffer, 0, n)
+            if (out.size() > maxBytes) throw RomMException("The server's file is too big.")
+        }
+        out.toByteArray()
+    }
+
+    /** A file on the server saved to [file], at most [maxBytes]; false (and nothing left behind) when it can't be. */
+    fun saveTo(path: String, file: java.io.File, maxBytes: Long): Boolean {
+        val partial = java.io.File(file.parentFile, file.name + ".part")
+        return try {
+            request(path) { status, length, body ->
+                if (status !in 200..299 || length > maxBytes) return@request false
+                var total = 0L
+                partial.outputStream().use { out ->
+                    val buffer = ByteArray(65_536)
+                    while (true) {
+                        val n = body.read(buffer)
+                        if (n < 0) break
+                        total += n
+                        if (total > maxBytes) return@request false
+                        out.write(buffer, 0, n)
+                    }
+                }
+                total > 0 && partial.renameTo(file)
+            }
+        } catch (_: IOException) {
+            false
+        } finally {
+            partial.delete()
+        }
+    }
+
     private fun getText(path: String): String = request(path) { status, _, body ->
         check(status, path)
         String(readAll(body), Charsets.UTF_8)
@@ -192,7 +295,7 @@ class RomMClient(private val config: RomMConfig) {
             val body = if (status in 200..299) connection.inputStream else (connection.errorStream ?: InputStream.nullInputStream())
             return body.use { read(status, connection.contentLengthLong, it) }
         } catch (e: IOException) {
-            if (e is RomMException) throw e
+            if (e is RomMException || e is HttpNotFoundException) throw e
             throw RomMException("The server didn't answer at ${config.address}.")
         } finally {
             connection.disconnect()
@@ -235,7 +338,7 @@ class RomMClient(private val config: RomMConfig) {
                 return read(status, length, body)
             }
         } catch (e: IOException) {
-            if (e is RomMException) throw e
+            if (e is RomMException || e is HttpNotFoundException) throw e
             throw RomMException("The server didn't answer at ${config.address}.")
         }
     }

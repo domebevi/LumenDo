@@ -268,7 +268,7 @@ class AppGraph(private val app: Application) {
         uiSettingsRepository.mediaDownloads.stateIn(mainScope, SharingStarted.Eagerly, null)
     }
     val metadataRepository: SteamMetadataRepository by lazy {
-        SteamMetadataRepository(app, database, libraryRepository, backgroundScope, mediaDownloads, artServerDefault = BuildConfig.ART_SERVER_URL, gameInfoServer = BuildConfig.GAME_INFO_SERVER_URL)
+        SteamMetadataRepository(app, database, libraryRepository, backgroundScope, mediaDownloads, artServerDefault = BuildConfig.ART_SERVER_URL, gameInfoServer = BuildConfig.GAME_INFO_SERVER_URL, serverArt = romm)
     }
     val artworkKeys: SteamGridDbArtworkKeys by lazy { SteamGridDbArtworkKeys(metadataRepository, backgroundScope, BuildConfig.ART_SERVER_URL) }
     val soundPlayer: SoundPoolPlayer by lazy { SoundPoolPlayer(app) }

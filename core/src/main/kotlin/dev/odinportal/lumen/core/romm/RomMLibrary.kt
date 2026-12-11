@@ -6,7 +6,12 @@ import android.provider.DocumentsContract
 import dev.odinportal.lumen.core.diagnostics.LumenLog
 import dev.odinportal.lumen.core.library.DiscoveredGame
 import dev.odinportal.lumen.core.library.Emulation
+import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.library.SafLocation
+import dev.odinportal.lumen.core.db.GameEntity
+import dev.odinportal.lumen.core.metadata.ServerArt
+import dev.odinportal.lumen.core.metadata.ServerArtSource
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +43,7 @@ class RomMLibrary(
     private val context: Context,
     private val store: RomMStore,
     private val clientFor: (RomMConfig) -> RomMClient = ::RomMClient,
-) {
+) : ServerArtSource {
     private val mutable = MutableStateFlow(RomMState())
     val state: StateFlow<RomMState> = mutable.asStateFlow()
     private val lock = Mutex()
@@ -93,15 +98,18 @@ class RomMLibrary(
         val key = serverKey(cfg.address)
         try {
             val client = clientFor(cfg)
+            val seen = HashMap<String, Int>()
             val games = client.platforms().flatMap { platform ->
                 val system = RomMApi.systemFor(platform) ?: return@flatMap emptyList()
                 if (platform.romCount == 0) return@flatMap emptyList()
                 client.roms(platform.id)
+                    .onEach { seen[romKey(system.id, it.fileName)] = it.id }
                     .filter { it.fileName.lowercase() !in localFiles[system.id].orEmpty() }
                     // a game of several files comes as RomM's zip, which only some emulators open: those that list zip
                     .filter { !it.multipleFiles || "zip" in system.extensions }
                     .map { RomMApi.entry(key, it, system, cfg.address) }
             }
+            indexLock.withLock { romIds = seen; romIdsFor = cfg.address }
             mutable.update { it.copy(games = games.size, error = null) }
             games
         } catch (e: IOException) {
@@ -193,6 +201,82 @@ class RomMLibrary(
         }
         return null
     }
+
+    // the server's ROMs by system and file name, for the art of games already in the ROMs folder (LumenDo)
+    private val indexLock = Mutex()
+    private var romIds: Map<String, Int> = emptyMap()
+    private var romIdsFor: String? = null
+
+    private suspend fun romIdFor(cfg: RomMConfig, systemId: String, fileName: String): Int? = indexLock.withLock {
+        if (romIdsFor != cfg.address) {
+            val client = clientFor(cfg)
+            val seen = HashMap<String, Int>()
+            for (platform in client.platforms()) {
+                val system = RomMApi.systemFor(platform) ?: continue
+                if (platform.romCount == 0) continue
+                client.roms(platform.id).forEach { seen[romKey(system.id, it.fileName)] = it.id }
+            }
+            romIds = seen
+            romIdsFor = cfg.address
+        }
+        romIds[romKey(systemId, fileName)]
+    }
+
+    /**
+     * A ROM's art on the server: a RomM entry by its id, a game in the ROMs folder by its system and file name. Null when
+     * the server has none of it or can't be reached (Lumen's own sources then stand in).
+     */
+    override suspend fun art(game: GameEntity): ServerArt? = withContext(Dispatchers.IO) {
+        if (game.source != GameSource.EMULATION.name) return@withContext null
+        val cfg = current() ?: return@withContext null
+        try {
+            val extras = game.launchExtras
+            val romId = extras[RomMApi.EXTRA_ROM_ID]?.toIntOrNull()
+                ?: run {
+                    val system = extras[Emulation.EXTRA_SYSTEM] ?: return@withContext null
+                    val file = RomMApi.fileNameOf(extras) ?: return@withContext null
+                    romIdFor(cfg, system, file)
+                }
+                ?: return@withContext null
+            clientFor(cfg).art(romId).takeUnless { it.isEmpty }?.let { art ->
+                fun url(path: String) = ServerArt.URL_PREFIX + path
+                ServerArt(
+                    coverUrls = art.coverPaths.map(::url),
+                    heroUrls = art.heroPaths.map(::url),
+                    logoUrls = art.logoPaths.map(::url),
+                    screenshotUrls = art.screenshotPaths.map(::url),
+                    videoUrl = art.videoPath?.let(::url),
+                    youtubeId = art.youtubeId,
+                    description = art.summary,
+                )
+            }
+        } catch (e: IOException) {
+            LumenLog.w(TAG, "RomM art unavailable", e.message)
+            null
+        }
+    }
+
+    override suspend fun key(): String? = current()?.address
+
+    override suspend fun bytes(url: String, maxBytes: Int): ByteArray? {
+        if (!ServerArt.isServerUrl(url)) return null
+        val cfg = current() ?: throw RomMException("The RomM server isn't set up any more.")
+        return withContext(Dispatchers.IO) { clientFor(cfg).bytes(url.removePrefix(ServerArt.URL_PREFIX), maxBytes) }
+    }
+
+    override suspend fun saveVideo(url: String, file: File, maxBytes: Long): Boolean {
+        if (!ServerArt.isServerUrl(url)) return false
+        val cfg = current() ?: return false
+        return withContext(Dispatchers.IO) {
+            try {
+                clientFor(cfg).saveTo(url.removePrefix(ServerArt.URL_PREFIX), file, maxBytes)
+            } catch (_: IOException) {
+                false
+            }
+        }
+    }
+
+    private fun romKey(systemId: String, fileName: String) = systemId + "/" + fileName.lowercase()
 
     private fun serverKey(address: String): String =
         MessageDigest.getInstance("SHA-256").digest(address.lowercase().toByteArray()).take(4).joinToString("") { "%02x".format(it) }

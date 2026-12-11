@@ -1,0 +1,49 @@
+package dev.odinportal.lumen.core.metadata
+
+import dev.odinportal.lumen.core.db.GameEntity
+import java.io.File
+
+/**
+ * The player's own game server's art for a ROM (their RomM server, LumenDo): tried before Steam, IGDB and SteamGridDB,
+ * which stay the fallback for whatever it doesn't have. Its pictures and video are named by [ServerArt.URL_PREFIX] URLs
+ * that only this source fetches, with the server's own login and its plain-HTTP rule for a home server.
+ */
+interface ServerArtSource {
+    /** Which server is set up (its address), null for none: when it changes, the ROMs' art is fetched again. */
+    suspend fun key(): String?
+
+    /** [game]'s art on the server; null when it isn't one of the server's games, or the server can't be reached. */
+    suspend fun art(game: GameEntity): ServerArt?
+
+    /** The bytes of [url] when it is one of this source's ([ServerArt.URL_PREFIX]), else null. */
+    suspend fun bytes(url: String, maxBytes: Int): ByteArray?
+
+    /** [url]'s video saved to [file]; false when it isn't this source's or can't be saved. */
+    suspend fun saveVideo(url: String, file: File, maxBytes: Long): Boolean
+}
+
+/** A game's art on the player's server, as [URL_PREFIX] URLs, and IGDB's trailer on YouTube. */
+data class ServerArt(
+    val coverUrls: List<String> = emptyList(),
+    val heroUrls: List<String> = emptyList(),
+    val logoUrls: List<String> = emptyList(),
+    val screenshotUrls: List<String> = emptyList(),
+    val videoUrl: String? = null,
+    val youtubeId: String? = null,
+    val description: String? = null,
+) {
+    /**
+     * [title]'s trailers from the server, best first: its own video (ScreenScraper's, played from the device once saved),
+     * then IGDB's trailer on YouTube. With either, Lumen's own YouTube search isn't needed.
+     */
+    fun trailers(title: String): List<Trailer> = listOfNotNull(
+        videoUrl?.let { Trailer(title = title, posterUri = null, dashUrl = null, hlsUrl = null, mp4Url = it) },
+        youtubeId?.let { Trailer(title = title, posterUri = null, dashUrl = null, hlsUrl = null, mp4Url = null, youtubeId = it) },
+    )
+
+    companion object {
+        const val URL_PREFIX = "lumen-server:"
+
+        fun isServerUrl(url: String?): Boolean = url?.startsWith(URL_PREFIX) == true
+    }
+}

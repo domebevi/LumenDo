@@ -59,6 +59,8 @@ object MetadataProviders {
     const val STEAMGRIDDB = "steamgriddb"
     const val IGDB = "igdb"
     const val LOCAL = "local"
+    /** The player's own game server (LumenDo: RomM). */
+    const val SERVER = "server"
     const val NONE = "none"
 }
 
@@ -100,6 +102,8 @@ class SteamMetadataRepository(
     private val autoIngest: Boolean = true,
     igdbProvider: (MetadataHttp) -> IgdbProvider = { GameInfoRelay(it, ArtServer.normalize(gameInfoServer), clock = clock) },
     trailerSearchProvider: (MetadataHttp) -> TrailerSearch = { YouTubeTrailerSearch(it) },
+    /** The player's own server's art for ROMs (LumenDo: RomM), first; null for none. */
+    private val serverArt: ServerArtSource? = null,
 ) : MetadataRepository {
     private val gameDao = database.gameDao()
     private val metadataDao = database.metadataDao()
@@ -201,6 +205,7 @@ class SteamMetadataRepository(
     init {
         scope.launch(ingestDispatcher) {
             runCatching { refreshArtForNewRules() }.onFailure { if (it is CancellationException) throw it else LumenLog.w(TAG, "Art rules refresh failed", it.message) }
+            runCatching { refreshForServerArt() }.onFailure { if (it is CancellationException) throw it else LumenLog.w(TAG, "Server art refresh failed", it.message) }
             for (signal in wake) if (!offline) drain()
         }
         if (autoIngest) {
@@ -528,6 +533,24 @@ class SteamMetadataRepository(
         stale.forEach { metadataDao.upsert(it.copy(fetchedAtMillis = IngestPolicy.ART_PENDING_FETCHED_AT)) }
         artRoot.mkdirs()
         marker.writeText(ART_RULES.toString())
+        if (stale.isNotEmpty() && wanted() != null) enqueueDue(library.games.value)
+    }
+
+    /**
+     * When the player's server is set up or changed (LumenDo), the ROMs' art is fetched again once, from it first: what
+     * was downloaded before the server stays until each game's turn comes.
+     */
+    private suspend fun refreshForServerArt() {
+        val key = serverArt?.key() ?: return
+        val marker = File(artRoot, SERVER_ART_FILE)
+        if (runCatching { marker.readText().trim() }.getOrNull() == key) return
+        val stale = metadataDao.getAll().filter { row ->
+            row.status != MetadataStatus.ERROR && !row.artEvicted && row.fetchedAtMillis != IngestPolicy.ART_PENDING_FETCHED_AT &&
+                gameDao.get(row.gameId)?.source == dev.odinportal.lumen.core.library.GameSource.EMULATION.name
+        }
+        stale.forEach { metadataDao.upsert(it.copy(fetchedAtMillis = IngestPolicy.ART_PENDING_FETCHED_AT)) }
+        artRoot.mkdirs()
+        marker.writeText(key)
         if (stale.isNotEmpty() && wanted() != null) enqueueDue(library.games.value)
     }
 
@@ -1014,7 +1037,12 @@ class SteamMetadataRepository(
             }
             val current = metadataDao.get(gameId)
             if (wanted.trailers && current != null && isTrailerLookupDue(current, clock())) {
-                refreshYoutubeTrailer(current, title, posters = wanted.gameArt)
+                // the server's trailer (IGDB's, on YouTube) stands: no search replaces it (LumenDo)
+                if (serverArt?.art(game)?.trailers(title)?.isNotEmpty() == true) {
+                    metadataDao.upsert(current.copy(trailerCheckedAt = clock()))
+                } else {
+                    refreshYoutubeTrailer(current, title, posters = wanted.gameArt)
+                }
             }
             return
         }
@@ -1030,8 +1058,11 @@ class SteamMetadataRepository(
             saveMatch(gameId, match)
             collected = collect(match, title, sgdb)
         }
+        // the player's server's art and trailers for a ROM go first, Lumen's own sources fill what it lacks (LumenDo)
+        val fromServer = if (wanted.gameArt || wanted.trailers) serverArt?.art(game) else null
+        if (fromServer != null) collected = withServerArt(collected, fromServer, title, wanted.trailers)
         if (!wanted.gameArt) collected = collected?.withoutImages()
-        var trailerCheckedAt = 0L
+        var trailerCheckedAt = if (wanted.trailers && fromServer?.trailers(title)?.isNotEmpty() == true) clock() else 0L
         if (collected != null && collected.trailers.isEmpty() && wanted.trailers) {
             val lookup = youtubeTrailers(title, existing)
             trailerCheckedAt = lookup.checkedAt
@@ -1174,6 +1205,18 @@ class SteamMetadataRepository(
         return match
     }
 
+    private fun withServerArt(collected: Collected?, server: ServerArt, title: String, trailers: Boolean): Collected {
+        val base = collected ?: Collected(source = MetadataProviders.SERVER)
+        return base.copy(
+            description = base.description ?: server.description,
+            coverUrls = server.coverUrls + base.coverUrls,
+            heroUrls = server.heroUrls + base.heroUrls,
+            logoUrls = server.logoUrls + base.logoUrls,
+            screenshotUrls = server.screenshotUrls.ifEmpty { base.screenshotUrls },
+            trailers = if (trailers) server.trailers(title) + base.trailers else base.trailers,
+        )
+    }
+
     private suspend fun saveMatch(gameId: String, match: Match) {
         val stored = metadataDao.match(gameId)
         if (stored?.manual == true) return
@@ -1281,7 +1324,7 @@ class SteamMetadataRepository(
                 )
                 Uri.fromFile(file).toString()
             }
-            trailer.copy(posterUri = poster)
+            saved.copy(posterUri = poster)
         }
         val current = metadataDao.get(row.gameId) ?: return
         metadataDao.upsert(
@@ -1556,7 +1599,17 @@ class SteamMetadataRepository(
             shot.recycle()
         }
 
-        val trailers = c?.trailers.orEmpty().mapIndexed { index, trailer ->
+        val trailers = c?.trailers.orEmpty().mapIndexedNotNull { index, trailer ->
+            // the server's video, saved with the art so it plays from the device (LumenDo); left out when it can't be
+            val saved = if (ServerArt.isServerUrl(trailer.mp4Url)) {
+                dir.mkdirs()
+                val file = File(dir, "trailer_$index.mp4")
+                if (!(serverArt?.saveVideo(trailer.mp4Url!!, file, MAX_SERVER_VIDEO_BYTES) ?: false)) return@mapIndexedNotNull null
+                bytes += file.length()
+                trailer.copy(mp4Url = Uri.fromFile(file).toString())
+            } else {
+                trailer
+            }
             val poster = trailer.posterUri
                 ?.takeIf { index < MAX_TRAILER_POSTERS }
                 ?.let { optional("Trailer poster") { downloadFirst(listOf(it), Derivative.TRAILER_POSTER) } }
@@ -1716,6 +1769,7 @@ class SteamMetadataRepository(
     private suspend fun fetch(url: String, headers: Map<String, String> = emptyMap(), maxBytes: Int = MetadataHttp.MAX_JSON_BYTES): ByteArray {
         awaitRunnable()
         checkAllowed()
+        if (ServerArt.isServerUrl(url)) return serverArt?.bytes(url, maxBytes) ?: throw HttpNotFoundException(url, 404)
         return http.get(url, headers, maxBytes)
     }
 
@@ -1732,6 +1786,8 @@ class SteamMetadataRepository(
         private const val MAX_SCREENSHOTS = 8
         private const val MAX_FULL_SCREENSHOTS = 8
         private const val MAX_TRAILER_POSTERS = 3
+        // ScreenScraper's normalized videos are a few MB; a bigger one stays on the server (its YouTube trailer plays)
+        private const val MAX_SERVER_VIDEO_BYTES = 80L * 1024 * 1024
         private const val MAX_CANDIDATES = 3
 
         /** SteamGridDB's pictures of a kind that Next art goes through (and Choose shows), best first. */
@@ -1749,6 +1805,7 @@ class SteamMetadataRepository(
         /** The tiles made on the device from art already there ([rebuildTilesLocally]): 3, Selene's (the cover filling the square). */
         private const val TILES_VERSION = "3"
         private const val ART_RULES_FILE = ".art-rules"
+        private const val SERVER_ART_FILE = ".server-art"
 
         fun userAgent(context: Context): String {
             val version = try {
