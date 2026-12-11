@@ -1,7 +1,7 @@
 name: Fork build
 
 # LumenDo: builds every branch and runs the core unit tests. With the DEBUG_KEYSTORE_B64 secret (a debug keystore,
-# base64), every build is signed with that same key, so it installs over the last one; builds of master are then also
+# base64), every build is signed with that same key, so it installs over the last one; builds of main are then also
 # published as a GitHub release, for Obtainium.
 on:
   push:
@@ -76,8 +76,8 @@ jobs:
           path: out/*.apk
           if-no-files-found: error
 
-      - name: Publish a release (master, stable key)
-        if: github.ref == 'refs/heads/master' && steps.key.outputs.stable == 'true'
+      - name: Publish a release (main, stable key)
+        if: github.ref == 'refs/heads/main' && steps.key.outputs.stable == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
