@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -180,6 +181,11 @@ internal fun LibraryContent(
         label = "libraryTrailer",
     )
 
+    // the cover whose trailer is on stage: it glides to the row's start while the others slide out (user, 2026-12-11),
+    // and is kept through the fade back, so it glides home as the row returns
+    val stagedId = remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(boxState) { snapshotFlow { boxState.value?.request?.gameId }.collect { if (it != null) stagedId.value = it } }
+
     Box(Modifier.fillMaxSize()) {
         val backgroundOnly = controller.deps.uiSettings.collectAsStateWithLifecycle().value.homeBackground == dev.odinportal.lumen.core.settings.HomeBackground.BACKGROUND_ONLY
         val artGame = remember(backgroundOnly) { derivedStateOf { if (backgroundOnly) null else settledGame.value } }
@@ -243,7 +249,7 @@ internal fun LibraryContent(
                     LazyRow(
                         state = listState,
                         userScrollEnabled = false,
-                        modifier = Modifier.fillMaxSize().glideHost(focusGlide, fill = false).libraryEdgeFade(listState),
+                        modifier = Modifier.fillMaxSize().glideHost(focusGlide, fill = false).libraryEdgeFade(listState, hold = { videoAlpha.value }),
                         contentPadding = PaddingValues(
                             start = LumenSpacing.LIBRARY_FIRST_COVER_X.su,
                             end = LumenSpacing.LIBRARY_FIRST_COVER_X.su,
@@ -252,7 +258,16 @@ internal fun LibraryContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         items(games, key = { it.id }) { game ->
+                            val slidePx = scale.px(STAGE_SLIDE_SU)
                             CoverCard(
+                                modifier = Modifier.graphicsLayer {
+                                    val t = videoAlpha.value
+                                    if (t == 0f) return@graphicsLayer
+                                    val offset = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == game.id }?.offset ?: 0
+                                    val stage = coverStage(game.id == stagedId.value, offset.toFloat(), slidePx, t)
+                                    translationX = stage.translationX
+                                    alpha = stage.alpha
+                                },
                                 game = game,
                                 focus = focus,
                                 focusKey = HomeKeys.cover(game.id),
@@ -266,6 +281,20 @@ internal fun LibraryContent(
             }
         }
     }
+}
+
+/** How far the covers beside the staged one slide left as they fade out. */
+private const val STAGE_SLIDE_SU = 160f
+
+internal data class CoverStage(val translationX: Float, val alpha: Float)
+
+/**
+ * A cover while a trailer is on stage, [t] from 0 (the row) to 1 (the trailer shown): the staged cover glides from its
+ * place ([offsetPx] from the row's first slot) to that first slot and stays solid; the others slide [slidePx] left and fade.
+ */
+internal fun coverStage(staged: Boolean, offsetPx: Float, slidePx: Float, t: Float): CoverStage {
+    val k = t.coerceIn(0f, 1f)
+    return if (staged) CoverStage(-offsetPx * k, 1f) else CoverStage(-slidePx * k, 1f - k)
 }
 
 /**

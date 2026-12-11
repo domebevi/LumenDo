@@ -26,7 +26,11 @@ internal fun rowEdgeFadeStop(widthPx: Float, edgePx: Float): Float? = if (widthP
  * row's start and end stay solid), the change easing over 220 ms. Drawn as a mask, so only the layer redraws.
  */
 @Composable
-internal fun Modifier.libraryEdgeFade(state: LazyListState): Modifier {
+internal fun Modifier.libraryEdgeFade(
+    state: LazyListState,
+    /** 0 to 1: the fade lifts (a staged cover sits at the row's start while its trailer plays). */
+    hold: () -> Float = { 0f },
+): Modifier {
     val spec = tween<Float>(EDGE_FADE_MILLIS, easing = LumenEasing.CubicOut)
     val left = animateFloatAsState(if (state.canScrollBackward) 1f else 0f, spec, label = "edgeLeft")
     val right = animateFloatAsState(if (state.canScrollForward) 1f else 0f, spec, label = "edgeRight")
@@ -36,8 +40,9 @@ internal fun Modifier.libraryEdgeFade(state: LazyListState): Modifier {
         .drawWithContent {
             drawContent()
             val stop = rowEdgeFadeStop(size.width, edgePx) ?: return@drawWithContent
-            val l = left.value
-            val r = right.value
+            val keep = 1f - hold().coerceIn(0f, 1f)
+            val l = left.value * keep
+            val r = right.value * keep
             if (l == 0f && r == 0f) return@drawWithContent
             drawRect(
                 Brush.horizontalGradient(
