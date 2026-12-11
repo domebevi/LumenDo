@@ -12,6 +12,12 @@ interface ServerArtSource {
     /** Which server is set up (its address), null for none: when it changes, the ROMs' art is fetched again. */
     suspend fun key(): String?
 
+    /**
+     * When the server last changed a game's art (source and launch extras as [GameEntity]'s), from what it last said,
+     * without asking it; null when not known. When this moves, the game's art is fetched again.
+     */
+    fun version(source: String, extras: Map<String, String>): String?
+
     /** [game]'s art on the server; null when it isn't one of the server's games, or the server can't be reached. */
     suspend fun art(game: GameEntity): ServerArt?
 
@@ -45,5 +51,30 @@ data class ServerArt(
         const val URL_PREFIX = "lumen-server:"
 
         fun isServerUrl(url: String?): Boolean = url?.startsWith(URL_PREFIX) == true
+    }
+}
+
+/** Game id to the server version its art was fetched at, in a small JSON file; read once, written on each change. */
+internal class ServerVersions(private val file: File) {
+    private val map: MutableMap<String, String> by lazy {
+        runCatching {
+            val o = org.json.JSONObject(file.readText())
+            o.keys().asSequence().associateWith { o.getString(it) }.toMutableMap()
+        }.getOrDefault(mutableMapOf())
+    }
+
+    @Synchronized
+    fun get(gameId: String): String? = map[gameId]
+
+    @Synchronized
+    fun put(gameId: String, version: String) {
+        if (map[gameId] == version) return
+        map[gameId] = version
+        runCatching {
+            file.parentFile?.mkdirs()
+            val tmp = File(file.parentFile, file.name + ".tmp")
+            tmp.writeText(org.json.JSONObject(map as Map<*, *>).toString())
+            tmp.renameTo(file)
+        }
     }
 }

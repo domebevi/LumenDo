@@ -202,6 +202,9 @@ class SteamMetadataRepository(
     private val trailerSearch: TrailerSearch = trailerSearchProvider(pausingHttp)
     private val steamAppInfo = SteamAppInfoSource(pausingHttp, clock)
 
+    /** Which server version ([ServerArtSource.version]) each game's art was fetched at (LumenDo), kept in the art folder. */
+    private val serverVersions = ServerVersions(File(artRoot, ".server-versions.json"))
+
     init {
         scope.launch(ingestDispatcher) {
             runCatching { refreshArtForNewRules() }.onFailure { if (it is CancellationException) throw it else LumenLog.w(TAG, "Art rules refresh failed", it.message) }
@@ -554,6 +557,19 @@ class SteamMetadataRepository(
         if (stale.isNotEmpty() && wanted() != null) enqueueDue(library.games.value)
     }
 
+    /**
+     * A ROM whose art the player's server changed since it was fetched (LumenDo: RomM's `updated_at` moved), its row
+     * set to fetch again. Only from what the server last said; a game fetched before this was kept is fetched once.
+     */
+    private suspend fun changedOnServer(game: GameEntry, row: MetadataEntity?): Boolean {
+        val source = serverArt ?: return false
+        if (row == null || row.status == MetadataStatus.ERROR || row.artEvicted || row.fetchedAtMillis == IngestPolicy.ART_PENDING_FETCHED_AT) return false
+        val version = source.version(game.source.name, game.launchExtras) ?: return false
+        if (serverVersions.get(game.id) == version) return false
+        metadataDao.upsert(row.copy(fetchedAtMillis = IngestPolicy.ART_PENDING_FETCHED_AT))
+        return true
+    }
+
     private val squarePicksFile get() = File(artRoot, "square-picks.json")
 
     /** Which SteamGridDB square [gameId] shows (0: the best voted), moved on by [nextSquareArt]. */
@@ -825,7 +841,10 @@ class SteamMetadataRepository(
         val room = roomForEvicted()
         val due = games
             .filter { wanted.covers(it) }
-            .filter { isDueFor(rows[it.id], now, wanted, room) || IngestPolicy.isStaleStreamHostApp(it.source.name, it.title, rows[it.id]) }
+            .filter {
+                isDueFor(rows[it.id], now, wanted, room) || IngestPolicy.isStaleStreamHostApp(it.source.name, it.title, rows[it.id]) ||
+                    changedOnServer(it, rows[it.id])
+            }
             .sortedWith(compareByDescending<GameEntry> { it.lastPlayedAtMillis ?: Long.MIN_VALUE })
             .map { it.id }
         // a failure still in its backoff: look again when it ends (only while Lumen stays open)
@@ -1060,6 +1079,7 @@ class SteamMetadataRepository(
         }
         // the player's server's art and trailers for a ROM go first, Lumen's own sources fill what it lacks (LumenDo)
         val fromServer = if (wanted.gameArt || wanted.trailers) serverArt?.art(game) else null
+        serverArt?.version(game.source, game.launchExtras)?.let { serverVersions.put(game.id, it) }
         if (fromServer != null) collected = withServerArt(collected, fromServer, title, wanted.trailers)
         if (!wanted.gameArt) collected = collected?.withoutImages()
         var trailerCheckedAt = if (wanted.trailers && fromServer?.trailers(title)?.isNotEmpty() == true) clock() else 0L

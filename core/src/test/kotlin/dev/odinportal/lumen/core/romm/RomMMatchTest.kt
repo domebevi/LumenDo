@@ -1,0 +1,58 @@
+package dev.odinportal.lumen.core.romm
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The server's ROMs paired with the files already on the device (LumenDo). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class RomMMatchTest {
+    private fun rom(id: Int, file: String, updated: String? = null) =
+        RomMRom(id, file, file, 0, 1, multipleFiles = false, coverPath = null, updatedAt = updated)
+
+    @Test
+    fun aNameLosesItsTagsExtensionAndCase() {
+        assertEquals("ratchet clank", RomMMatch.loose("Ratchet & Clank (USA) (En,Fr) [!].chd"))
+        assertEquals("ratchet clank", RomMMatch.loose("ratchet_clank (Europe).iso"))
+        assertEquals("dr mario", RomMMatch.loose("Dr. Mario"))
+        assertEquals("metroid prime", RomMMatch.loose("Metroid Prime {v1.02}.rvz"))
+    }
+
+    @Test
+    fun theSameFileNamePairsInAnyCase() {
+        assertEquals(mapOf(1 to "game (usa).chd"), RomMMatch.match(listOf(rom(1, "Game (USA).chd")), listOf("game (usa).chd")))
+    }
+
+    @Test
+    fun anotherRegionOrFormatPairsWhenItIsTheOnlyOne() {
+        val matched = RomMMatch.match(
+            listOf(rom(1, "Okami (USA).iso"), rom(2, "Shadow of the Colossus (USA).chd")),
+            listOf("okami (europe) (en,fr,de).chd", "ico (usa).chd"),
+        )
+        assertEquals(mapOf(1 to "okami (europe) (en,fr,de).chd"), matched)
+    }
+
+    @Test
+    fun discsAndRegionalCopiesNeverPairByGuess() {
+        val discs = RomMMatch.match(listOf(rom(1, "Final Fantasy X (Disc 1).chd")), listOf("final fantasy x (disc 1) (eu).chd", "final fantasy x (disc 2) (eu).chd"))
+        assertTrue("two files on the device have its name", discs.isEmpty())
+        val copies = RomMMatch.match(listOf(rom(1, "Okami (USA).iso"), rom(2, "Okami (Europe).iso")), listOf("okami.chd"))
+        assertTrue("two ROMs on the server have its name", copies.isEmpty())
+    }
+
+    @Test
+    fun anExactPairIsNotTakenAgainByAName() {
+        val matched = RomMMatch.match(listOf(rom(1, "Okami (USA).chd"), rom(2, "Okami (Europe).chd")), listOf("okami (usa).chd"))
+        assertEquals(mapOf(1 to "okami (usa).chd"), matched)
+    }
+
+    @Test
+    fun theServersUpdateTimeIsRead() {
+        val (roms, _) = RomMApi.parseRoms("""[{"id":7,"fs_name":"Game.chd","platform_id":1,"updated_at":"2026-12-11T20:00:00Z"}]""")
+        assertEquals("2026-12-11T20:00:00Z", roms.single().updatedAt)
+    }
+}

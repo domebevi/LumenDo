@@ -42,7 +42,42 @@ data class RomMRom(
     val platformId: Int,
     val multipleFiles: Boolean,
     val coverPath: String?,
+    /** When the server last changed the ROM (its `updated_at`): its art is fetched again when this moves (LumenDo). */
+    val updatedAt: String? = null,
 )
+
+/**
+ * Which of the server's ROMs are the files already on the device (LumenDo). The same file name (any case) first; then
+ * the same name without its tags and extension ([loose]: `Game (USA) (En,Fr).chd` and `Game (Europe).iso` are both
+ * `game`), only when one file on each side has it, so discs of one game or regional copies never pair by guess.
+ */
+object RomMMatch {
+    fun loose(fileName: String): String {
+        var name = fileName.trim()
+        val dot = name.lastIndexOf('.')
+        if (dot > 0 && name.length - dot in 2..6 && name.substring(dot + 1).all { it.isLetterOrDigit() }) name = name.substring(0, dot)
+        return name
+            .replace(Regex("""\([^)]*\)|\[[^\]]*\]|\{[^}]*\}"""), " ")
+            .lowercase()
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+    }
+
+    /** The ROMs of one system that are on the device: ROM id to the local file name ([local], as on the device). */
+    fun match(roms: List<RomMRom>, local: Collection<String>): Map<Int, String> {
+        val exact = local.associateBy { it.lowercase() }
+        val matched = HashMap<Int, String>()
+        val left = roms.filter { rom -> exact[rom.fileName.lowercase()]?.also { matched[rom.id] = it } == null }
+        val usedLocal = matched.values.toSet()
+        val localByLoose = local.filter { it !in usedLocal }.groupBy(::loose).filterKeys { it.isNotEmpty() }
+        val romsByLoose = left.groupBy { loose(it.fileName) }
+        for ((key, romsHere) in romsByLoose) {
+            val files = localByLoose[key] ?: continue
+            if (romsHere.size == 1 && files.size == 1) matched[romsHere[0].id] = files[0]
+        }
+        return matched
+    }
+}
 
 /**
  * A ROM's pictures and videos on the server (`GET /api/roms/{id}`), as server paths ([RomMApi.resourcePath]): RomM's
@@ -104,6 +139,7 @@ object RomMApi {
                 platformId = o.optInt("platform_id", -1),
                 multipleFiles = o.optBoolean("has_multiple_files", o.optBoolean("multi", false)),
                 coverPath = o.optString("path_cover_large").takeIf { it.isNotBlank() && it != "null" },
+                updatedAt = o.optString("updated_at").takeIf { it.isNotBlank() && it != "null" },
             )
         } to total
     } catch (e: JSONException) {

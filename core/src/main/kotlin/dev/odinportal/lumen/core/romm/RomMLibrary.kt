@@ -98,18 +98,21 @@ class RomMLibrary(
         val key = serverKey(cfg.address)
         try {
             val client = clientFor(cfg)
-            val seen = HashMap<String, Int>()
+            val seen = RomIndex()
             val games = client.platforms().flatMap { platform ->
                 val system = RomMApi.systemFor(platform) ?: return@flatMap emptyList()
                 if (platform.romCount == 0) return@flatMap emptyList()
-                client.roms(platform.id)
-                    .onEach { seen[romKey(system.id, it.fileName)] = it.id }
-                    .filter { it.fileName.lowercase() !in localFiles[system.id].orEmpty() }
+                val roms = client.roms(platform.id)
+                seen.add(system.id, roms)
+                // on the device already, by file name or (one each side) by name without tags (LumenDo)
+                val local = RomMMatch.match(roms, localFiles[system.id].orEmpty()).keys
+                roms
+                    .filter { it.id !in local }
                     // a game of several files comes as RomM's zip, which only some emulators open: those that list zip
                     .filter { !it.multipleFiles || "zip" in system.extensions }
                     .map { RomMApi.entry(key, it, system, cfg.address) }
             }
-            indexLock.withLock { romIds = seen; romIdsFor = cfg.address }
+            indexLock.withLock { index = seen; indexFor = cfg.address }
             mutable.update { it.copy(games = games.size, error = null) }
             games
         } catch (e: IOException) {
@@ -204,22 +207,56 @@ class RomMLibrary(
 
     // the server's ROMs by system and file name, for the art of games already in the ROMs folder (LumenDo)
     private val indexLock = Mutex()
-    private var romIds: Map<String, Int> = emptyMap()
-    private var romIdsFor: String? = null
+    @Volatile private var index = RomIndex()
+    @Volatile private var indexFor: String? = null
+
+    /** The server's ROMs by system: by file name, by name without tags (when one ROM has it), and when each changed. */
+    private class RomIndex {
+        private val exact = HashMap<String, Int>()
+        private val loose = HashMap<String, Int?>()
+        private val updated = HashMap<Int, String>()
+
+        fun add(systemId: String, roms: List<RomMRom>) {
+            for (rom in roms) {
+                exact["$systemId/${rom.fileName.lowercase()}"] = rom.id
+                val key = "$systemId/${RomMMatch.loose(rom.fileName)}"
+                loose[key] = if (key in loose) null else rom.id
+                rom.updatedAt?.let { updated[rom.id] = it }
+            }
+        }
+
+        fun romId(systemId: String, fileName: String): Int? =
+            exact["$systemId/${fileName.lowercase()}"] ?: loose["$systemId/${RomMMatch.loose(fileName)}"]
+
+        fun updatedAt(romId: Int): String? = updated[romId]
+    }
 
     private suspend fun romIdFor(cfg: RomMConfig, systemId: String, fileName: String): Int? = indexLock.withLock {
-        if (romIdsFor != cfg.address) {
+        if (indexFor != cfg.address) {
             val client = clientFor(cfg)
-            val seen = HashMap<String, Int>()
+            val seen = RomIndex()
             for (platform in client.platforms()) {
                 val system = RomMApi.systemFor(platform) ?: continue
                 if (platform.romCount == 0) continue
-                client.roms(platform.id).forEach { seen[romKey(system.id, it.fileName)] = it.id }
+                seen.add(system.id, client.roms(platform.id))
             }
-            romIds = seen
-            romIdsFor = cfg.address
+            index = seen
+            indexFor = cfg.address
         }
-        romIds[romKey(systemId, fileName)]
+        index.romId(systemId, fileName)
+    }
+
+    private fun knownRomId(extras: Map<String, String>): Int? =
+        extras[RomMApi.EXTRA_ROM_ID]?.toIntOrNull() ?: run {
+            val system = extras[Emulation.EXTRA_SYSTEM] ?: return null
+            val file = RomMApi.fileNameOf(extras) ?: return null
+            index.romId(system, file)
+        }
+
+    /** When the server last changed [extras]' ROM, from the last game list read; null when not known yet. */
+    override fun version(source: String, extras: Map<String, String>): String? {
+        if (source != GameSource.EMULATION.name || indexFor == null) return null
+        return knownRomId(extras)?.let(index::updatedAt)
     }
 
     /**
@@ -275,8 +312,6 @@ class RomMLibrary(
             }
         }
     }
-
-    private fun romKey(systemId: String, fileName: String) = systemId + "/" + fileName.lowercase()
 
     private fun serverKey(address: String): String =
         MessageDigest.getInstance("SHA-256").digest(address.lowercase().toByteArray()).take(4).joinToString("") { "%02x".format(it) }
