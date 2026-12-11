@@ -1324,7 +1324,7 @@ class SteamMetadataRepository(
                 )
                 Uri.fromFile(file).toString()
             }
-            saved.copy(posterUri = poster)
+            trailer.copy(posterUri = poster)
         }
         val current = metadataDao.get(row.gameId) ?: return
         metadataDao.upsert(
@@ -1614,7 +1614,7 @@ class SteamMetadataRepository(
                 ?.takeIf { index < MAX_TRAILER_POSTERS }
                 ?.let { optional("Trailer poster") { downloadFirst(listOf(it), Derivative.TRAILER_POSTER) } }
                 ?.let { write(ArtProcessor.centerCropTo(it, Derivative.TRAILER_POSTER.width, Derivative.TRAILER_POSTER.height), "trailer_$index.webp") }
-            trailer.copy(posterUri = poster)
+            saved.copy(posterUri = poster)
         }
 
         return BuiltArt(
