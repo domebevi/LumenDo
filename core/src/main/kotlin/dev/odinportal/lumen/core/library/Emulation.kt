@@ -75,6 +75,14 @@ object Emulation {
     }
     private val DUCKSTATION = EmulatorLaunch.Saf("com.github.stenzek.duckstation", "com.github.stenzek.duckstation.EmulationActivity", Intent.ACTION_MAIN, "bootPath", clearTask = true)
     private val NETHERSX2 = EmulatorLaunch.Saf("xyz.aethersx2.android", "xyz.aethersx2.android.EmulationActivity", Intent.ACTION_MAIN, "bootPath", clearTask = true)
+
+    // ARMSX2 and its nightly build (installed beside it as com.armsx2.nightly): `com.armsx2.Main` takes the disc's
+    // document URI in the `path` extra, as ARMSX2's own home-screen shortcuts send it (HomeShortcuts.kt, extractLaunchUri)
+    private const val ARMSX2 = "com.armsx2"
+    private const val ARMSX2_NIGHTLY = "com.armsx2.nightly"
+    private val ARMSX2_FAMILY = listOf(ARMSX2, ARMSX2_NIGHTLY).map {
+        EmulatorLaunch.Saf(it, "com.armsx2.Main", Intent.ACTION_VIEW, "path", clearTask = true)
+    }
     private val MELONDS = EmulatorLaunch.Saf("me.magnum.melonds", "me.magnum.melonds.ui.emulator.EmulatorActivity", "me.magnum.melonds.LAUNCH_ROM", "uri")
     private val FLYCAST = EmulatorLaunch.Saf("com.flycast.emulator", "com.flycast.emulator.MainActivity")
     private val AZAHAR = EmulatorLaunch.Saf("org.azahar_emu.azahar", "org.citra.citra_emu.activities.EmulationActivity")
@@ -119,7 +127,7 @@ object Emulation {
         EmuSystem("gc", "GameCube", setOf("gc", "gamecube"), setOf("iso", "gcm", "gcz", "rvz", "ciso"), DOLPHIN, setOf("ngc")),
         EmuSystem("wii", "Wii", setOf("wii"), setOf("iso", "wbfs", "wad", "rvz"), DOLPHIN, setOf("wii")),
         EmuSystem("psx", "PlayStation", setOf("psx", "ps1", "playstation"), setOf("chd", "cue", "pbp", "m3u", "ccd", "iso", "img"), listOf(DUCKSTATION) + retroArch("swanstation"), setOf("ps")),
-        EmuSystem("ps2", "PlayStation 2", setOf("ps2"), setOf("chd", "iso", "cso", "gz"), listOf(NETHERSX2), setOf("ps2")),
+        EmuSystem("ps2", "PlayStation 2", setOf("ps2"), setOf("chd", "iso", "cso", "gz"), listOf(NETHERSX2) + ARMSX2_FAMILY, setOf("ps2")),
         EmuSystem("psp", "PSP", setOf("psp"), setOf("iso", "cso", "pbp", "chd"), PPSSPP + retroArch("ppsspp"), setOf("psp")),
         EmuSystem("megadrive", "Mega Drive", setOf("megadrive", "genesis"), setOf("md", "gen", "smd", "bin"), retroArch("genesis_plus_gx"), setOf("genesis-slash-megadrive")),
         EmuSystem("mastersystem", "Master System", setOf("mastersystem", "sms"), setOf("sms"), retroArch("genesis_plus_gx"), setOf("sms")),
@@ -236,6 +244,8 @@ object Emulation {
         packageName == "org.dolphinemu.dolphinemu" || packageName == "org.mm.jr" -> "Dolphin"
         packageName == "com.github.stenzek.duckstation" -> "DuckStation"
         packageName == "xyz.aethersx2.android" -> "NetherSX2"
+        packageName == ARMSX2 -> "ARMSX2"
+        packageName == ARMSX2_NIGHTLY -> "ARMSX2 Nightly"
         packageName == "me.magnum.melonds" -> "melonDS"
         packageName == "com.flycast.emulator" -> "Flycast"
         packageName == "org.azahar_emu.azahar" -> "Azahar"
