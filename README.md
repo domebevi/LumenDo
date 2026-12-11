@@ -7,6 +7,9 @@ for its features, screenshots and documentation.
 LumenDo is made for one setup (an AYN Odin 2 Portal and a self-hosted RomM server) and is not affiliated with Lumen.
 For Lumen's own issues and releases, go to the original repository.
 
+LumenDo is developed mostly by vibe coding with [Claude](https://claude.ai): changes are written by Claude, then
+built by this repository's workflow and tried on the device. Expect rough edges.
+
 ## What LumenDo adds
 
 - **ARMSX2** (stable and Nightly) as a PlayStation 2 emulator.
