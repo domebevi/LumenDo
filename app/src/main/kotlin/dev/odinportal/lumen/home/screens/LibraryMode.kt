@@ -93,18 +93,19 @@ internal fun libraryLayout(heightSu: Float): LibraryLayout {
     return LibraryLayout(rowTop, COMPACT_LOGO_SLOT, rowFit)
 }
 
-/** The info block at its least: the compact logo slot, the 28 under it, the stat row and the 12 at its foot. */
-private const val COMPACT_INFO_ROOM = 232f
+/** The info block at its least: the compact logo slot, the 28 under it, the genres and the 12 at its foot (LumenDo: no stat row). */
+private const val COMPACT_INFO_ROOM = 280f
 private const val MIN_ROW_FIT = 0.7f
 
 /** The covers then end about 13 su above the hint bar, clear of it even when focused. */
 private const val LIBRARY_ROW_DROP = 28f
-private const val COMPACT_LOGO_SLOT = 136f
+// LumenDo: bigger logos, in the room the figures left (user, 2026-12-12)
+private const val COMPACT_LOGO_SLOT = 200f
 
 private const val LIBRARY_ROW_HEIGHT = 400f
 private const val LIBRARY_INFO_LEFT = 100f
 private const val LIBRARY_INFO_WIDTH = 840f
-private const val LIBRARY_LOGO_MAX_WIDTH = 600f
+private const val LIBRARY_LOGO_MAX_WIDTH = 720f
 internal const val LIBRARY_NAME_TAG = "library:name"
 private const val INFO_HOLD_MILLIS = 120f
 private const val INFO_IN_MILLIS = 420f

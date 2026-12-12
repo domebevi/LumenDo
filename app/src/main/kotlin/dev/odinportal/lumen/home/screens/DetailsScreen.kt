@@ -108,7 +108,11 @@ object DetailsKeys {
 private const val LOGO_MAX_WIDTH = 680f
 private const val TITLE_MAX_WIDTH = 1100f
 /** Selene: band 1 at 720 of 1080; the top block (96 + 604) ends 20 above it. */
-private const val DETAILS_BAND_FROM_FOOT = 360f
+/** LumenDo: the trailer's frame on the game's page, as a share of the screen's width (the Shelf's is smaller). */
+private const val DETAILS_FRAME_WIDTH_SHARE = 0.85f
+
+/** LumenDo: how dark the trailer goes while the page is down in its bands. */
+private const val DETAILS_TRAILER_DIM = 0.7f
 private const val DETAILS_TOP_GAP = 20f
 private const val DETAILS_GLIDE_MILLIS = 320
 private const val DETAILS_FOOT_HEIGHT = 150f
@@ -203,12 +207,17 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
             Lumen.motion.fade(if (trailerShowing) Lumen.motion.libraryTrailerIn else Lumen.motion.libraryArtBack),
             label = "detailsArt",
         )
+        // LumenDo: down in the bands (description, screenshots...) the trailer dims behind them but plays on (user, 2026-12-12)
+        val belowFold = key?.let { it.startsWith("details:media:") || it.startsWith("details:capture:") || it.startsWith("details:more:") } == true
+        val dim by animateFloatAsState(if (belowFold) DETAILS_TRAILER_DIM else 0f, Lumen.motion.fade(DETAILS_GLIDE_MILLIS), label = "detailsDim")
         BackgroundStage(game, Lumen.motion.backdrop, artAlpha = { artAlpha }) {
-            ShelfTrailerFrame(controller, trailer)
             val brushes = Lumen.brushes
             Box(Modifier.fillMaxSize().background(brushes.detailsVignetteLeft))
             Box(Modifier.fillMaxSize().background(brushes.detailsVignetteBottom))
             Box(Modifier.fillMaxSize().background(detailsRadialVignette(Lumen.colors.scrim)))
+            // LumenDo: a bigger frame than the Shelf's, with a softer edge, over the vignettes (it brings its own fade)
+            ShelfTrailerFrame(controller, trailer, widthShare = DETAILS_FRAME_WIDTH_SHARE, maxHeightShare = 1f, soft = true)
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim }.background(Lumen.colors.scrim))
         }
         val shown = game
         if (shown == null) {
@@ -220,11 +229,13 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
         // Selene's page (`GameDetails.xaml`): the top block at (110, 96), 1060 wide; the screenshots band at 720 (360 above
         // the foot), or 20 under the top block when that ends lower (a larger UI size); a foot shade under the hints. Down
         // into a band the page glides up just enough to show it whole above the hints (`DetailsStage.Glide`, 320 ms).
-        val logoSlot = if (scale.viewHeightSu >= 1000f) 180f else 140f
+        // LumenDo: bigger logos (user, 2026-12-12)
+        val logoSlot = if (scale.viewHeightSu >= 1000f) 240f else 200f
         val rise = detailsEntranceRise()
         val bandBottomPx = remember { mutableFloatStateOf(0f) }
         val bandTopPx = remember { mutableFloatStateOf(0f) }
         val mediaHeightPx = remember { mutableFloatStateOf(0f) }
+        val aboutHeightPx = remember { mutableFloatStateOf(0f) }
         val capturesHeightPx = remember { mutableFloatStateOf(0f) }
         val inMedia = key?.startsWith("details:media:") == true
         val inCaptures = key?.startsWith("details:capture:") == true
@@ -238,8 +249,8 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
         }
         // (each band glides up just enough to show itself whole: the screenshots, the captures under them, then more like it)
         val shownBottom = when {
-            inMedia -> bandTopPx.floatValue + mediaHeightPx.floatValue
-            inCaptures -> bandTopPx.floatValue + mediaHeightPx.floatValue + capturesHeightPx.floatValue
+            inMedia -> bandTopPx.floatValue + aboutHeightPx.floatValue + mediaHeightPx.floatValue
+            inCaptures -> bandTopPx.floatValue + aboutHeightPx.floatValue + mediaHeightPx.floatValue + capturesHeightPx.floatValue
             else -> bandBottomPx.floatValue
         }
         val visibleBottomPx = scale.px(scale.viewHeightSu - LumenSpacing.HINT_BAR_HEIGHT - LumenSpacing.S14)
@@ -286,17 +297,24 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
                             StatRow(detailsStats(shown, controller.deps.sourceApps.packageName(shown.entry.source), rememberGameNativeVerdict(controller.deps.gameNativeCompat, shown.id)))
                             achievements?.let { (unlocked, total) -> AchievementsStat(unlocked, total) }
                         }
-                        val genres = shown.meta?.genres.orEmpty()
-                        if (genres.isNotEmpty()) {
-                            Spacer(Modifier.height(LumenSpacing.S22.su))
-                            Row(horizontalArrangement = Arrangement.spacedBy(LumenSpacing.S8.su)) {
-                                genres.take(4).forEach { StatusChip(it, Lumen.colors.ink85) }
-                            }
-                        }
-                        Spacer(Modifier.height(LumenSpacing.S18.su))
-                        DetailsDescription(shown.meta?.description, controller)
                     }
                     Column {
+                        // LumenDo: the genres and the description open the part under the fold, seen going down (user, 2026-12-12)
+                        Column(
+                            Modifier
+                                .padding(start = LumenSpacing.DETAILS_LEFT.su)
+                                .width(LumenSpacing.DETAILS_WIDTH.su)
+                                .onSizeChanged { aboutHeightPx.floatValue = it.height.toFloat() },
+                        ) {
+                            val genres = shown.meta?.genres.orEmpty()
+                            if (genres.isNotEmpty()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(LumenSpacing.S8.su)) {
+                                    genres.take(4).forEach { StatusChip(it, Lumen.colors.ink85) }
+                                }
+                                Spacer(Modifier.height(LumenSpacing.S18.su))
+                            }
+                            DetailsDescription(shown.meta?.description, controller)
+                        }
                         Column(Modifier.onSizeChanged { mediaHeightPx.floatValue = it.height.toFloat() }) {
                             MediaBand(shown, focus) { index -> controller.navigate(Destination.Viewer(shown.id, index + if (shown.trailer != null) 1 else 0)) }
                         }
@@ -326,10 +344,12 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
                 val loose = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
                 val top = measurables[0].measure(loose)
                 val band = measurables[1].measure(loose)
-                val topY = scale.px(LumenSpacing.DETAILS_TOP).roundToInt()
+                // LumenDo: the top block (logo, Play, the figures) sits low, its foot just above the hints, leaving the trailer
+                // the top of the page; the rest starts under the fold (user, 2026-12-12)
+                val topY = maxOf(scale.px(LumenSpacing.DETAILS_TOP).roundToInt(), visibleBottomPx.roundToInt() - top.height)
                 val bandY = maxOf(
                     topY + top.height + scale.px(DETAILS_TOP_GAP).roundToInt(),
-                    scale.px(scale.viewHeightSu - DETAILS_BAND_FROM_FOOT).roundToInt(),
+                    constraints.maxHeight,
                 )
                 bandBottomPx.floatValue = (bandY + band.height).toFloat()
                 bandTopPx.floatValue = bandY.toFloat()

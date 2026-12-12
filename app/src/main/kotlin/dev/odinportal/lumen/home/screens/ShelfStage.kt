@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
@@ -49,17 +50,22 @@ internal const val SHELF_FRAME_WIDTH_SHARE = 0.66f
 /** LumenDo: the frame's height never takes more than this share of the screen (a tall window), so the covers stay clear. */
 internal const val SHELF_FRAME_MAX_HEIGHT_SHARE = 0.7f
 
-/** The art and trailer frame in su ([SHELF_FRAME_WIDTH_SHARE] of the width, 16:9, capped in height). */
-internal fun shelfFrameSize(viewWidthSu: Float, viewHeightSu: Float): Pair<Float, Float> {
-    val width = viewWidthSu * SHELF_FRAME_WIDTH_SHARE
-    val height = minOf(width * 9f / 16f, viewHeightSu * SHELF_FRAME_MAX_HEIGHT_SHARE)
+/** The art and trailer frame in su ([widthShare] of the width, 16:9, capped in height). */
+internal fun shelfFrameSize(
+    viewWidthSu: Float,
+    viewHeightSu: Float,
+    widthShare: Float = SHELF_FRAME_WIDTH_SHARE,
+    maxHeightShare: Float = SHELF_FRAME_MAX_HEIGHT_SHARE,
+): Pair<Float, Float> {
+    val width = viewWidthSu * widthShare
+    val height = minOf(width * 9f / 16f, viewHeightSu * maxHeightShare)
     return width to height
 }
 
 @Composable
-internal fun Modifier.shelfFrame(): Modifier {
+internal fun Modifier.shelfFrame(widthShare: Float = SHELF_FRAME_WIDTH_SHARE, maxHeightShare: Float = SHELF_FRAME_MAX_HEIGHT_SHARE): Modifier {
     val scale = Lumen.scale
-    val (width, height) = shelfFrameSize(scale.viewWidthSu, scale.viewHeightSu)
+    val (width, height) = shelfFrameSize(scale.viewWidthSu, scale.viewHeightSu, widthShare, maxHeightShare)
     return size(width.su, height.su)
 }
 
@@ -72,6 +78,21 @@ internal fun Modifier.trailerMasked(mask: ImageBitmap?): Modifier = this
         drawContent()
         drawImage(m, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), blendMode = BlendMode.DstIn)
     }
+
+/**
+ * LumenDo's softer edge for the game's page (user, 2026-12-12): solid over most of the frame, dissolving only over the
+ * last [SOFT_FADE_LEFT] on the left and [SOFT_FADE_BOTTOM] at the foot (Selene's mask fades about twice as far).
+ */
+internal fun Modifier.softFrameFade(): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(Brush.horizontalGradient(0f to Color.Transparent, SOFT_FADE_LEFT to Color.Black), blendMode = BlendMode.DstIn)
+        drawRect(Brush.verticalGradient(1f - SOFT_FADE_BOTTOM to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+    }
+
+internal const val SOFT_FADE_LEFT = 0.24f
+internal const val SOFT_FADE_BOTTOM = 0.26f
 
 /** The game's trailer in the frame: what plays and how far it has faded in (0 to 1). */
 internal class ShelfTrailer(val playing: State<TrailerState.Playing?>, val alpha: State<Float>)
@@ -112,7 +133,14 @@ internal fun rememberShelfTrailer(controller: ShellController, game: GameView?, 
 
 /** The trailer's frame at the top right, masked like the Shelf's art; it stays while the video fades out (Selene's 250 ms). */
 @Composable
-internal fun BoxScope.ShelfTrailerFrame(controller: ShellController, trailer: ShelfTrailer) {
+internal fun BoxScope.ShelfTrailerFrame(
+    controller: ShellController,
+    trailer: ShelfTrailer,
+    widthShare: Float = SHELF_FRAME_WIDTH_SHARE,
+    maxHeightShare: Float = SHELF_FRAME_MAX_HEIGHT_SHARE,
+    /** The softer edge ([softFrameFade]) instead of Selene's mask. */
+    soft: Boolean = false,
+) {
     // the state first: the player is a plain field, made with the first trailer, so reading it alone would never recompose
     val shown by remember(trailer) { derivedStateOf { trailer.playing.value != null || trailer.alpha.value > 0f } }
     if (!shown) return
@@ -121,9 +149,9 @@ internal fun BoxScope.ShelfTrailerFrame(controller: ShellController, trailer: Sh
     Box(
         Modifier
             .align(Alignment.TopEnd)
-            .shelfFrame()
+            .shelfFrame(widthShare, maxHeightShare)
             .graphicsLayer { alpha = trailer.alpha.value }
-            .trailerMasked(mask)
+            .let { if (soft) it.softFrameFade() else it.trailerMasked(mask) }
             .background(Color.Black)
             .testTag(SHELF_TRAILER_TAG),
     ) {
