@@ -299,8 +299,9 @@ internal fun coverStage(staged: Boolean, offsetPx: Float, slidePx: Float, t: Flo
 }
 
 /**
- * Collection background (`Main.xaml:41-74`): the settled game's art with Selene's bottom and left shades, and the
- * 1422x800 trailer box at the top right, faded in from the left and out toward the bottom, over the art.
+ * Collection background (`Main.xaml:41-74`). LumenDo: the settled game's art and its trailer share one frame at the top
+ * right ([shelfFrame]), under Selene's trailer mask, so neither runs under the logo or the covers; a deep shade at the foot
+ * keeps the covers on black and hides the frame's lower edge.
  */
 @Composable
 private fun LibraryBackdrop(
@@ -311,9 +312,7 @@ private fun LibraryBackdrop(
 ) {
     val motion = Lumen.motion
     val game = settledGame.value
-    // The art steps aside to black while the trailer plays (`LibraryStage.Fade`): a 1422 x 800 box at the top right,
-    // masked by Selene's TrailerMask.png, under Selene's two library shades (`Main.xaml` SeleneLibraryShadeBottom and
-    // SeleneLibraryShadeArt), which keep the logo side, the top and the foot dark over the trailer as over the art.
+    // The art steps aside to black while the trailer plays (`LibraryStage.Fade`), in the same frame
     val showing = boxState.value?.showingFrames == true
     val artAlpha by animateFloatAsState(
         if (showing) 0f else 1f,
@@ -321,30 +320,21 @@ private fun LibraryBackdrop(
         label = "libraryArt",
     )
     Box(Modifier.fillMaxSize()) {
-        BackgroundStage(game, motion.artCrossfadeLibrary, artAlpha = { artAlpha })
+        val mask = dev.odinportal.lumen.home.ui.rememberTrailerMask()
+        Box(Modifier.align(Alignment.TopEnd).shelfFrame().trailerMasked(mask)) {
+            BackgroundStage(game, motion.artCrossfadeLibrary, artAlpha = { artAlpha })
+        }
         val player = controller.trailers.player
         // Selene's LibraryStage.Stop: a move fades the video out over 250 ms (its box stays until then) while the art comes
         // back; the box is never cut to black at once
         val boxShown by remember { derivedStateOf { boxState.value != null || videoAlpha.value > 0f } }
         if (player != null && boxShown) {
-            val mask = dev.odinportal.lumen.home.ui.rememberTrailerMask()
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .size(LumenSpacing.LIBRARY_TRAILER_WIDTH.su, LumenSpacing.LIBRARY_TRAILER_HEIGHT.su)
-                    .graphicsLayer {
-                        alpha = videoAlpha.value
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    }
-                    .drawWithContent {
-                        val trailerMask = mask ?: return@drawWithContent
-                        drawContent()
-                        drawImage(
-                            trailerMask,
-                            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    }
+                    .shelfFrame()
+                    .graphicsLayer { alpha = videoAlpha.value }
+                    .trailerMasked(mask)
                     .background(Color.Black)
                     .testTag(LIBRARY_TRAILER_TAG),
             ) {
@@ -352,12 +342,11 @@ private fun LibraryBackdrop(
             }
         }
         val scrim = Lumen.colors.scrim
-        val shadeBottom = Lumen.colors.let { colors -> remember(colors) { libraryShadeBottom(colors) } }
-        // Selene's Background shade setting takes both shades down with it (`Contrast.Apply`)
+        val shadeBottom = Lumen.colors.let { colors -> remember(colors) { shelfShadeBottom(colors) } }
+        // Selene's Background shade setting takes the shades down with it (`Contrast.Apply`)
         val shadePercent = controller.deps.uiSettings.collectAsStateWithLifecycle().value.spotlight.backgroundShade
         val shade by animateFloatAsState(Lumen.colors.artShadeShare(shadePercent.coerceIn(0, 100) / 100f), motion.fade(motion.shade), label = "libraryShade")
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = shade }.background(shadeBottom))
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = shade }.background(Lumen.brushes.libraryShadeLeft))
         // Spotlight's top vignette (user, 2026-12-05): the top bar sits on the same eased shade in both modes, deeper over
         // brighter art, and following the Background shade setting like the others
         val topShade by animateFloatAsState(shadeStrength(game?.heroBrightness), motion.fade(motion.shade), label = "libraryTopShade")
@@ -369,16 +358,47 @@ private fun LibraryBackdrop(
     }
 }
 
-/** `SeleneLibraryShadeBottom`, top to bottom: #50 at the top, #20 at 6 %, clear from 18 % to 52 %, #50 / #90 / #F0 at the foot. */
-private fun libraryShadeBottom(colors: LumenColors): Brush = Brush.verticalGradient(
-    0f to colors.scrimAt(0x50 / 255f),
-    0.06f to colors.scrimAt(0x20 / 255f),
-    0.18f to colors.scrimAt(0f),
-    0.52f to colors.scrimAt(0f),
-    0.74f to colors.scrimAt(0x50 / 255f),
-    0.88f to colors.scrimAt(0x90 / 255f),
-    1f to colors.scrimAt(0xF0 / 255f),
+/** LumenDo: the art and trailer frame's width, as a share of the screen's; 16:9, at the top right. */
+internal const val SHELF_FRAME_WIDTH_SHARE = 0.66f
+
+/** LumenDo: the frame's height never takes more than this share of the screen (a tall window), so the covers stay clear. */
+internal const val SHELF_FRAME_MAX_HEIGHT_SHARE = 0.7f
+
+/** The art and trailer frame in su ([SHELF_FRAME_WIDTH_SHARE] of the width, 16:9, capped in height). */
+internal fun shelfFrameSize(viewWidthSu: Float, viewHeightSu: Float): Pair<Float, Float> {
+    val width = viewWidthSu * SHELF_FRAME_WIDTH_SHARE
+    val height = minOf(width * 9f / 16f, viewHeightSu * SHELF_FRAME_MAX_HEIGHT_SHARE)
+    return width to height
+}
+
+@Composable
+internal fun Modifier.shelfFrame(): Modifier {
+    val scale = Lumen.scale
+    val (width, height) = shelfFrameSize(scale.viewWidthSu, scale.viewHeightSu)
+    return size(width.su, height.su)
+}
+
+/** Selene's TrailerMask.png over the content: solid at the top right, dissolving to the left and toward the foot. */
+internal fun Modifier.trailerMasked(mask: androidx.compose.ui.graphics.ImageBitmap?): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        // (no mask yet: nothing rather than a hard-edged frame, for the moment it is read)
+        val m = mask ?: return@drawWithContent
+        drawContent()
+        drawImage(m, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), blendMode = BlendMode.DstIn)
+    }
+
+/** LumenDo's foot shade: clear over the upper part, then deepening to black behind the covers, solid at the foot. */
+private fun shelfShadeBottom(colors: LumenColors): Brush = Brush.verticalGradient(
+    0f to colors.scrimAt(0f),
+    SHELF_SHADE_CLEAR_UNTIL to colors.scrimAt(0f),
+    0.52f to colors.scrimAt(0x80 / 255f),
+    0.62f to colors.scrimAt(0xD8 / 255f),
+    0.72f to colors.scrimAt(0xF8 / 255f),
+    1f to colors.scrimAt(1f),
 )
+
+private const val SHELF_SHADE_CLEAR_UNTIL = 0.38f
 
 /**
  * Collection info block (`Main.xaml:78-188`): on the left (the user's choice over Selene's centring), the logo (or name), the stat row 28 under it and
