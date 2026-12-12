@@ -97,7 +97,16 @@ internal fun Modifier.softFrameFade(): Modifier = this
         // a circle of radius h around the top-right corner, stretched sideways to w: the ellipse with the frame's radii
         withTransform({ scale(w / h, 1f, pivot = Offset(w, 0f)) }) {
             drawRect(
-                Brush.radialGradient(0f to Color.Black, SOFT_FADE_SOLID to Color.Black, 1f to Color.Transparent, center = Offset(w, 0f), radius = h),
+                Brush.radialGradient(
+                    0f to Color.Black,
+                    SOFT_FADE_SOLID to Color.Black,
+                    // eased: slow to start, slow to end (user, 2026-12-12: the edge read as too sharp)
+                    SOFT_FADE_SOLID + (1f - SOFT_FADE_SOLID) * 0.35f to Color.Black.copy(alpha = 0.78f),
+                    SOFT_FADE_SOLID + (1f - SOFT_FADE_SOLID) * 0.7f to Color.Black.copy(alpha = 0.3f),
+                    1f to Color.Transparent,
+                    center = Offset(w, 0f),
+                    radius = h,
+                ),
                 topLeft = Offset(w - h, 0f),
                 size = Size(h, h),
                 blendMode = BlendMode.DstIn,
@@ -106,7 +115,7 @@ internal fun Modifier.softFrameFade(): Modifier = this
     }
 
 /** How far out from the frame's top-right corner the soft edge stays solid, as a share of the way to its edges. */
-internal const val SOFT_FADE_SOLID = 0.68f
+internal const val SOFT_FADE_SOLID = 0.42f
 
 /** The game's trailer in the frame: what plays and how far it has faded in (0 to 1). */
 internal class ShelfTrailer(val playing: State<TrailerState.Playing?>, val alpha: State<Float>)

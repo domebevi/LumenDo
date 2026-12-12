@@ -25,7 +25,7 @@ class ShelfFrameTest {
     @Test
     fun theGamesPageFrameIsBiggerAndStaysSixteenByNine() {
         val (shelfWidth, _) = shelfFrameSize(1536f, 864f)
-        val (width, height) = shelfFrameSize(1536f, 864f, widthShare = 0.85f, maxHeightShare = 1f)
+        val (width, height) = shelfFrameSize(1536f, 864f, widthShare = 1f, maxHeightShare = 1f)
         assertTrue(width > shelfWidth)
         assertEquals(width * 9f / 16f, height, 0.01f)
         assertTrue(height <= 864f)

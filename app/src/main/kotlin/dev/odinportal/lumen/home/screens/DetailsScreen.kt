@@ -109,7 +109,7 @@ private const val LOGO_MAX_WIDTH = 680f
 private const val TITLE_MAX_WIDTH = 1100f
 /** Selene: band 1 at 720 of 1080; the top block (96 + 604) ends 20 above it. */
 /** LumenDo: the trailer's frame on the game's page, as a share of the screen's width (the Shelf's is smaller). */
-private const val DETAILS_FRAME_WIDTH_SHARE = 0.85f
+private const val DETAILS_FRAME_WIDTH_SHARE = 1f
 
 /** LumenDo: how dark the trailer goes while the page is down in its bands. */
 private const val DETAILS_TRAILER_DIM = 0.7f
@@ -168,10 +168,19 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
     // LumenDo: the achievements themselves, for the band of icons; the figures come from them
     val trophies by detailsAchievements(controller, gameId)
     val achievements = trophies?.let { list -> list.count { it.unlocked } to list.size }
+    // the achievement whose card is up (the achievements screen's own), over the page; B or A closes it
+    var trophyCard by remember { mutableStateOf<dev.odinportal.lumen.core.steam.GameAchievement?>(null) }
     val songGame = game?.let { SongGame(it.id, it.title, listOfNotNull(it.meta?.developer, it.meta?.publisher)) }
     LaunchedEffect(songGame) { controller.music.select(songGame) }
 
     ScreenInput(controller, entry) { action, _ ->
+        if (trophyCard != null) {
+            if (action == InputAction.BACK || action == InputAction.CONFIRM) {
+                controller.sounds.play(dev.odinportal.lumen.home.sound.UiSound.BACK)
+                trophyCard = null
+            }
+            return@ScreenInput true
+        }
         when (action) {
             InputAction.CONFIRM -> focus.activateFocused() || run { game?.let { controller.launch(it.entry) }; true }
             // Selene's Y: the game's achievements, when there are some to show (the hint says so)
@@ -186,12 +195,13 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
         controller,
         entry,
         HintSet(
-            left = listOf(Hint(InputAction.BACK, "Back")),
-            right = (if (game != null && achievements != null) listOf(Hint(InputAction.ALT, "Achievements")) else emptyList()) + when {
+            left = listOf(Hint(InputAction.BACK, if (trophyCard != null) "Close" else "Back")),
+            right = if (trophyCard != null) emptyList() else (if (game != null && achievements != null) listOf(Hint(InputAction.ALT, "Achievements")) else emptyList()) + when {
                 game == null -> emptyList()
                 key == null || key == DetailsKeys.PLAY ->
                     listOf(Hint(InputAction.CONFIRM, game?.entry?.takeIf { !controller.isRunning(it) }?.let { if (it.hostOffline) PC_OFFLINE else if (it.installState == dev.odinportal.lumen.core.library.InstallState.NOT_INSTALLED) "Install" else null } ?: "Play"))
                 key.startsWith("details:media:") -> listOf(Hint(InputAction.CONFIRM, "View"))
+                key.startsWith(DETAILS_TROPHY_PREFIX) -> listOf(Hint(InputAction.CONFIRM, "Open"))
                 else -> listOf(Hint(InputAction.CONFIRM, "Select"))
             },
         ),
@@ -334,8 +344,12 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
                         Column(Modifier.onSizeChanged { mediaHeightPx.floatValue = it.height.toFloat() }) {
                             MediaBand(shown, focus) { index -> controller.navigate(Destination.Viewer(shown.id, index + if (shown.trailer != null) 1 else 0)) }
                         }
-                        Column(Modifier.bandVeil(below = zone < 2).onSizeChanged { trophiesHeightPx.floatValue = it.height.toFloat() }) {
-                            TrophiesBand(trophies, focus) { controller.navigate(Destination.Achievements(gameId)) }
+                        // in full view, as the screenshots are (user, 2026-12-12): no veil
+                        Column(Modifier.onSizeChanged { trophiesHeightPx.floatValue = it.height.toFloat() }) {
+                            TrophiesBand(trophies, focus) { item ->
+                                controller.sounds.play(dev.odinportal.lumen.home.sound.UiSound.CONFIRM)
+                                trophyCard = item
+                            }
                         }
                         Column(Modifier.bandVeil(below = zone < 3).onSizeChanged { capturesHeightPx.floatValue = it.height.toFloat() }) {
                             CapturesBand(controller, shown, focus)
@@ -372,6 +386,8 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
                     .background(detailsFoot(Lumen.colors)),
             )
         }
+        // LumenDo: an achievement's card from the band, the achievements screen's own (user, 2026-12-12)
+        trophyCard?.let { AchievementDetail(it, revealed = emptyList()) }
     }
 }
 
@@ -479,10 +495,14 @@ internal fun trophyBandOrder(items: List<dev.odinportal.lumen.core.steam.GameAch
 
 /**
  * LumenDo's Achievements band (user, 2026-12-12): the game's achievement icons in a row like the screenshots, unlocked
- * first; a locked one is grey and dim, a hidden locked one shows no icon. A opens the achievements screen.
+ * first; a locked one grey, as on the achievements screen. A shows its card, as that screen does (user, 2026-12-12).
  */
 @Composable
-private fun TrophiesBand(items: List<dev.odinportal.lumen.core.steam.GameAchievement>?, focus: ScreenFocus, onOpen: () -> Unit) {
+private fun TrophiesBand(
+    items: List<dev.odinportal.lumen.core.steam.GameAchievement>?,
+    focus: ScreenFocus,
+    onOpen: (dev.odinportal.lumen.core.steam.GameAchievement) -> Unit,
+) {
     if (items.isNullOrEmpty()) return
     val shown = remember(items) { trophyBandOrder(items).take(DETAILS_MAX_TROPHIES) }
     val type = Lumen.typography
@@ -498,16 +518,19 @@ private fun TrophiesBand(items: List<dev.odinportal.lumen.core.steam.GameAchieve
         ) {
             itemsIndexed(shown, key = { index, item -> "$index:${item.info.apiName}" }) { index, item ->
                 val secret = item.info.hidden && !item.unlocked
-                MediaTile(
-                    model = if (secret) null else if (item.unlocked) item.info.iconUrl else item.info.iconGrayUrl ?: item.info.iconUrl,
-                    widthSu = DETAILS_TROPHY_SIZE,
-                    heightSu = DETAILS_TROPHY_SIZE,
-                    focus = focus,
-                    focusKey = DETAILS_TROPHY_PREFIX + index,
-                    onActivate = onOpen,
-                    focusScale = 1.08f,
-                ) {
-                    if (!item.unlocked) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                Rising(delayMillis = index.coerceAtMost(8) * 40, fromSu = 10f, millis = 240) {
+                    // the achievements screen's own icon: in colour once unlocked, grey until then
+                    MediaTile(
+                        model = null,
+                        widthSu = DETAILS_TROPHY_SIZE,
+                        heightSu = DETAILS_TROPHY_SIZE,
+                        focus = focus,
+                        focusKey = DETAILS_TROPHY_PREFIX + index,
+                        onActivate = { onOpen(item) },
+                        focusScale = 1.08f,
+                    ) {
+                        AchievementIcon(item, secret, DETAILS_TROPHY_SIZE)
+                    }
                 }
             }
         }

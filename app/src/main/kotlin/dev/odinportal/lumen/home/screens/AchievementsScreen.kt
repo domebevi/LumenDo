@@ -790,7 +790,7 @@ private fun GradeLine(item: GameAchievement, sizeSu: Float) {
 
 /** One achievement large over a dimmed list: icon 168, name, words, grade, when, how rare. */
 @Composable
-private fun AchievementDetail(item: GameAchievement, revealed: List<String>) {
+internal fun AchievementDetail(item: GameAchievement, revealed: List<String>) {
     val colors = Lumen.colors
     val type = Lumen.typography
     val secret = item.info.hidden && !item.unlocked && item.info.apiName !in revealed
