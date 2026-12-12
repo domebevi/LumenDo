@@ -194,7 +194,17 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
     val dispatch = LocalInputDispatch.current
     // touch: a drag up or down the page is Up / Down (Play, then each band), so the page glides as for the D-pad
     Box(Modifier.fillMaxSize().swipeSteps(horizontal = false, stepPx = scale.px(PAGE_SWIPE_SU)) { dispatch(if (it > 0) InputAction.DOWN else InputAction.UP) }) {
-        BackgroundStage(game, Lumen.motion.backdrop) {
+        // LumenDo: the game's trailer plays here, in the Shelf's frame, with its song (user, 2026-12-12); the art steps
+        // aside to black while it shows, as it did on the Shelf
+        val trailer = rememberShelfTrailer(controller, game, active = controller.navigator.current === entry)
+        val trailerShowing = trailer.playing.value?.showingFrames == true
+        val artAlpha by animateFloatAsState(
+            if (trailerShowing) 0f else 1f,
+            Lumen.motion.fade(if (trailerShowing) Lumen.motion.libraryTrailerIn else Lumen.motion.libraryArtBack),
+            label = "detailsArt",
+        )
+        BackgroundStage(game, Lumen.motion.backdrop, artAlpha = { artAlpha }) {
+            ShelfTrailerFrame(controller, trailer)
             val brushes = Lumen.brushes
             Box(Modifier.fillMaxSize().background(brushes.detailsVignetteLeft))
             Box(Modifier.fillMaxSize().background(brushes.detailsVignetteBottom))

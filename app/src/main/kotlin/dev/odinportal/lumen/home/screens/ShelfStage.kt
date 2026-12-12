@@ -1,0 +1,131 @@
+package dev.odinportal.lumen.home.screens
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.odinportal.lumen.home.media.TrailerRequest
+import dev.odinportal.lumen.home.media.TrailerSlot
+import dev.odinportal.lumen.home.media.TrailerState
+import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.theme.Lumen
+import dev.odinportal.lumen.home.theme.su
+import dev.odinportal.lumen.home.ui.GameView
+import dev.odinportal.lumen.home.ui.LocalSnapshotRender
+import dev.odinportal.lumen.home.ui.rememberTrailerMask
+import kotlin.math.roundToInt
+
+/*
+ * LumenDo: the Shelf's stage. The game's art sits in a frame at the top right of the home, and its trailer plays in the
+ * same frame on the game's page (Details), with its song, after the trailer delay (user, 2026-12-12).
+ */
+
+internal const val SHELF_TRAILER_TAG = "shelf:trailer"
+
+/** LumenDo: the art and trailer frame's width, as a share of the screen's; 16:9, at the top right. */
+internal const val SHELF_FRAME_WIDTH_SHARE = 0.66f
+
+/** LumenDo: the frame's height never takes more than this share of the screen (a tall window), so the covers stay clear. */
+internal const val SHELF_FRAME_MAX_HEIGHT_SHARE = 0.7f
+
+/** The art and trailer frame in su ([SHELF_FRAME_WIDTH_SHARE] of the width, 16:9, capped in height). */
+internal fun shelfFrameSize(viewWidthSu: Float, viewHeightSu: Float): Pair<Float, Float> {
+    val width = viewWidthSu * SHELF_FRAME_WIDTH_SHARE
+    val height = minOf(width * 9f / 16f, viewHeightSu * SHELF_FRAME_MAX_HEIGHT_SHARE)
+    return width to height
+}
+
+@Composable
+internal fun Modifier.shelfFrame(): Modifier {
+    val scale = Lumen.scale
+    val (width, height) = shelfFrameSize(scale.viewWidthSu, scale.viewHeightSu)
+    return size(width.su, height.su)
+}
+
+/** Selene's TrailerMask.png over the content: solid at the top right, dissolving to the left and toward the foot. */
+internal fun Modifier.trailerMasked(mask: ImageBitmap?): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        // (no mask yet: nothing rather than a hard-edged frame, for the moment it is read)
+        val m = mask ?: return@drawWithContent
+        drawContent()
+        drawImage(m, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), blendMode = BlendMode.DstIn)
+    }
+
+/** The game's trailer in the frame: what plays and how far it has faded in (0 to 1). */
+internal class ShelfTrailer(val playing: State<TrailerState.Playing?>, val alpha: State<Float>)
+
+/**
+ * Asks for [game]'s trailer while [active] (the page is on top: the viewer's own trailer takes over above it and hands
+ * back when it closes). Off with Settings' Play trailers or the Shelf's Trailers switch.
+ */
+@Composable
+internal fun rememberShelfTrailer(controller: ShellController, game: GameView?, active: Boolean): ShelfTrailer {
+    val motion = Lumen.motion
+    val owner = remember { Any() }
+    val offstage = LocalSnapshotRender.current
+    val ui = controller.deps.uiSettings.collectAsStateWithLifecycle().value
+    val trailersOn = ui.playTrailers && ui.library.trailers
+    val gameId = game?.id
+    val source = game?.trailer
+    LaunchedEffect(controller, gameId, source, trailersOn, active) {
+        if (offstage) return@LaunchedEffect
+        val wanted = if (trailersOn && active && gameId != null && source != null) TrailerRequest(TrailerSlot.LIBRARY_BOX, gameId, source) else null
+        controller.trailers.request(owner, wanted)
+    }
+    DisposableEffect(controller, owner) { onDispose { controller.trailers.clear(owner) } }
+    val currentId = rememberUpdatedState(gameId)
+    val playing = remember(controller) {
+        derivedStateOf {
+            (controller.trailers.state as? TrailerState.Playing)?.takeIf { it.request.slot == TrailerSlot.LIBRARY_BOX && it.request.gameId == currentId.value }
+        }
+    }
+    val showing = playing.value?.showingFrames == true
+    val alpha = animateFloatAsState(
+        if (showing) 1f else 0f,
+        motion.fade(if (showing) motion.libraryTrailerIn else motion.libraryTrailerOut),
+        label = "shelfTrailer",
+    )
+    return remember(playing, alpha) { ShelfTrailer(playing, alpha) }
+}
+
+/** The trailer's frame at the top right, masked like the Shelf's art; it stays while the video fades out (Selene's 250 ms). */
+@Composable
+internal fun BoxScope.ShelfTrailerFrame(controller: ShellController, trailer: ShelfTrailer) {
+    val player = controller.trailers.player ?: return
+    val shown by remember(trailer) { derivedStateOf { trailer.playing.value != null || trailer.alpha.value > 0f } }
+    if (!shown) return
+    val mask = rememberTrailerMask()
+    Box(
+        Modifier
+            .align(Alignment.TopEnd)
+            .shelfFrame()
+            .graphicsLayer { alpha = trailer.alpha.value }
+            .trailerMasked(mask)
+            .background(Color.Black)
+            .testTag(SHELF_TRAILER_TAG),
+    ) {
+        player.Surface(Modifier.fillMaxSize())
+    }
+}
