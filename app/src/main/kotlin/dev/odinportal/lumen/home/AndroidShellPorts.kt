@@ -86,6 +86,7 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     private val offHome = MutableStateFlow(readList(KEY_OFF_HOME))
     private val pinned = MutableStateFlow(readList(KEY_PINNED_APPS))
     private val tabs = MutableStateFlow(readList(KEY_TAB_ORDER))
+    private val hiddenTabList = MutableStateFlow(readList(KEY_HIDDEN_TABS))
     private val startTab = MutableStateFlow(prefs.getString(KEY_HOME_START_TAB, null) ?: ShellPreferenceDefaults.HOME_START_TAB)
     private val lastTab = MutableStateFlow(prefs.getString(KEY_LAST_HOME_TAB, null) ?: ShellPreferenceDefaults.HOME_START_TAB)
     private val startFilter = MutableStateFlow(prefs.getString(KEY_HOME_START_FILTER, null) ?: ShellPreferenceDefaults.HOME_START_FILTER)
@@ -116,6 +117,7 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     override val offHomeGames: StateFlow<List<String>> = offHome
     override val pinnedApps: StateFlow<List<String>> = pinned
     override val tabOrder: StateFlow<List<String>> = tabs
+    override val hiddenTabs: StateFlow<List<String>> = hiddenTabList
     override val homeStartTab: StateFlow<String> = startTab
     override val lastHomeTab: StateFlow<String> = lastTab
     override val homeStartFilter: StateFlow<String> = startFilter
@@ -248,6 +250,11 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
         tabs.value = names.toList()
     }
 
+    override fun setHiddenTabs(names: List<String>) {
+        prefs.edit().putString(KEY_HIDDEN_TABS, names.joinToString(LIST_SEPARATOR)).apply()
+        hiddenTabList.value = names.toList()
+    }
+
     override fun setOffHomeGames(ids: List<String>) {
         prefs.edit().putString(KEY_OFF_HOME, ids.joinToString(LIST_SEPARATOR)).apply()
         offHome.value = ids.toList()
@@ -302,6 +309,7 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
         private const val KEY_OFF_HOME = "off_home_games"
         private const val KEY_PINNED_APPS = "pinned_apps"
         private const val KEY_TAB_ORDER = "home_tab_order"
+        private const val KEY_HIDDEN_TABS = "hidden_tabs"
         private const val KEY_HOME_START_TAB = "home_start_tab"
         private const val KEY_LAST_HOME_TAB = "last_home_tab"
         private const val KEY_HOME_START_FILTER = "home_start_filter"

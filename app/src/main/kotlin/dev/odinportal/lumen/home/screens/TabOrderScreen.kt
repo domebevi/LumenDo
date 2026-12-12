@@ -33,6 +33,9 @@ internal fun movedTab(names: List<String>, name: String, step: Int): List<String
     }
 }
 
+/** LumenDo: [hidden] with [name] hidden, or shown again if it was. */
+internal fun toggledTab(hidden: List<String>, name: String): List<String> = if (name in hidden) hidden - name else hidden + name
+
 /**
  * Settings > Home > Tab order: the home's tabs top to bottom as they run left to right. A picks one up, Up / Down move it, A puts it
  * down. The order is kept as it stands; Reset puts the tabs back as Lumen shows them.
@@ -43,6 +46,7 @@ fun TabOrderScreen(controller: ShellController, entry: BackStackEntry) {
     val library by deps.library.games.collectAsStateWithLifecycle()
     val platforms by controller.platforms.all.collectAsStateWithLifecycle()
     val saved by deps.preferences.tabOrder.collectAsStateWithLifecycle()
+    val hidden by deps.preferences.hiddenTabs.collectAsStateWithLifecycle()
     val installed = remember { deps.sourceApps.installedSources() }
     val auto = deps.uiSettings.collectAsStateWithLifecycle().value.autoPlatforms
     val pinnedApps by deps.preferences.pinnedApps.collectAsStateWithLifecycle()
@@ -55,13 +59,15 @@ fun TabOrderScreen(controller: ShellController, entry: BackStackEntry) {
     val items = buildList {
         shown.forEach { tab ->
             val picked = moving == tab.name
+            val off = tab.name in hidden
             add(
                 SettingsItem.Action(
                     key = TabOrderKeys.row(tab.name),
                     label = tab.label,
                     onActivate = { moving = if (picked) null else tab.name },
-                    trailingText = if (picked) "Moving" else null,
-                    trailingColor = colors.accentInk,
+                    // LumenDo: Y hides a tab from the home (user, 2026-12-12)
+                    trailingText = if (picked) "Moving" else if (off) "Hidden" else null,
+                    trailingColor = if (picked) colors.accentInk else colors.ink60,
                     chevron = false,
                 ),
             )
@@ -69,10 +75,11 @@ fun TabOrderScreen(controller: ShellController, entry: BackStackEntry) {
         add(
             SettingsItem.Action(
                 key = RESET,
-                label = "Reset order",
+                label = "Reset",
                 onActivate = {
                     moving = null
                     deps.preferences.setTabOrder(emptyList())
+                    deps.preferences.setHiddenTabs(emptyList())
                 },
                 chevron = false,
             ),
@@ -95,6 +102,11 @@ fun TabOrderScreen(controller: ShellController, entry: BackStackEntry) {
                 rowSteps.move(action, keys.take(1))
             }
             InputAction.CONFIRM -> focus.activateFocused()
+            InputAction.ALT -> {
+                val name = focus.focusedKey?.takeIf { it.startsWith(TabOrderKeys.row("")) && it != RESET }?.removePrefix(TabOrderKeys.row(""))
+                if (name != null && picked == null) deps.preferences.setHiddenTabs(toggledTab(hidden, name))
+                true
+            }
             InputAction.BACK -> if (picked != null) {
                 moving = null
                 true
@@ -110,11 +122,15 @@ fun TabOrderScreen(controller: ShellController, entry: BackStackEntry) {
         entry,
         HintSet(
             left = listOf(Hint(InputAction.BACK, if (moving != null) "Done" else "Back")),
-            right = listOf(Hint(InputAction.CONFIRM, if (moving != null) "Drop" else "Select")),
+            right = listOfNotNull(
+                Hint(InputAction.ALT, if (focus.focusedKey?.removePrefix(TabOrderKeys.row("")) in hidden) "Show" else "Hide")
+                    .takeIf { moving == null && focus.focusedKey != RESET },
+                Hint(InputAction.CONFIRM, if (moving != null) "Drop" else "Move"),
+            ),
         ),
     )
 
-    SettingsScreenFrame(title = "Tab order", items = items, focus = focus, listState = listState)
+    SettingsScreenFrame(title = "Tabs", items = items, focus = focus, listState = listState)
 }
 
 private const val RESET = "taborder:reset"

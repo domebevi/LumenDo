@@ -170,7 +170,13 @@ interface ShellPreferences {
     /** The home's tabs in the order the player set (tab names, [HomeTab.name]); empty: as Lumen shows them. */
     val tabOrder: StateFlow<List<String>>
     fun setTabOrder(names: List<String>)
+
+    /** LumenDo: the home's tabs the player hid (Settings > Tabs, user 2026-12-12), by [HomeTab.name]. */
+    val hiddenTabs: StateFlow<List<String>> get() = NO_HIDDEN_TABS
+    fun setHiddenTabs(names: List<String>) {}
 }
+
+private val NO_HIDDEN_TABS: StateFlow<List<String>> = MutableStateFlow(emptyList())
 
 /** The disabled-by-default HOME activity-alias. */
 interface HomeAliasControl {

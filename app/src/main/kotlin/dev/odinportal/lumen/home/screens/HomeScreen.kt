@@ -438,12 +438,14 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     // apps pinned to Home (Apps > Pin to home): tiles in All, but not games
     val pinnedAppList by deps.preferences.pinnedApps.collectAsStateWithLifecycle()
     val pinnedApps = remember(pinnedAppList) { pinnedAppList.toSet() }
-    val tabs: List<HomeTab> = remember(library, installed, platforms, tabOrder, autoPlatforms, pinnedApps) {
-        orderedTabs(homeTabs(library, installed, platforms, autoPlatforms, pinnedApps), tabOrder)
+    val hiddenTabs by deps.preferences.hiddenTabs.collectAsStateWithLifecycle()
+    val tabs: List<HomeTab> = remember(library, installed, platforms, tabOrder, autoPlatforms, pinnedApps, hiddenTabs) {
+        withoutHiddenTabs(orderedTabs(homeTabs(library, installed, platforms, autoPlatforms, pinnedApps), tabOrder), hiddenTabs)
     }
     // Settings > Start-up > Opens on: the chosen source, or the last one (a source not shown falls back to All)
     var tabName by rememberSaveable { mutableStateOf(startTabName(deps.preferences.homeStartTab.value, deps.preferences.lastHomeTab.value)) }
-    val tab: HomeTab = tabs.firstOrNull { it.name == tabName } ?: SourceTab.ALL
+    // (LumenDo: a hidden tab falls back to the first one shown)
+    val tab: HomeTab = tabs.firstOrNull { it.name == tabName } ?: tabs.firstOrNull() ?: SourceTab.ALL
     val collections by controller.collections.all.collectAsStateWithLifecycle()
     // the Emulators tab adds a filter per console after the built-in ones, before the collections
     val filters = remember(collections, tab, library) {
@@ -648,7 +650,8 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         val id = wanted ?: return@LaunchedEffect
         val game = games.firstOrNull { it.id == id }
         if (game == null) {
-            if (tab != SourceTab.ALL || filter != HomeFilter.ALL) {
+            // (with All hidden, the tab shown is not All but tabName already asks for it: nothing more to try)
+            if ((tab != SourceTab.ALL && tabName != SourceTab.ALL.name) || filter != HomeFilter.ALL) {
                 tabName = SourceTab.ALL.name
                 filterKey = HomeFilter.ALL.key
             } else {
@@ -1560,6 +1563,13 @@ internal fun onHome(id: String, tab: HomeTab, filter: RowFilter, offHome: Set<St
  * [shown] in the order the player set ([saved], tab names; Settings > Home > Tab order). A tab not in [saved] (a new platform, a
  * source just installed) goes after the tab it follows as shipped.
  */
+/** LumenDo: [tabs] without those the player hid; never none (all hidden: All stays, else the first). */
+fun withoutHiddenTabs(tabs: List<HomeTab>, hidden: Collection<String>): List<HomeTab> {
+    if (hidden.isEmpty()) return tabs
+    val shown = tabs.filter { it.name !in hidden }
+    return shown.ifEmpty { listOfNotNull(tabs.firstOrNull { it == SourceTab.ALL } ?: tabs.firstOrNull()) }
+}
+
 fun orderedTabs(shown: List<HomeTab>, saved: List<String>): List<HomeTab> {
     if (saved.isEmpty()) return shown
     val result = saved.distinct().mapNotNull { name -> shown.firstOrNull { it.name == name } }.toMutableList()

@@ -19,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
@@ -80,19 +83,30 @@ internal fun Modifier.trailerMasked(mask: ImageBitmap?): Modifier = this
     }
 
 /**
- * LumenDo's softer edge for the game's page (user, 2026-12-12): solid over most of the frame, dissolving only over the
- * last [SOFT_FADE_LEFT] on the left and [SOFT_FADE_BOTTOM] at the foot (Selene's mask fades about twice as far).
+ * LumenDo's softer edge for the game's page (user, 2026-12-12): an ellipse around the frame's top-right corner, solid
+ * out to [SOFT_FADE_SOLID] of the way and dissolving after it, so the lower-left corner curves away rather than reading
+ * as the corner of a rectangle.
  */
 internal fun Modifier.softFrameFade(): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
-        drawRect(Brush.horizontalGradient(0f to Color.Transparent, SOFT_FADE_LEFT to Color.Black), blendMode = BlendMode.DstIn)
-        drawRect(Brush.verticalGradient(1f - SOFT_FADE_BOTTOM to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@drawWithContent
+        // a circle of radius h around the top-right corner, stretched sideways to w: the ellipse with the frame's radii
+        withTransform({ scale(w / h, 1f, pivot = Offset(w, 0f)) }) {
+            drawRect(
+                Brush.radialGradient(0f to Color.Black, SOFT_FADE_SOLID to Color.Black, 1f to Color.Transparent, center = Offset(w, 0f), radius = h),
+                topLeft = Offset(w - h, 0f),
+                size = Size(h, h),
+                blendMode = BlendMode.DstIn,
+            )
+        }
     }
 
-internal const val SOFT_FADE_LEFT = 0.24f
-internal const val SOFT_FADE_BOTTOM = 0.26f
+/** How far out from the frame's top-right corner the soft edge stays solid, as a share of the way to its edges. */
+internal const val SOFT_FADE_SOLID = 0.68f
 
 /** The game's trailer in the frame: what plays and how far it has faded in (0 to 1). */
 internal class ShelfTrailer(val playing: State<TrailerState.Playing?>, val alpha: State<Float>)

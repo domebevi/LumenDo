@@ -691,9 +691,11 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         ),
         SettingsItem.Action(
             key = SettingsKeys.TAB_ORDER,
-            label = "Tab order",
+            // LumenDo: the tabs' order, and which to hide (user, 2026-12-12)
+            label = "Tabs",
+            about = "Order and hide.",
             onActivate = { controller.navigate(Destination.TabOrder) },
-            trailingText = if (tabOrder.isEmpty()) null else "Custom",
+            trailingText = if (tabOrder.isEmpty() && deps.preferences.hiddenTabs.value.isEmpty()) null else "Custom",
             trailingColor = Lumen.colors.ink70,
         ),
         *startUpItems(

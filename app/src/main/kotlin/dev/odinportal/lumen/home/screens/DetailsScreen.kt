@@ -165,7 +165,9 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
     val type = Lumen.typography
 
     InitialFocus(focus, game == null) { listOf(DetailsKeys.PLAY) }
-    val achievements by detailsAchievements(controller, gameId)
+    // LumenDo: the achievements themselves, for the band of icons; the figures come from them
+    val trophies by detailsAchievements(controller, gameId)
+    val achievements = trophies?.let { list -> list.count { it.unlocked } to list.size }
     val songGame = game?.let { SongGame(it.id, it.title, listOfNotNull(it.meta?.developer, it.meta?.publisher)) }
     LaunchedEffect(songGame) { controller.music.select(songGame) }
 
@@ -208,7 +210,9 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
             label = "detailsArt",
         )
         // LumenDo: down in the bands (description, screenshots...) the trailer dims behind them but plays on (user, 2026-12-12)
-        val belowFold = key?.let { it.startsWith("details:media:") || it.startsWith("details:capture:") || it.startsWith("details:more:") } == true
+        val belowFold = key?.let {
+            it.startsWith("details:media:") || it.startsWith(DETAILS_TROPHY_PREFIX) || it.startsWith("details:capture:") || it.startsWith("details:more:")
+        } == true
         val dim by animateFloatAsState(if (belowFold) DETAILS_TRAILER_DIM else 0f, Lumen.motion.fade(DETAILS_GLIDE_MILLIS), label = "detailsDim")
         BackgroundStage(game, Lumen.motion.backdrop, artAlpha = { artAlpha }) {
             val brushes = Lumen.brushes
@@ -234,29 +238,36 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
         val rise = detailsEntranceRise()
         val bandBottomPx = remember { mutableFloatStateOf(0f) }
         val bandTopPx = remember { mutableFloatStateOf(0f) }
-        val mediaHeightPx = remember { mutableFloatStateOf(0f) }
         val aboutHeightPx = remember { mutableFloatStateOf(0f) }
+        val mediaHeightPx = remember { mutableFloatStateOf(0f) }
+        val trophiesHeightPx = remember { mutableFloatStateOf(0f) }
         val capturesHeightPx = remember { mutableFloatStateOf(0f) }
         val inMedia = key?.startsWith("details:media:") == true
+        val inTrophies = key?.startsWith(DETAILS_TROPHY_PREFIX) == true
         val inCaptures = key?.startsWith("details:capture:") == true
         val inMore = key?.startsWith("details:more:") == true
-        val inBand = inMedia || inCaptures || inMore
-        // the band in view (Play shows the first one whole, as the screenshots do): the bands under it are veiled
+        val inBand = inMedia || inTrophies || inCaptures || inMore
+        // the band in view: the bands under it are veiled
         val zone = when {
-            inMore -> 3
-            inCaptures -> 2
+            inMore -> 4
+            inCaptures -> 3
+            inTrophies -> 2
             else -> 1
         }
-        // (each band glides up just enough to show itself whole: the screenshots, the captures under them, then more like it)
+        val visibleBottomPx = scale.px(scale.viewHeightSu - LumenSpacing.HINT_BAR_HEIGHT - LumenSpacing.S14)
+        // LumenDo (user, 2026-12-12): down from Play the page leaves its top block behind and starts at Description, at the
+        // top; a band further down glides up just enough to show itself whole
+        val pageTopPx = scale.px(LumenSpacing.DETAILS_TOP)
+        val atDescription = bandTopPx.floatValue - pageTopPx
         val shownBottom = when {
             inMedia -> bandTopPx.floatValue + aboutHeightPx.floatValue + mediaHeightPx.floatValue
-            inCaptures -> bandTopPx.floatValue + aboutHeightPx.floatValue + mediaHeightPx.floatValue + capturesHeightPx.floatValue
+            inTrophies -> bandTopPx.floatValue + aboutHeightPx.floatValue + mediaHeightPx.floatValue + trophiesHeightPx.floatValue
+            inCaptures -> bandTopPx.floatValue + aboutHeightPx.floatValue + mediaHeightPx.floatValue + trophiesHeightPx.floatValue + capturesHeightPx.floatValue
             else -> bandBottomPx.floatValue
         }
-        val visibleBottomPx = scale.px(scale.viewHeightSu - LumenSpacing.HINT_BAR_HEIGHT - LumenSpacing.S14)
         // one animated offset (two animations multiplied together overshot and came back: the page bounced)
         val lift by animateFloatAsState(
-            if (inBand) (shownBottom - visibleBottomPx).coerceAtLeast(0f) else 0f,
+            if (inBand) maxOf(atDescription, shownBottom - visibleBottomPx).coerceAtLeast(0f) else 0f,
             Lumen.motion.fade(DETAILS_GLIDE_MILLIS),
             label = "detailsGlide",
         )
@@ -269,6 +280,12 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
                             .width(LumenSpacing.DETAILS_WIDTH.su),
                     ) {
                         DetailsHeader(shown, logoSlot)
+                        Spacer(Modifier.height(LumenSpacing.S26.su))
+                        // LumenDo: the figures, then Play nearest the foot of the page (user, 2026-12-12)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            StatRow(detailsStats(shown, controller.deps.sourceApps.packageName(shown.entry.source), rememberGameNativeVerdict(controller.deps.gameNativeCompat, shown.id)))
+                            achievements?.let { (unlocked, total) -> AchievementsStat(unlocked, total) }
+                        }
                         Spacer(Modifier.height(LumenSpacing.S26.su))
                         Row(horizontalArrangement = Arrangement.spacedBy(LumenSpacing.S14.su)) {
                             ActionPill(
@@ -292,20 +309,18 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
                                 minWidthSu = 200f,
                             )
                         }
-                        Spacer(Modifier.height(LumenSpacing.S26.su))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            StatRow(detailsStats(shown, controller.deps.sourceApps.packageName(shown.entry.source), rememberGameNativeVerdict(controller.deps.gameNativeCompat, shown.id)))
-                            achievements?.let { (unlocked, total) -> AchievementsStat(unlocked, total) }
-                        }
                     }
                     Column {
-                        // LumenDo: the genres and the description open the part under the fold, seen going down (user, 2026-12-12)
+                        // LumenDo: under the fold, Description first, then the screenshots, the achievements, the captures
+                        // and more like it (user, 2026-12-12)
                         Column(
                             Modifier
                                 .padding(start = LumenSpacing.DETAILS_LEFT.su)
                                 .width(LumenSpacing.DETAILS_WIDTH.su)
                                 .onSizeChanged { aboutHeightPx.floatValue = it.height.toFloat() },
                         ) {
+                            LText("Description", type.panelTitle)
+                            Spacer(Modifier.height(LumenSpacing.S14.su))
                             val genres = shown.meta?.genres.orEmpty()
                             if (genres.isNotEmpty()) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(LumenSpacing.S8.su)) {
@@ -314,27 +329,18 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
                                 Spacer(Modifier.height(LumenSpacing.S18.su))
                             }
                             DetailsDescription(shown.meta?.description, controller)
+                            Spacer(Modifier.height(LumenSpacing.S22.su))
                         }
                         Column(Modifier.onSizeChanged { mediaHeightPx.floatValue = it.height.toFloat() }) {
                             MediaBand(shown, focus) { index -> controller.navigate(Destination.Viewer(shown.id, index + if (shown.trailer != null) 1 else 0)) }
                         }
-                        // band 2: your captures of it, and beside them (on the right) your activity with it
-                        Box(Modifier.fillMaxWidth().bandVeil(below = zone < 2).onSizeChanged { capturesHeightPx.floatValue = it.height.toFloat() }) {
-                            Column { CapturesBand(controller, shown, focus) }
-                            // beside the captures on the right; with no captures band (no access yet) it starts at the
-                            // left margin like the bands above and below it (QA 2026-12-05)
-                            val capturesShown = controller.captures.state.collectAsStateWithLifecycle().value is dev.odinportal.lumen.home.media.CaptureState.Loaded
-                            ActivityPanel(
-                                shown,
-                                games,
-                                if (capturesShown) {
-                                    Modifier.align(Alignment.TopEnd).padding(top = LumenSpacing.S22.su, end = LumenSpacing.DETAILS_LEFT.su)
-                                } else {
-                                    Modifier.align(Alignment.TopStart).padding(top = LumenSpacing.S22.su, start = LumenSpacing.DETAILS_LEFT.su)
-                                },
-                            )
+                        Column(Modifier.bandVeil(below = zone < 2).onSizeChanged { trophiesHeightPx.floatValue = it.height.toFloat() }) {
+                            TrophiesBand(trophies, focus) { controller.navigate(Destination.Achievements(gameId)) }
                         }
-                        Column(Modifier.bandVeil(below = zone < 3)) { MoreLikeThis(controller, shown, games, metadata, focus) }
+                        Column(Modifier.bandVeil(below = zone < 3).onSizeChanged { capturesHeightPx.floatValue = it.height.toFloat() }) {
+                            CapturesBand(controller, shown, focus)
+                        }
+                        Column(Modifier.bandVeil(below = zone < 4)) { MoreLikeThis(controller, shown, games, metadata, focus) }
                     }
                 },
                 modifier = Modifier.fillMaxSize().graphicsLayer {
@@ -344,9 +350,9 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
                 val loose = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
                 val top = measurables[0].measure(loose)
                 val band = measurables[1].measure(loose)
-                // LumenDo: the top block (logo, Play, the figures) sits low, its foot just above the hints, leaving the trailer
-                // the top of the page; the rest starts under the fold (user, 2026-12-12)
-                val topY = maxOf(scale.px(LumenSpacing.DETAILS_TOP).roundToInt(), visibleBottomPx.roundToInt() - top.height)
+                // LumenDo: the top block (logo, the figures, Play) sits low, its foot just above the hints, leaving the
+                // trailer the top of the page; the rest starts under the fold (user, 2026-12-12)
+                val topY = maxOf(pageTopPx.roundToInt(), visibleBottomPx.roundToInt() - top.height)
                 val bandY = maxOf(
                     topY + top.height + scale.px(DETAILS_TOP_GAP).roundToInt(),
                     constraints.maxHeight,
@@ -413,12 +419,12 @@ private fun Modifier.bandVeil(below: Boolean): Modifier {
 }
 
 /**
- * This game's unlocked and total achievements (Steam's, as on its achievements screen), or null while unknown: not a
- * Steam game, signed out, Steam unreachable, the player's unlocks private, or a game without any. From the hub when it
- * has read them already.
+ * This game's achievements (Steam's, as on its achievements screen, or RetroAchievements' for a ROM), or null while
+ * unknown: not a Steam game, signed out, Steam unreachable, the player's unlocks private, or a game without any.
+ * LumenDo: the achievements themselves, for the page's band of icons (user, 2026-12-12), not only how many.
  */
 @Composable
-private fun detailsAchievements(controller: ShellController, gameId: String): State<Pair<Int, Int>?> {
+private fun detailsAchievements(controller: ShellController, gameId: String): State<List<dev.odinportal.lumen.core.steam.GameAchievement>?> {
     val library by controller.deps.library.games.collectAsStateWithLifecycle()
     val rom = remember(library, gameId) { library.firstOrNull { it.id == gameId }?.let(dev.odinportal.lumen.core.retro.RomRef::of) }
     if (rom != null) return romAchievements(controller, rom)
@@ -426,41 +432,36 @@ private fun detailsAchievements(controller: ShellController, gameId: String): St
     val appId = achievementAppIdOf(gameId, metadata[gameId])
     val account by controller.deps.steam.state.collectAsStateWithLifecycle()
     val signedIn = account is dev.odinportal.lumen.core.steam.SteamAccountState.SignedIn
-    return produceState<Pair<Int, Int>?>(null, appId, signedIn) {
+    return produceState<List<dev.odinportal.lumen.core.steam.GameAchievement>?>(null, appId, signedIn) {
         if (appId == null || !signedIn) {
             value = null
             return@produceState
         }
-        val known = controller.achievementsHub.state.value.sets.firstOrNull { it.gameId == gameId }
-        value = if (known != null) {
-            known.unlocked to known.total
-        } else {
-            try {
-                val fetched = controller.deps.steam.achievements(appId)
-                if (fetched.playerKnown && fetched.items.isNotEmpty()) fetched.items.count { it.unlocked } to fetched.items.size else null
-            } catch (e: java.io.IOException) {
-                null
-            }
+        value = try {
+            val fetched = controller.deps.steam.achievements(appId)
+            fetched.items.takeIf { fetched.playerKnown && it.isNotEmpty() }
+        } catch (e: java.io.IOException) {
+            null
         }
     }
 }
 
 /**
- * A ROM's RetroAchievements progress (unlocked, total) when signed in and RetroAchievements has the game, else null; the
- * last read shows at once while it is read again.
+ * A ROM's RetroAchievements achievements when signed in and RetroAchievements has the game, else null; the last read
+ * shows at once while it is read again.
  */
 @Composable
-private fun romAchievements(controller: ShellController, rom: dev.odinportal.lumen.core.retro.RomRef): State<Pair<Int, Int>?> {
+private fun romAchievements(controller: ShellController, rom: dev.odinportal.lumen.core.retro.RomRef): State<List<dev.odinportal.lumen.core.steam.GameAchievement>?> {
     val retro = controller.deps.retro
     val account by retro.state.collectAsStateWithLifecycle()
     val signedIn = account is dev.odinportal.lumen.core.retro.RaAccountState.SignedIn
-    return produceState(retro.cached(rom.libraryId)?.takeIf { signedIn && it.total > 0 }?.let { it.unlocked to it.total }, rom, signedIn) {
+    return produceState(retro.cached(rom.libraryId)?.takeIf { signedIn && it.total > 0 }?.achievements?.items, rom, signedIn) {
         if (!signedIn) {
             value = null
             return@produceState
         }
         value = try {
-            retro.progress(rom)?.takeIf { it.total > 0 }?.let { it.unlocked to it.total }
+            retro.progress(rom)?.takeIf { it.total > 0 }?.achievements?.items
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -469,6 +470,54 @@ private fun romAchievements(controller: ShellController, rom: dev.odinportal.lum
         }
     }
 }
+
+/** LumenDo: the order of the achievements band: unlocked first (newest first), then the rest as the game lists them. */
+internal fun trophyBandOrder(items: List<dev.odinportal.lumen.core.steam.GameAchievement>): List<dev.odinportal.lumen.core.steam.GameAchievement> {
+    val (unlocked, locked) = items.partition { it.unlocked }
+    return unlocked.sortedByDescending { it.unlockedAtSeconds } + locked
+}
+
+/**
+ * LumenDo's Achievements band (user, 2026-12-12): the game's achievement icons in a row like the screenshots, unlocked
+ * first; a locked one is grey and dim, a hidden locked one shows no icon. A opens the achievements screen.
+ */
+@Composable
+private fun TrophiesBand(items: List<dev.odinportal.lumen.core.steam.GameAchievement>?, focus: ScreenFocus, onOpen: () -> Unit) {
+    if (items.isNullOrEmpty()) return
+    val shown = remember(items) { trophyBandOrder(items).take(DETAILS_MAX_TROPHIES) }
+    val type = Lumen.typography
+    Spacer(Modifier.height(LumenSpacing.S22.su))
+    LText("Achievements", type.panelTitle, Modifier.padding(start = LumenSpacing.DETAILS_LEFT.su))
+    Spacer(Modifier.height(LumenSpacing.S14.su))
+    SymmetricBand {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().detailsBandClip().bandSwipe(focus, DETAILS_TROPHY_PREFIX, DETAILS_TROPHY_SIZE + DETAILS_TROPHY_GAP),
+            userScrollEnabled = false,
+            contentPadding = PaddingValues(horizontal = LumenSpacing.DETAILS_LEFT.su, vertical = LumenSpacing.S8.su),
+            horizontalArrangement = Arrangement.spacedBy(DETAILS_TROPHY_GAP.su),
+        ) {
+            itemsIndexed(shown, key = { index, item -> "$index:${item.info.apiName}" }) { index, item ->
+                val secret = item.info.hidden && !item.unlocked
+                MediaTile(
+                    model = if (secret) null else if (item.unlocked) item.info.iconUrl else item.info.iconGrayUrl ?: item.info.iconUrl,
+                    widthSu = DETAILS_TROPHY_SIZE,
+                    heightSu = DETAILS_TROPHY_SIZE,
+                    focus = focus,
+                    focusKey = DETAILS_TROPHY_PREFIX + index,
+                    onActivate = onOpen,
+                    focusScale = 1.08f,
+                ) {
+                    if (!item.unlocked) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                }
+            }
+        }
+    }
+}
+
+private const val DETAILS_TROPHY_PREFIX = "details:trophy:"
+private const val DETAILS_MAX_TROPHIES = 60
+private const val DETAILS_TROPHY_SIZE = 112f
+private const val DETAILS_TROPHY_GAP = 16f
 
 /**
  * Selene's Achievements stat (`GameDetails.xaml` SeleneAchievementsStat), after the platform: a divider, the caption, a
@@ -775,50 +824,6 @@ private fun CapturesBand(controller: ShellController, game: GameView, focus: Scr
             }
         }
     }
-    }
-}
-
-/**
- * Selene's "Your activity" (`GameDetails.xaml` SeleneDetailsBand2b, `DetailsStage.FillActivity`): 510 wide on the right
- * of the captures, two by two: play time, last played, played this week, and where it stands among your most played.
- */
-@Composable
-private fun ActivityPanel(game: GameView, library: List<dev.odinportal.lumen.core.library.GameEntry>, modifier: Modifier) {
-    val type = Lumen.typography
-    val millis = game.entry.totalPlayMillis
-    val last = game.entry.lastPlayedAtMillis
-    val rank = remember(library, game.id) {
-        if (millis == 0L) {
-            "—"
-        } else {
-            // a Steam game once (its copies share their play time)
-            fun key(id: String) = dev.odinportal.lumen.core.library.steamCopyKey(id) ?: id
-            val order = library.filter { it.totalPlayMillis > 0 }.distinctBy { key(it.id) }.sortedByDescending { it.totalPlayMillis }
-            val n = order.indexOfFirst { key(it.id) == key(game.id) } + 1
-            if (n > 0) "#$n of ${order.size}" else "—"
-        }
-    }
-    val week = if (last != null && last > System.currentTimeMillis() - 7L * 86_400_000) "Yes" else "Not yet"
-    Column(modifier.width(510.su).testTag(DetailsKeys.ACTIVITY)) {
-        LText("Your activity", type.panelTitle, Modifier.padding(bottom = 12.su))
-        Row {
-            ActivityFact("Playtime", playHours(millis), Modifier.weight(1f))
-            ActivityFact("Last played", formatLastPlayed(last), Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(14.su))
-        Row {
-            ActivityFact("Played this week", week, Modifier.weight(1f))
-            ActivityFact("Among your most played", rank, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun ActivityFact(caption: String, value: String, modifier: Modifier) {
-    Column(modifier) {
-        LText(caption.uppercase(), Lumen.typography.microCaps)
-        Spacer(Modifier.height(LumenSpacing.S2.su))
-        LText(value, Lumen.typography.bodyStrong)
     }
 }
 
