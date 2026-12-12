@@ -1,0 +1,100 @@
+# LumenDo: contesto di progetto
+
+Documento di partenza per chi (persona o Claude) lavora su LumenDo. Aggiornato al 12/12/2026, build 12.
+
+## Cos'è
+
+- **LumenDo** è il fork personale di Domenico (Dome) di [Lumen](https://github.com/mattxslv/Lumen) di Matthew Silva:
+  home screen per handheld Android, controller-first, in Kotlin e Jetpack Compose. Licenza MIT, copyright originale
+  conservato in `LICENSE`.
+- Repository: **github.com/domebevi/LumenDo**, pubblico (GitHub non permette fork privati di repo pubblici; scelta
+  confermata: nessun segreto nel codice, Actions gratuite, merge facili da upstream).
+- Branch di default: **main**. Fork fatto da Lumen 2.1.1.
+- Sviluppato soprattutto in vibe coding con Claude (lo dice anche il README).
+
+## Setup di Dome
+
+- Dispositivo: **AYN Odin 2 Portal**.
+- Emulatori: **Dolphin** (percorsi di default), **ARMSX2** (memory card PS2 in una cartella custom), **Eden** (Switch).
+- **RomM 5.4.1** self-hosted su SERVER-DOM, in LAN, via HTTP. Scan ScreenScraper con media `video` attivo
+  (consigliato passare a `video_normalized`, più leggero; da attivare anche `fanart` e `logo` se mancano).
+- Prima di LumenDo usava Argosy per la sync dei salvataggi (solo per i giochi lanciati da Argosy).
+
+## Come si lavora (flusso)
+
+1. Claude non può compilare nel suo ambiente (Gradle e i repository Maven di Google non sono raggiungibili).
+2. Si lavora su un branch, si fa push: il workflow **Fork build** (`.github/workflows/fork-build.yml`) esegue i test di
+   `:core` più i test app filtrati, compila l'APK e lo carica come artifact `lumendo-debug-apk`.
+3. I test falliti diventano annotazioni sul run. Claude legge esito, annotazioni e log da solo:
+   `gh api repos/domebevi/LumenDo/commits/<sha>/check-runs`, `.../check-runs/<id>/annotations`,
+   `.../actions/jobs/<id>/logs`.
+4. Quando va bene, si fa fast-forward di **main**: la build di main viene pubblicata come release `build-N`.
+5. Dome installa e aggiorna con **Obtainium** (URL del repo). Le build sono firmate tutte con la stessa chiave, quindi si
+   aggiornano senza disinstallare.
+
+Firma: secret `DEBUG_KEYSTORE_B64` (debug keystore standard, password `android`, alias `androiddebugkey`). Backup della
+chiave: `/mnt/HDDs/games/dev/lumendo-debug.keystore` su SERVER-DOM (condivisione `\\server-dom\HDDS\games\dev`). Se si
+perde, serve una disinstallazione.
+
+App id: `dev.odinportal.lumen.home.dev` (si installa accanto a Lumen ufficiale), versione `x.y.z-dev.N` con N = numero del
+run.
+
+Test instabili di Lumen originale, da ignorare se sono gli unici rossi:
+`SteamMetadataRepositoryTest.withInstalledGamesOnlyAGameThatIsNotInstalledGetsNothingUntilTheSwitchIsOff`,
+`PcHostManagerTest.forgettingThePcTakesItsGamesOut`.
+
+Regole del codice: quelle di `AGENTS.md` di Lumen (controller first, stesso stile, testi brevi, mai rischiare i dati,
+migrazioni Room con test, nessun segreto nell'APK, aggiornare `PRIVACY.md`, un test per ogni modifica, modifiche piccole).
+Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce da Lumen.
+
+## Già fatto
+
+| Funzione | Dove |
+|---|---|
+| ARMSX2 e ARMSX2 Nightly per PS2 (`com.armsx2.Main`, URI del disco nell'extra `path`) | `core/.../library/Emulation.kt`, test `Armsx2Test` |
+| Shelf: durante il trailer la copertina scorre a sinistra e le altre spariscono | `app/.../screens/LibraryMode.kt` (`coverStage`), `LibraryEdgeFade.kt`, test `CoverStageTest` |
+| Art, descrizione e trailer delle ROM da RomM, prima di Steam, IGDB e SteamGridDB | `core/.../metadata/ServerArt.kt`, `SteamMetadataRepository.kt` (`withServerArt`, `fetch`, `buildArt`), `core/.../romm/RomMLibrary.kt`, test `RomMArtTest` |
+| Video ScreenScraper scaricato con le art (massimo 80 MB), poi il trailer YouTube di IGDB; la ricerca YouTube resta l'ultimo ripiego | come sopra |
+| Abbinamento ROM locale e RomM per nome senza tag ed estensione (solo se è unico da entrambe le parti) | `RomMMatch` in `romm/RomM.kt`, test `RomMMatchTest` |
+| Art riscaricate quando cambia `updated_at` della ROM su RomM | `changedOnServer`, `ServerVersions` |
+| Tetto delle art portato a 4 GB | `ArtMath.STORAGE_CAP_BYTES` |
+| CI del fork, firma stabile, release, README | `.github/workflows/fork-build.yml`, `README.md` |
+
+## Cose verificate (da non riscoprire)
+
+- **RomM 5.4.1** (`GET /api/roms/{id}`): `path_cover_large` e `merged_screenshots` sono percorsi interi
+  (`/assets/romm/resources/...`); `path_video` e `ss_metadata.fanart_path` / `logo_path` sono relativi alla cartella
+  resources. La lista `/api/roms` restituisce `fs_name`, `fs_name_no_tags`, gli hash e `updated_at`. I file in
+  `/assets/romm/resources/` sono serviti da nginx senza autenticazione.
+- **Rete in Lumen**: il traffico in chiaro è bloccato. `RomMClient` usa socket propri per l'HTTP in LAN; il client delle
+  metadata accetta solo HTTPS verso host ammessi. Per questo i file di RomM passano dal client RomM (URL con prefisso
+  `lumen-server:`).
+- Le credenziali RomM si inseriscono in Impostazioni > Game sources > RomM server; sono salvate cifrate sul dispositivo.
+- **Tile size** cambia solo il layout Library (griglia), non la Shelf: non è un bug.
+- I trailer di Lumen arrivano da Steam (se il gioco è su Steam) o da una ricerca YouTube.
+- Wave Launcher non è open source; Lumen originale non sincronizza i salvataggi.
+
+## Da fare
+
+1. **Salvataggi con RomM** (prossimo passo). Progetto concordato:
+   - pagina **Impostazioni > Salvataggi**: sync attiva o no; per ogni emulatore una cartella scelta col selettore di
+     Android (SAF), un percorso suggerito, uno stato (Pronta, Da scegliere, Non accessibile) e un interruttore; elenco delle
+     ultime sync ed errori;
+   - upload alla fine della sessione (Lumen sa già quando un gioco si chiude), download prima dell'avvio se su RomM c'è un
+     salvataggio più recente, backup locale prima di sovrascrivere, domanda in caso di conflitto;
+   - PS2: le memory card a file `.ps2` non si possono dividere per gioco, servono quelle **a cartella**; i salvataggi del
+     gioco sono le sottocartelle cambiate durante la sessione, caricate come zip e abbinate alla ROM;
+   - Dolphin: la cartella di default è in `Android/data`, illeggibile senza Shizuku (che Lumen supporta in modo opzionale).
+     Alternative: spostare la cartella utente di Dolphin, o la modalità GCI folder. Da verificare;
+   - ordine: ARMSX2, poi Dolphin, poi Eden (salvataggi in `/data/data`, il caso più difficile).
+   - Per partire serve sapere da Dome dove salva ARMSX2 e se usa memory card a file o a cartella.
+2. Eventuale dimensione regolabile delle copertine nella Shelf.
+3. Allineamento periodico con Lumen upstream (merge su main).
+4. Eventuale PR a Lumen originale per ARMSX2.
+
+## Preferenze di Dome
+
+- Si comunica in italiano; istruzioni pragmatiche, test incrementali, codice completo quando chiede qualcosa di intero.
+- Stabilità, semplicità, privacy, buona gestione degli errori; niente complessità superflua; proteggere ciò che funziona.
+- Mai chiedergli credenziali, token o chiavi in chat: i segreti li inserisce lui direttamente dove servono.
+- Verificare ID, percorsi e API nel codice o nella documentazione, invece di darli per scontati.
