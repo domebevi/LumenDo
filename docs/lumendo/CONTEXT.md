@@ -1,6 +1,6 @@
 # LumenDo: contesto di progetto
 
-Documento di partenza per chi (persona o Claude) lavora su LumenDo. Aggiornato al 12/12/2026, build 12.
+Documento di partenza per chi (persona o Claude) lavora su LumenDo. Aggiornato al 12/12/2026, build 19.
 
 ## Cos'è
 
@@ -25,7 +25,8 @@ Documento di partenza per chi (persona o Claude) lavora su LumenDo. Aggiornato a
 1. Claude non può compilare nel suo ambiente (Gradle e i repository Maven di Google non sono raggiungibili).
 2. Si lavora su un branch, si fa push: il workflow **Fork build** (`.github/workflows/fork-build.yml`) esegue i test di
    `:core` più i test app filtrati, compila l'APK e lo carica come artifact `lumendo-debug-apk`.
-3. I test falliti diventano annotazioni sul run. Claude legge esito, annotazioni e log da solo:
+3. Attenzione: il check run risulta "success" anche quando i test falliscono; contano le annotazioni di tipo
+   `failure`. I test falliti diventano annotazioni sul run. Claude legge esito, annotazioni e log da solo:
    `gh api repos/domebevi/LumenDo/commits/<sha>/check-runs`, `.../check-runs/<id>/annotations`,
    `.../actions/jobs/<id>/logs`.
 4. Quando va bene, si fa fast-forward di **main**: la build di main viene pubblicata come release `build-N`.
