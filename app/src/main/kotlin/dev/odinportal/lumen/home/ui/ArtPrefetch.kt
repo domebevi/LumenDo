@@ -49,8 +49,6 @@ internal fun artToWarm(games: List<GameView>, mode: HomeMode, scale: LumenScale,
                 )
             }
         }
-        // the Library grid and Art Book have no background art, and their tiles are on screen already
-        HomeMode.LIBRARY, HomeMode.ART_BOOK -> return emptyList()
     }
     return games.flatMap { game ->
         listOfNotNull(

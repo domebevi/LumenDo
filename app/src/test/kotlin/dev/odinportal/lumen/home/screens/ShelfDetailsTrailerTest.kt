@@ -94,6 +94,13 @@ class ShelfDetailsTrailerTest {
         assertEquals("its trailer plays in the frame", 1, boxes())
     }
 
+    /** No figures under the logo on the home: they are on the game's page (user, 2026-12-12). */
+    @Test
+    fun theShelfShowsNoFigures() {
+        compose.onNodeWithTag("cover:g1").assertIsFocused()
+        compose.onNodeWithTag(LIBRARY_STATS_TAG).assertDoesNotExist()
+    }
+
     /** Settings > Shelf > Trailers off: the game's page plays none either. */
     @Test
     fun withShelfTrailersOffTheGamesPagePlaysNone() {

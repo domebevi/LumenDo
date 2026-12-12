@@ -108,18 +108,6 @@ private fun DrawScope.sketch(mode: HomeMode, ink: Color) {
             block(0.06f, 0.84f, 0.1f, 0.05f, ink.copy(alpha = 0.85f), 0.02f)
             block(0.175f, 0.84f, 0.1f, 0.05f, faint, 0.02f)
         }
-        HomeMode.LIBRARY -> {
-            art()
-            header(0.06f, 0.1f, ink)
-            for (i in 0..4) block(0.06f + i * 0.1f, 0.33f, 0.07f, 0.02f, if (i == 2) ink else faint)
-            for (row in 0..1) for (col in 0..4) {
-                val s = 0.166f
-                val x = 0.06f + col * (s + 0.016f)
-                val y = 0.42f + row * (s * 16f / 9f + 0.03f)
-                block(x, y, s, s * 16f / 9f, TILES[(row * 5 + col) % TILES.size])
-                if (row == 0 && col == 1) focus(x, y, s, s * 16f / 9f, ink)
-            }
-        }
         HomeMode.SHELF -> {
             art()
             header(0.06f, 0.36f, ink)
@@ -130,27 +118,6 @@ private fun DrawScope.sketch(mode: HomeMode, ink: Color) {
                 val h = w * 1.5f * 16f / 9f
                 block(x, 0.93f - h, w, h, c)
                 if (i == 0) focus(x, 0.93f - h, w, h, ink)
-                x += w + 0.012f
-            }
-        }
-        HomeMode.ART_BOOK -> {
-            drawRect(Color(0xFF0C0F14))
-            // slanted panels across the screen, one per source and console, the selected one wide
-            var x = 0.02f
-            TILES.take(8).forEachIndexed { i, c ->
-                val w = if (i == 2) 0.26f else 0.1f
-                val path = Path().apply {
-                    moveTo(size.width * (x + 0.04f), size.height * 0.12f)
-                    lineTo(size.width * (x + w + 0.04f), size.height * 0.12f)
-                    lineTo(size.width * (x + w), size.height * 0.88f)
-                    lineTo(size.width * x, size.height * 0.88f)
-                    close()
-                }
-                drawPath(path, if (i == 2) c else c.copy(alpha = 0.55f))
-                if (i == 2) {
-                    drawPath(path, ink, style = Stroke(size.width * 0.004f))
-                    block(x + 0.05f, 0.7f, 0.14f, 0.05f, ink.copy(alpha = 0.9f))
-                }
                 x += w + 0.012f
             }
         }

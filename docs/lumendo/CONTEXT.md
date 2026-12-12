@@ -52,7 +52,9 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
 | Funzione | Dove |
 |---|---|
 | ARMSX2 e ARMSX2 Nightly per PS2 (`com.armsx2.Main`, URI del disco nell'extra `path`) | `core/.../library/Emulation.kt`, test `Armsx2Test` |
-| Shelf: durante il trailer la copertina scorre a sinistra e le altre spariscono | `app/.../screens/LibraryMode.kt` (`coverStage`), `LibraryEdgeFade.kt`, test `CoverStageTest` |
+| **Solo Shelf** (12/12): Library (griglia) e Art Book eliminati; qualsiasi layout salvato apre la Shelf; niente riga Layout in Impostazioni né nel menu rapido. Spotlight per ora resta nel codice ma non è raggiungibile | `shell/ShellPorts.kt` (`HomeMode`), `AndroidShellPorts.kt` (`readHomeMode`), test `HomeLayoutPreferenceTest` |
+| Shelf minimal: art in un riquadro 16:9 in alto a destra (66% della larghezza, maschera trailer di Selene), sfumatura nera spessa in basso; niente statistiche né trailer in home | `screens/ShelfStage.kt` (`shelfFrame`, `SHELF_FRAME_WIDTH_SHARE`), `LibraryMode.kt` (`shelfShadeBottom`), test `ShelfFrameTest` |
+| A sulla copertina apre i Dettagli; lì parte il trailer (stesso riquadro, dopo il Trailer delay) con la musica del gioco | `DetailsScreen.kt`, `rememberShelfTrailer`, test `ShelfDetailsTrailerTest` |
 | Art, descrizione e trailer delle ROM da RomM, prima di Steam, IGDB e SteamGridDB | `core/.../metadata/ServerArt.kt`, `SteamMetadataRepository.kt` (`withServerArt`, `fetch`, `buildArt`), `core/.../romm/RomMLibrary.kt`, test `RomMArtTest` |
 | Video ScreenScraper scaricato con le art (massimo 80 MB), poi il trailer YouTube di IGDB; la ricerca YouTube resta l'ultimo ripiego | come sopra |
 | Abbinamento ROM locale e RomM per nome senza tag ed estensione (solo se è unico da entrambe le parti) | `RomMMatch` in `romm/RomM.kt`, test `RomMMatchTest` |
@@ -70,13 +72,17 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
   metadata accetta solo HTTPS verso host ammessi. Per questo i file di RomM passano dal client RomM (URL con prefisso
   `lumen-server:`).
 - Le credenziali RomM si inseriscono in Impostazioni > Game sources > RomM server; sono salvate cifrate sul dispositivo.
-- **Tile size** cambia solo il layout Library (griglia), non la Shelf: non è un bug.
+- Nel CI girano solo i test app elencati in `fork-build.yml`. Molti altri test app di Lumen (Spotlight, impostazioni,
+  layout) descrivono il comportamento originale e oggi fallirebbero: vanno aggiornati o tolti quando si tocca quella parte.
 - I trailer di Lumen arrivano da Steam (se il gioco è su Steam) o da una ricerca YouTube.
 - Wave Launcher non è open source; Lumen originale non sincronizza i salvataggi.
 
 ## Da fare
 
-1. **Salvataggi con RomM** (prossimo passo). Progetto concordato:
+1. **Passo 2 dell'estetica** (prossimo): togliere il codice di Spotlight a pezzi (ShellController, impostazioni,
+   card, notifiche), con build verde a ogni pezzo. Tenere sfumatura sfondo (`BACKGROUND_SHADE`) e `TRAILER_DELAY`,
+   che oggi stanno nelle impostazioni di Spotlight ma servono a Shelf e Dettagli.
+2. **Salvataggi con RomM** (rimandati da Dome il 12/12). Progetto concordato:
    - pagina **Impostazioni > Salvataggi**: sync attiva o no; per ogni emulatore una cartella scelta col selettore di
      Android (SAF), un percorso suggerito, uno stato (Pronta, Da scegliere, Non accessibile) e un interruttore; elenco delle
      ultime sync ed errori;
@@ -88,9 +94,10 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
      Alternative: spostare la cartella utente di Dolphin, o la modalità GCI folder. Da verificare;
    - ordine: ARMSX2, poi Dolphin, poi Eden (salvataggi in `/data/data`, il caso più difficile).
    - Per partire serve sapere da Dome dove salva ARMSX2 e se usa memory card a file o a cartella.
-2. Eventuale dimensione regolabile delle copertine nella Shelf.
-3. Allineamento periodico con Lumen upstream (merge su main).
-4. Eventuale PR a Lumen originale per ARMSX2.
+3. Eventuale dimensione regolabile delle copertine nella Shelf.
+4. Allineamento periodico con Lumen upstream (merge su main): con i layout eliminati, aspettarsi conflitti in
+   `HomeScreen.kt` e nelle impostazioni.
+5. Eventuale PR a Lumen originale per ARMSX2.
 
 ## Preferenze di Dome
 

@@ -681,25 +681,10 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             checked = loadingScreen && launchCoverOn,
             onToggle = { on -> if (on) controller.turnOnLoadingScreen() else deps.preferences.setLoadingScreen(false) },
         ),
-        SettingsItem.Choice(
-            key = "home_view",
-            label = "Layout",
-            options = HomeMode.entries.map { it.label() },
-            selected = homeMode.ordinal,
-            onSelect = { i -> controller.setHomeMode(HomeMode.entries[i]) },
-        ),
-        SettingsItem.Choice(
-            key = "spotlight_order",
-            label = "Spotlight order",
-            about = "Favourites stay first.",
-            options = SpotlightOrder.entries.map { it.label },
-            selected = spotlightOrder.ordinal,
-            onSelect = { i -> deps.preferences.setSpotlightOrder(SpotlightOrder.entries[i]) },
-        ),
+        // LumenDo: no Layout or Spotlight order rows, the Shelf is the only home (user, 2026-12-12)
         SettingsItem.Choice(
             key = SettingsKeys.COLLECTION_ORDER,
             label = "Sort by",
-            about = "Library, Shelf and Art Book.",
             options = CollectionOrder.entries.map { it.label },
             selected = collectionOrder.ordinal,
             onSelect = { i -> deps.preferences.setCollectionOrder(CollectionOrder.entries[i]) },
@@ -717,9 +702,9 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             setFilter = deps.preferences::setHomeStartFilter,
             setAnimation = deps.preferences::setStartUpAnimation,
         ).toTypedArray(),
-        *libraryItems(settings.library) { transform -> controller.updateSettings { it.copy(library = transform(it.library)) } }.toTypedArray(),
-        *gridItems(settings.gameLibrary) { transform -> controller.updateSettings { it.copy(gameLibrary = transform(it.gameLibrary)) } }.toTypedArray(),
-        *artBookItems(settings.artBook) { transform -> controller.updateSettings { it.copy(artBook = transform(it.artBook)) } }.toTypedArray(),
+        // LumenDo: the Shelf's figures are off the home (user, 2026-12-12), so no Stats row
+        *libraryItems(settings.library) { transform -> controller.updateSettings { it.copy(library = transform(it.library)) } }
+            .filter { it.key != LibrarySettingsKeys.STATS }.toTypedArray(),
         *spotlightItems(
             settings.spotlight,
             cardAvailable = { card ->
@@ -730,7 +715,8 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
                 }
             },
             change = { transform -> controller.updateSettings { it.copy(spotlight = transform(it.spotlight)) } },
-        ).toTypedArray(),
+        // LumenDo: of Spotlight's rows only the two the Shelf and the game's page still use (Spotlight is gone from the home)
+        ).filter { it.key in SHELF_SPOTLIGHT_KEYS }.toTypedArray(),
         *notificationItems(
             settings.notifications,
             updates = deps.updates != null,
@@ -1758,3 +1744,6 @@ internal fun stickLightDelayLabel(ms: Int): String = when {
     ms % 1000 == 0 -> "${ms / 1000} seconds"
     else -> "${ms / 1000.0} seconds"
 }
+
+/** LumenDo: the Spotlight settings still in use: the art's shade (the Shelf) and the trailer delay (the game's page). */
+private val SHELF_SPOTLIGHT_KEYS = setOf(SpotlightSettingsKeys.BACKGROUND_SHADE, SpotlightSettingsKeys.TRAILER_DELAY)

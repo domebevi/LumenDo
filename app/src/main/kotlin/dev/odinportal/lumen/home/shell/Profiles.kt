@@ -68,7 +68,7 @@ data class ProfileBook(val profiles: List<Profile>, val activeId: String?, val a
                     name = o.optString("name").ifEmpty { "Player" },
                     themeId = o.optString("theme").ifEmpty { "selene" },
                     favourites = if (favourites == null) emptySet() else (0 until favourites.length()).map { favourites.optString(it) }.filter { it.isNotEmpty() }.toSet(),
-                    homeMode = HomeMode.fromStorage(o.optString("home")) ?: HomeMode.SPOTLIGHT,
+                    homeMode = HomeMode.fromStorage(o.optString("home")) ?: HomeMode.SHELF,
                     wallpaper = o.optString("wallpaper").takeIf { it.isNotEmpty() },
                     homeBackground = HomeBackground.entries.firstOrNull { it.name == o.optString("homeBackground") } ?: HomeBackground.GAME_ART,
                     avatar = o.optString("avatar").takeIf { it.isNotEmpty() }?.let(::currentBuiltInAvatar),

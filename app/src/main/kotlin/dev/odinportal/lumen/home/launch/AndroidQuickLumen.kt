@@ -51,7 +51,8 @@ internal class AndroidQuickLumen(
         scope.launch { writeUi(transform) }
     }
 
-    override fun homeLayout(): HomeMode = shell.homeMode.value
+    // LumenDo: no Home layout row in the quick menu, the Shelf is the only home (user, 2026-12-12)
+    override fun homeLayout(): HomeMode? = null
     override fun setHomeLayout(mode: HomeMode) = shell.setHomeMode(mode)
     override fun homeBackground(): HomeBackground = settings.homeBackground
     override fun setHomeBackground(background: HomeBackground) = update { it.copy(homeBackground = background) }

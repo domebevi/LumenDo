@@ -58,7 +58,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.START_UP to listOf(
         SettingsSection(
             "Home",
-            listOf("use_as_home", "home_view", SettingsKeys.HOME_START_TAB, SettingsKeys.HOME_START_FILTER, SettingsKeys.TAB_ORDER, SettingsKeys.COLLECTION_ORDER),
+            listOf("use_as_home", SettingsKeys.HOME_START_TAB, SettingsKeys.HOME_START_FILTER, SettingsKeys.TAB_ORDER, SettingsKeys.COLLECTION_ORDER),
         ),
         // what the home shows and what the top bar holds live here, where they're looked for (user, 2026-12-10: "I expect a
         // setting in Home Screen but it's not there")
@@ -73,24 +73,13 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Start-up", listOf(SettingsKeys.START_UP_ANIMATION, SettingsKeys.START_UP_SOUND)),
     ),
     SettingsGroup.LAYOUTS to listOf(
-        // a section per layout (user, 2026-12-07)
-        SettingsSection(
-            "Spotlight",
-            listOf(
-                "spotlight_order", SpotlightSettingsKeys.BACKGROUND_SHADE, SpotlightSettingsKeys.ACHIEVEMENTS,
-                SpotlightSettingsKeys.STATS, SpotlightSettingsKeys.SCREENSHOTS, SpotlightSettingsKeys.TRAILER_DELAY,
-                SpotlightSettingsKeys.IDLE_SCREEN,
-            ),
-        ),
-        SettingsSection("Spotlight cards", SpotlightSettingsKeys.CARDS + SpotlightSettingsKeys.CARD_PICTURES),
-        SettingsSection("Library", listOf(GridSettingsKeys.TILE_SIZE, GridSettingsKeys.NAMES, GridSettingsKeys.BACKGROUND, GridSettingsKeys.DIM)),
+        // LumenDo: the Shelf is the only home (user, 2026-12-12); its trailer plays on the game's page
         SettingsSection(
             "Shelf",
-            listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.STATS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS, LibrarySettingsKeys.TRAILERS),
-        ),
-        SettingsSection(
-            "Art Book",
-            listOf(ArtBookSettingsKeys.PANEL_ART, ArtBookSettingsKeys.LOGOS, ArtBookSettingsKeys.SPEED, ArtBookSettingsKeys.SOURCES, ArtBookSettingsKeys.SYSTEMS),
+            listOf(
+                LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS, SpotlightSettingsKeys.BACKGROUND_SHADE,
+                LibrarySettingsKeys.TRAILERS, SpotlightSettingsKeys.TRAILER_DELAY,
+            ),
         ),
     ),
     SettingsGroup.GAMES to listOf(

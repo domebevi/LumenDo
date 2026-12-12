@@ -23,14 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 enum class HomeMode(val label: String, val storageId: String) {
     SPOTLIGHT("Spotlight", "SPOTLIGHT"),
 
-    /** PS5-style Game Library: filter tabs, a count and sort line, a grid of square tiles. */
-    LIBRARY("Library", "GAME_LIBRARY"),
-
     /** Selene's Collection view: the game's art, logo and figures over one row of covers. */
     SHELF("Shelf", "LIBRARY"),
-
-    /** Art Book Next's system view: a carousel of slanted panels, one per source, console and collection (ArtBookMode.kt). */
-    ART_BOOK("Art Book", "ART_BOOK"),
     ;
 
     /** The next layout (View/Select and the menu's Layout step through them). */
@@ -40,7 +34,10 @@ enum class HomeMode(val label: String, val storageId: String) {
     val legacyId: String get() = if (this == SHELF) SHELF.storageId else SPOTLIGHT.storageId
 
     companion object {
-        /** A stored id (also the old enum names: "LIBRARY" was today's Shelf); null when unknown. */
+        /**
+         * A stored id (also the old enum names: "LIBRARY" was today's Shelf); null when unknown. LumenDo: Lumen's Library
+         * grid ("GAME_LIBRARY") and Art Book ("ART_BOOK") are gone, so they read as unknown.
+         */
         fun fromStorage(id: String?): HomeMode? = entries.firstOrNull { it.storageId == id }
     }
 }
@@ -49,7 +46,8 @@ enum class HomeMode(val label: String, val storageId: String) {
 /** What each [ShellPreferences] value is until the user changes it (Settings' Changed group and Reset compare with these). */
 object ShellPreferenceDefaults {
     const val SWAP_CONFIRM_BACK = false
-    val HOME_MODE = HomeMode.SPOTLIGHT
+    /** LumenDo: the Shelf is the only home (user, 2026-12-12). */
+    val HOME_MODE = HomeMode.SHELF
     const val INTERFACE_SOUNDS = true
     const val SOUND_VOLUME = 100
     const val TRAILER_SOUND = false

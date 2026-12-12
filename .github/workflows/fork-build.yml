@@ -46,7 +46,7 @@ jobs:
       - name: Core unit tests
         id: tests
         continue-on-error: true
-        run: ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest --tests '*ShelfFrameTest' --tests '*ShelfDetailsTrailerTest' --continue --console=plain
+        run: ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest --tests '*ShelfFrameTest' --tests '*ShelfDetailsTrailerTest' --tests '*HomeLayoutPreferenceTest' --continue --console=plain
 
       # each failed test as an annotation on the run, readable without opening the log
       - name: Report failed tests

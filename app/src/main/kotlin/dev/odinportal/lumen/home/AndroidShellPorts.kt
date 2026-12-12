@@ -158,7 +158,9 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
         onboarding.value = true
     }
 
-    override fun setHomeMode(mode: HomeMode) {
+    override fun setHomeMode(requested: HomeMode) {
+        // LumenDo: the Shelf is the only home (user, 2026-12-12)
+        val mode = HomeMode.SHELF
         // the old key keeps a value older builds read (they stop on one they don't know); the layout key holds the choice
         val edit = prefs.edit().putString(KEY_HOME_MODE, mode.legacyId).putString(KEY_HOME_LAYOUT, mode.storageId)
         if (mode != HomeMode.SPOTLIGHT) {
@@ -265,13 +267,8 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     private fun readList(key: String): List<String> =
         prefs.getString(key, null)?.split(LIST_SEPARATOR)?.filter { it.isNotEmpty() }.orEmpty()
 
-    private fun readHomeMode(): HomeMode {
-        HomeMode.fromStorage(prefs.getString(KEY_HOME_LAYOUT, null))?.let { return it }
-        // before the layout key: "SPOTLIGHT" or "LIBRARY" (the layout now called Shelf, same storage id)
-        val stored = prefs.getString(KEY_HOME_MODE, null) ?: return ShellPreferenceDefaults.HOME_MODE
-        return HomeMode.fromStorage(stored)
-            ?: throw IllegalStateException("Unknown home mode '$stored' in $FILE_NAME")
-    }
+    /** LumenDo: the Shelf is the only home (user, 2026-12-12); whatever layout was stored, the home opens on it. */
+    private fun readHomeMode(): HomeMode = HomeMode.SHELF
 
     private fun readRefreshPolicy(): RefreshPolicy {
         val stored = prefs.getString(KEY_REFRESH_POLICY, null) ?: return ShellPreferenceDefaults.REFRESH_POLICY

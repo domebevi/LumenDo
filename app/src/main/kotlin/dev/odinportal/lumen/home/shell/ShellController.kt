@@ -1646,7 +1646,8 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
      * Whether games can be moved on Spotlight: only in its last-played order, where the player's own order applies (Selene:
      * not while a tab has its own sort). Game options offers Move only then.
      */
-    fun canMoveGamesOnHome(): Boolean = deps.preferences.spotlightOrder.value == SpotlightOrder.LAST_PLAYED
+    // LumenDo: moving a game on Spotlight goes with Spotlight (the Shelf is the only home, user 2026-12-12)
+    fun canMoveGamesOnHome(): Boolean = false
 
     /**
      * Back to Spotlight with [gameId] picked up for a move (Selene's "Move" / "Change its place on Spotlight."): All, with
@@ -2098,7 +2099,9 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         navigator.back()
     }
 
-    fun setHomeMode(mode: HomeMode) {
+    fun setHomeMode(requested: HomeMode) {
+        // LumenDo: the Shelf is the only home (user, 2026-12-12)
+        val mode = HomeMode.SHELF
         if (deps.preferences.homeMode.value == mode) return
         sounds.play(UiSound.OPEN_PANEL)
         deps.preferences.setHomeMode(mode)

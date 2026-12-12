@@ -147,7 +147,6 @@ class ArtPrefetchTest {
                 val warm = artToWarm(games.take(1), HomeMode.SPOTLIGHT, scale, 1920, 1080)
                 val px = decodePx(scale, LumenSpacing.SPOTLIGHT_TILE, LumenFocus.tile.scale)
                 assertEquals(listOf(ArtWarm("/art/hero0.jpg", 1920, 1080), ArtWarm("/art/cover0.jpg", px, px)), warm)
-                assertEquals(emptyList<ArtWarm>(), artToWarm(games, HomeMode.LIBRARY, scale, 1920, 1080))
             }
         }
         compose.waitForIdle()
