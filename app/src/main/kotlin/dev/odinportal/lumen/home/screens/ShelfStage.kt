@@ -113,9 +113,10 @@ internal fun rememberShelfTrailer(controller: ShellController, game: GameView?, 
 /** The trailer's frame at the top right, masked like the Shelf's art; it stays while the video fades out (Selene's 250 ms). */
 @Composable
 internal fun BoxScope.ShelfTrailerFrame(controller: ShellController, trailer: ShelfTrailer) {
-    val player = controller.trailers.player ?: return
+    // the state first: the player is a plain field, made with the first trailer, so reading it alone would never recompose
     val shown by remember(trailer) { derivedStateOf { trailer.playing.value != null || trailer.alpha.value > 0f } }
     if (!shown) return
+    val player = controller.trailers.player ?: return
     val mask = rememberTrailerMask()
     Box(
         Modifier
