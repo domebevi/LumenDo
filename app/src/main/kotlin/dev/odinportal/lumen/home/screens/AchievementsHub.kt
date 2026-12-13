@@ -339,7 +339,7 @@ fun AchievementsHubScreen(controller: ShellController, entry: BackStackEntry) {
             val refused = state.playerError
             val signInBy = (account as? SteamAccountState.SignedIn)?.signInByMillis
             val line = when {
-                account !is SteamAccountState.SignedIn -> "Sign in to Steam (Settings > Users and Accounts) to see them."
+                account !is SteamAccountState.SignedIn -> "Sign in to Steam (Settings > Accounts) to see them."
                 state.running -> "Checking your games… ${state.checked} of ${state.total}"
                 refused != null -> dev.odinportal.lumen.core.steam.SteamPlayerErrors.line(refused)
                 sets.isEmpty() -> "None of your Steam games has achievements yet."

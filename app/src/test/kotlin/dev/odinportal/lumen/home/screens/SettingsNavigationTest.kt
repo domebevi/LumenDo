@@ -87,7 +87,7 @@ class SettingsNavigationTest {
 
         // Home Screen first (user, 2026-12-07: "first one should be home"), then the layouts' own settings (user, 2026-12-10)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        compose.onNodeWithTag(SettingsGroup.LAYOUTS.key).assertIsFocused()
+        compose.onNodeWithTag(SettingsGroup.LOOK.key).assertIsFocused()
         compose.onNodeWithTag("spotlight_order").assertExists()
         compose.onNodeWithTag("use_as_home").assertDoesNotExist()
     }

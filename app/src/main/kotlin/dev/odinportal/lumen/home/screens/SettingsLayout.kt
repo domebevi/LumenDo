@@ -9,20 +9,19 @@ import dev.odinportal.lumen.home.ui.SettingsItem
  * first, then Recently Changed and Search.
  */
 enum class SettingsGroup(val label: String, val icon: LumenIcon) {
-    // Home first, then what changes the look and the games, accounts, alerts and sound, then the system; Search and
-    // Recently Changed, which gather the rest, at the foot (user, 2026-12-07: "first one should be home")
-    START_UP("Home Screen", LumenIcon.HOME),
-    // each home layout's own settings, out of Home Screen, which they made long (user, 2026-12-10)
-    LAYOUTS("Layouts", LumenIcon.APPS),
-    LOOK("Theme and Display", LumenIcon.THEME),
-    GAMES("Games and Emulators", LumenIcon.EMULATION),
-    STORE("Store", LumenIcon.STORE),
-    ACCOUNTS("Users and Accounts", LumenIcon.ACCOUNT),
-    NOTIFICATIONS("Notifications", LumenIcon.NOTIFICATIONS),
+    // LumenDo: categories of one or two words, in the order the user agreed (2026-12-13): Home, Look, Folders, Emulators,
+    // Media, Accounts, Sound, Notifications, Accessibility, System, Store. Names kept for saved places and tests.
+    START_UP("Home", LumenIcon.HOME),
+    LOOK("Look", LumenIcon.THEME),
+    FOLDERS("Folders", LumenIcon.FOLDER),
+    GAMES("Emulators", LumenIcon.EMULATION),
+    DOWNLOADS("Media", LumenIcon.DOWNLOADING),
+    ACCOUNTS("Accounts", LumenIcon.ACCOUNT),
     SOUND("Sound", LumenIcon.SOUND),
+    NOTIFICATIONS("Notifications", LumenIcon.NOTIFICATIONS),
     ACCESSIBILITY("Accessibility", LumenIcon.ACCESSIBILITY),
-    DOWNLOADS("Art and Downloads", LumenIcon.DOWNLOADING),
     ADVANCED("System", LumenIcon.SETTINGS),
+    STORE("Store", LumenIcon.STORE),
     CHANGED("Recently Changed", LumenIcon.HISTORY),
     SEARCH("Search", LumenIcon.SEARCH),
     ;
@@ -64,7 +63,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         // setting in Home Screen but it's not there")
         SettingsSection(
             "Games shown",
-            listOf(SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.PLATFORMS, SettingsKeys.COLLECTIONS, "play_trailers"),
+            listOf(SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.PLATFORMS, SettingsKeys.COLLECTIONS),
         ),
         SettingsSection(
             "Top bar",
@@ -72,20 +71,13 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         ),
         SettingsSection("Start-up", listOf(SettingsKeys.START_UP_ANIMATION, SettingsKeys.START_UP_SOUND)),
     ),
-    SettingsGroup.LAYOUTS to listOf(
-        // LumenDo: the Shelf is the only home (user, 2026-12-12); its trailer plays on the game's page
-        SettingsSection(
-            "Shelf",
-            listOf(
-                LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS, SpotlightSettingsKeys.BACKGROUND_SHADE,
-                LibrarySettingsKeys.TRAILERS, SpotlightSettingsKeys.TRAILER_DELAY,
-            ),
-        ),
+    // LumenDo: where the games come from (folders, apps, RomM, PC) until Folders gets its own rows
+    SettingsGroup.FOLDERS to listOf(
+        SettingsSection(null, listOf(SettingsKeys.GAME_SOURCES, SettingsKeys.IMPORT_ES_DE)),
     ),
     SettingsGroup.GAMES to listOf(
-        SettingsSection("Game sources", listOf(SettingsKeys.GAME_SOURCES, SettingsKeys.IMPORT_ES_DE)),
         // only systems with more than one emulator installed have a row
-        SettingsSection("Emulators", listOf(SettingsKeys.CUSTOM_EMULATORS) + Emulation.systems.map { SettingsKeys.emulator(it.id) }),
+        SettingsSection(null, listOf(SettingsKeys.CUSTOM_EMULATORS) + Emulation.systems.map { SettingsKeys.emulator(it.id) }),
         SettingsSection("Launching", listOf("launch_cover")),
     ),
     SettingsGroup.STORE to listOf(
@@ -101,7 +93,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         ),
     ),
     SettingsGroup.SOUND to listOf(
-        SettingsSection("Music", listOf("music_volume", SettingsKeys.BACKGROUND_MUSIC, SettingsKeys.TRAILER_SOUND, "songs_without_trailers")),
+        SettingsSection("Music", listOf("music_volume", SettingsKeys.BACKGROUND_MUSIC)),
         SettingsSection(
             "Sound effects",
             listOf(SettingsKeys.INTERFACE_SOUNDS, SettingsKeys.SOUND_VOLUME),
@@ -111,9 +103,12 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Theme and wallpaper", listOf("theme", "wallpaper_picture", "wallpapers_folder", "wallpapers_clear", "shuffle_wallpapers", "oled_black")),
         SettingsSection("Display", listOf("ui_size", "refresh_rate", SettingsKeys.SECOND_SCREEN, SettingsKeys.PARALLAX, SettingsKeys.PARALLAX_STRENGTH)),
         SettingsSection("Controls", listOf(SettingsKeys.HINTS_AUTO_HIDE)),
+        // LumenDo: the Shelf is the only home (user, 2026-12-12)
+        SettingsSection("Shelf", listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS, SpotlightSettingsKeys.BACKGROUND_SHADE)),
+        // LumenDo: the game's page, where trailers and music play; once spread over three groups (user, 2026-12-13)
+        SettingsSection("Game page", listOf("play_trailers", SpotlightSettingsKeys.TRAILER_DELAY, SettingsKeys.TRAILER_SOUND, "songs_without_trailers")),
     ),
     SettingsGroup.DOWNLOADS to listOf(
-        SettingsSection("Art", listOf(SettingsKeys.STEAMGRIDDB_KEY, SettingsKeys.STEAMGRIDDB_REMOVE, SettingsKeys.ART_SERVER)),
         SettingsSection(
             "Downloads",
             listOf(
@@ -122,6 +117,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
                 DownloadSettingsKeys.TRAILER_CACHE, DownloadSettingsKeys.CLEAR,
             ),
         ),
+        SettingsSection("Sources", listOf(SettingsKeys.STEAMGRIDDB_KEY, SettingsKeys.STEAMGRIDDB_REMOVE, SettingsKeys.ART_SERVER)),
     ),
     SettingsGroup.ADVANCED to listOf(
         SettingsSection("System software", listOf("check_updates", "about")),

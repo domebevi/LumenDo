@@ -565,10 +565,10 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         ),
         SettingsItem.Toggle(
             key = "play_trailers",
-            label = "Play trailers",
-            about = "Autoplay a game's trailer while it's focused, in every layout. Off keeps the art still.",
-            checked = settings.playTrailers,
-            onToggle = { on -> controller.updateSettings { it.copy(playTrailers = on) } },
+            label = "Trailers",
+            about = "Play the game's trailer on its page. Off keeps the art still.",
+            checked = trailersOn(settings),
+            onToggle = { on -> controller.updateSettings { withTrailers(it, on) } },
         ),
         SettingsItem.Toggle(
             key = SettingsKeys.PARALLAX,
@@ -704,9 +704,10 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             setFilter = deps.preferences::setHomeStartFilter,
             setAnimation = deps.preferences::setStartUpAnimation,
         ).toTypedArray(),
-        // LumenDo: the Shelf's figures are off the home (user, 2026-12-12), so no Stats row
+        // LumenDo: the Shelf's figures are off the home (user, 2026-12-12), so no Stats row; its Trailers row is one with
+        // Look > Game page > Trailers, which switches both (user, 2026-12-13)
         *libraryItems(settings.library) { transform -> controller.updateSettings { it.copy(library = transform(it.library)) } }
-            .filter { it.key != LibrarySettingsKeys.STATS }.toTypedArray(),
+            .filter { it.key != LibrarySettingsKeys.STATS && it.key != LibrarySettingsKeys.TRAILERS }.toTypedArray(),
         *spotlightItems(
             settings.spotlight,
             cardAvailable = { card ->
@@ -1749,3 +1750,10 @@ internal fun stickLightDelayLabel(ms: Int): String = when {
 
 /** LumenDo: the Spotlight settings still in use: the art's shade (the Shelf) and the trailer delay (the game's page). */
 private val SHELF_SPOTLIGHT_KEYS = setOf(SpotlightSettingsKeys.BACKGROUND_SHADE, SpotlightSettingsKeys.TRAILER_DELAY)
+
+/** LumenDo: the game page's trailers play only when both switches Lumen kept for them are on; one row shows them. */
+internal fun trailersOn(settings: UiSettings): Boolean = settings.playTrailers && settings.library.trailers
+
+/** LumenDo: Look > Game page > Trailers switches both of Lumen's trailer switches together. */
+internal fun withTrailers(settings: UiSettings, on: Boolean): UiSettings =
+    settings.copy(playTrailers = on, library = settings.library.copy(trailers = on))

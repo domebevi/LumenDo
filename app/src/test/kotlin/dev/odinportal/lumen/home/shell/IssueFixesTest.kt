@@ -236,7 +236,7 @@ class IssueFixesTest {
     fun whatTheHomeShowsIsUnderHomeScreen() {
         // user, 2026-12-10: settings looked for under Home Screen were elsewhere (Play trailers was under System > More)
         for (key in listOf(
-            SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.PLATFORMS, SettingsKeys.COLLECTIONS, "play_trailers",
+            SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.PLATFORMS, SettingsKeys.COLLECTIONS,
             SettingsKeys.TOP_BAR_CLOCK, SettingsKeys.TOP_BAR_BATTERY, SettingsKeys.TAB_ORDER,
         )) {
             assertEquals(key, SettingsGroup.START_UP, settingsGroupOf(key))

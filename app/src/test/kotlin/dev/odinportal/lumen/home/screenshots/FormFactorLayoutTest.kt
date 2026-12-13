@@ -64,7 +64,7 @@ abstract class FormFactorLayoutTest : ScreenshotTest() {
             "spotlight-compat" to listOf("PLAYTIME", "LAST PLAYED", "PLATFORM", "COMPATIBILITY", "Plays well"),
             "details-compat" to listOf("PLAYTIME", "LAST PLAYED", "PLATFORM", "COMPATIBILITY", "Plays well"),
             // Recently Changed and Search sit at the foot of the list, under its fade (user, 2026-12-07)
-            "settings" to listOf("Home Screen", "Theme and Display", "Users and Accounts"),
+            "settings" to listOf("Home", "Look", "Accounts"),
             "settings-sound" to listOf("Music volume", "Sound volume", "Interface sounds"),
             "achievements" to listOf("Persona 5 Royal", "62%"),
             "activity" to listOf("GAMES THIS WEEK", "Activity"),

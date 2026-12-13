@@ -254,7 +254,7 @@ class RetroAchievementsUiTest {
     @Test
     fun signedOutTheListSaysWhereToSignIn() {
         start(FakeRetroAchievements(), Destination.Achievements(rom.id))
-        compose.onNodeWithText("Sign in to RetroAchievements in Settings > Users and Accounts to see them.").assertExists()
+        compose.onNodeWithText("Sign in to RetroAchievements in Settings > Accounts to see them.").assertExists()
     }
 
     @Test
