@@ -26,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import dev.odinportal.lumen.core.library.Emulation
+import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.metadata.CredentialState
 import dev.odinportal.lumen.core.metadata.IngestPolicy
 import dev.odinportal.lumen.core.metadata.IngestState
@@ -974,6 +975,26 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             about = "Adds its favourites and hidden games to your ROMs.",
             onActivate = controller::importFromEsDe,
         ),
+        // LumenDo: Settings > Folders (user, 2026-12-13)
+        *folderItems(
+            FolderState(
+                games = romsFolder,
+                steam = droidDeckFolder,
+                extraRoms = extraRomsFolders.size,
+                gameNative = folder,
+                droidDeckInstalled = GameSource.DROIDDECK in installedSources,
+                gameNativeInstalled = GameSource.GAMENATIVE in installedSources,
+                mediaBytes = controller.mediaBytes,
+            ),
+            FolderActions(
+                chooseGames = controller::pickRomsFolder,
+                useSteam = controller::useSteamFolder,
+                moreRoms = { controller.navigate(Destination.GameSources) },
+                chooseGameNative = controller::pickGameNativeFolder,
+                rescan = controller::refreshLibrary,
+            ),
+            ::formatBytes,
+        ).toTypedArray(),
         SettingsItem.Action(
             key = SettingsKeys.CUSTOM_EMULATORS,
             label = "Custom emulators",

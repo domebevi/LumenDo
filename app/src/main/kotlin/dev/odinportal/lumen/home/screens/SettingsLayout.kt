@@ -71,9 +71,13 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         ),
         SettingsSection("Start-up", listOf(SettingsKeys.START_UP_ANIMATION, SettingsKeys.START_UP_SOUND)),
     ),
-    // LumenDo: where the games come from (folders, apps, RomM, PC) until Folders gets its own rows
+    // LumenDo: every folder Lumen reads; Game sources keeps the apps, RomM and PC until Server has them
     SettingsGroup.FOLDERS to listOf(
-        SettingsSection(null, listOf(SettingsKeys.GAME_SOURCES, SettingsKeys.IMPORT_ES_DE)),
+        SettingsSection(
+            null,
+            listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.MORE_ROMS, FolderSettingsKeys.GAMENATIVE, SettingsKeys.IMPORT_ES_DE),
+        ),
+        SettingsSection("Library", listOf(SettingsKeys.GAME_SOURCES, FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA)),
     ),
     SettingsGroup.GAMES to listOf(
         // only systems with more than one emulator installed have a row

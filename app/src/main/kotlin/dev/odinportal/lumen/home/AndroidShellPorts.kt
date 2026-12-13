@@ -487,6 +487,8 @@ class AndroidLibraryActions(
 
     override suspend fun clearDroidDeckFolder() = repository.clearDroidDeckFolder()
 
+    override suspend fun useSteamFolder() = repository.useSteamFolder()
+
     override suspend fun setRomsFolder(treeUri: String) = repository.setRomsFolder(Uri.parse(treeUri))
 
     override suspend fun clearRomsFolder() = repository.clearRomsFolder()

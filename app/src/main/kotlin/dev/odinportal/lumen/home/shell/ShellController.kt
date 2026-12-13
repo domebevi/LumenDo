@@ -2840,6 +2840,22 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         runLibraryAction("Couldn't clear the folder") { deps.libraryActions.clearRomsFolder() }
     }
 
+    /** LumenDo: Settings > Folders > Steam: DroidDeck's folder is `steam` in the games folder, made when missing. */
+    fun useSteamFolder() {
+        sounds.play(UiSound.CONFIRM)
+        deps.scope.launch {
+            val result = try {
+                deps.libraryActions.useSteamFolder()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                dev.odinportal.lumen.core.library.SteamFolderResult.CANT_CREATE
+            }
+            val notice = steamFolderNotice(result)
+            showNotice(notice.first, notice.second, if (result == dev.odinportal.lumen.core.library.SteamFolderResult.SET) NoticeKind.DONE else NoticeKind.ALERT)
+        }
+    }
+
     fun clearDroidDeckFolder() {
         sounds.play(UiSound.CONFIRM)
         runLibraryAction("Couldn't clear the folder") { deps.libraryActions.clearDroidDeckFolder() }
@@ -3161,4 +3177,12 @@ data class SessionCard(val id: Long, val gameId: String, val playedMillis: Long)
 /** The people whose wallpaper was shuffled since Lumen started (the process, not each screen rebuild). */
 private object WallpaperShuffle {
     val shuffled: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
+}
+
+/** LumenDo: what Settings > Folders > Steam says after it ran: a title and a line. */
+internal fun steamFolderNotice(result: dev.odinportal.lumen.core.library.SteamFolderResult): Pair<String, String> = when (result) {
+    dev.odinportal.lumen.core.library.SteamFolderResult.SET -> "Steam folder ready" to "In DroidDeck, export Frontend files here."
+    dev.odinportal.lumen.core.library.SteamFolderResult.NO_GAMES_FOLDER -> "Choose the games folder first" to ""
+    dev.odinportal.lumen.core.library.SteamFolderResult.NO_ACCESS -> "Games folder not accessible" to "Choose it again."
+    dev.odinportal.lumen.core.library.SteamFolderResult.CANT_CREATE -> "Couldn't make the steam folder" to "Choose the games folder again and allow access."
 }

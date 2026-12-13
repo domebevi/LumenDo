@@ -595,6 +595,9 @@ interface LibraryActions {
     suspend fun clearGameNativeSyncFolder()
     suspend fun setDroidDeckFolder(treeUri: String)
     suspend fun clearDroidDeckFolder()
+    /** LumenDo: DroidDeck's folder becomes `steam` in the ROMs folder (made if missing). */
+    suspend fun useSteamFolder(): dev.odinportal.lumen.core.library.SteamFolderResult =
+        dev.odinportal.lumen.core.library.SteamFolderResult.NO_GAMES_FOLDER
     suspend fun setRomsFolder(treeUri: String)
     suspend fun clearRomsFolder()
     suspend fun addRomsFolder(treeUri: String)

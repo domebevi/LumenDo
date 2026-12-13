@@ -21,7 +21,7 @@ class LibraryFoldersTest {
     fun anEmptyLibraryFolderGetsAFolderPerSource() {
         val plan = LibraryFolders.plan(emptyList(), all, romsElsewhere = false)
         assertEquals(Target.Create("gamenative"), plan.gameNative)
-        assertEquals(Target.Create("droiddeck"), plan.droidDeck)
+        assertEquals(Target.Create("steam"), plan.droidDeck)
         assertEquals(Target.Create("roms"), plan.roms)
     }
 
@@ -36,10 +36,21 @@ class LibraryFoldersTest {
     }
 
     @Test
+    fun droidDecksFolderIsSteamBesideTheSystemsAndAnOlderDroiddeckFolderStillCounts() {
+        // LumenDo (user, 2026-12-13): DroidDeck's games in "steam" with the ROMs' system folders
+        val roms = listOf(Folder("primary:ROMs/nes", "nes"), Folder("primary:ROMs/Steam", "Steam"), Folder("primary:ROMs/droiddeck", "droiddeck"))
+        assertEquals(Target.Existing("primary:ROMs/Steam"), LibraryFolders.plan(roms, all, romsElsewhere = false).droidDeck)
+        assertEquals(Folder("primary:ROMs/Steam", "Steam"), LibraryFolders.steamFolderIn(roms))
+        val older = listOf(Folder("primary:ROMs/nes", "nes"), Folder("primary:ROMs/droiddeck", "droiddeck"))
+        assertEquals(Target.Existing("primary:ROMs/droiddeck"), LibraryFolders.plan(older, all, romsElsewhere = false).droidDeck)
+        assertNull(LibraryFolders.steamFolderIn(older))
+    }
+
+    @Test
     fun sourcesThatHaveAFolderKeepIt() {
         val plan = LibraryFolders.plan(emptyList(), Needs(gameNative = false, droidDeck = true, roms = false), romsElsewhere = false)
         assertNull(plan.gameNative)
-        assertEquals(Target.Create("droiddeck"), plan.droidDeck)
+        assertEquals(Target.Create("steam"), plan.droidDeck)
         assertNull(plan.roms)
     }
 

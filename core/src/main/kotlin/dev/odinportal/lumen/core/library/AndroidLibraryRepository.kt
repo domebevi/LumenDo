@@ -176,6 +176,29 @@ class AndroidLibraryRepository(
 
     suspend fun clearDroidDeckFolder() = clearFolder({ it.droidDeckTreeUri }, settings::setDroidDeckTreeUri)
 
+    /**
+     * LumenDo: DroidDeck's folder becomes `steam` inside the ROMs folder (made when it isn't there), so every game sits
+     * under one folder (user, 2026-12-13). Rescans when it is set.
+     */
+    suspend fun useSteamFolder(): SteamFolderResult {
+        val result = withContext(ioDispatcher) {
+            val roms = settings.currentAppPreferences().romsTreeUri?.let(Uri::parse) ?: return@withContext SteamFolderResult.NO_GAMES_FOLDER
+            val tree = SafTree(context, roms)
+            if (!tree.hasReadGrant()) return@withContext SteamFolderResult.NO_ACCESS
+            val subfolders = runCatching { tree.children(tree.rootId, "games") }.getOrNull()
+                ?.filter { it.isDirectory }?.map { LibraryFolders.Folder(it.id, it.name) }
+                ?: return@withContext SteamFolderResult.NO_ACCESS
+            val id = LibraryFolders.steamFolderIn(subfolders)?.id ?: createFolder(tree, LibraryFolders.STEAM) ?: return@withContext SteamFolderResult.CANT_CREATE
+            val previous = settings.currentAppPreferences().droidDeckTreeUri
+            val location = SafLocation.folderInside(roms, id).toString()
+            settings.setDroidDeckTreeUri(location)
+            if (previous != null && previous != location) releaseReadGrantIfUnused(Uri.parse(previous))
+            SteamFolderResult.SET
+        }
+        if (result == SteamFolderResult.SET) refresh()
+        return result
+    }
+
     /** The ROMs folder (a folder per system), picked with `ACTION_OPEN_DOCUMENT_TREE`. */
     suspend fun setRomsFolder(uri: Uri) = setFolder(uri, { it.romsTreeUri }, settings::setRomsTreeUri)
 
@@ -310,7 +333,7 @@ class AndroidLibraryRepository(
     /** The source folders worth making: GameNative's and DroidDeck's only when the app is installed. */
     private fun neededSourceFolders(): List<String> = listOfNotNull(
         LibraryFolders.GAMENATIVE.takeIf { Integrations.isInstalled(context.packageManager, Integrations.GAMENATIVE_PACKAGE) },
-        LibraryFolders.DROIDDECK.takeIf { Integrations.isInstalled(context.packageManager, Integrations.DROIDDECK_PACKAGE) },
+        LibraryFolders.STEAM.takeIf { Integrations.isInstalled(context.packageManager, Integrations.DROIDDECK_PACKAGE) },
     )
 
     /** [create] false: only folders already in the library folder are used (nothing is made). */
@@ -321,7 +344,7 @@ class AndroidLibraryRepository(
         val installed = neededSourceFolders()
         val needs = LibraryFolders.Needs(
             gameNative = prefs.gameNativeTreeUri == null && LibraryFolders.GAMENATIVE in installed,
-            droidDeck = prefs.droidDeckTreeUri == null && LibraryFolders.DROIDDECK in installed,
+            droidDeck = prefs.droidDeckTreeUri == null && LibraryFolders.STEAM in installed,
             roms = prefs.romsTreeUri == null,
         )
         val plan = LibraryFolders.plan(subfolders, needs, romsElsewhere = needs.roms && findRomsFolder() != null)

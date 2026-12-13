@@ -9,6 +9,9 @@ package dev.odinportal.lumen.core.library
 object LibraryFolders {
     const val GAMENATIVE = "gamenative"
     const val DROIDDECK = "droiddeck"
+
+    /** LumenDo: DroidDeck's folder in the games folder, beside the systems' (user, 2026-12-13: "steam" with the ROMs). */
+    const val STEAM = "steam"
     const val ROMS = "roms"
 
     /** The library folder Lumen makes in Documents (apps may create folders there without any permission). */
@@ -52,10 +55,19 @@ object LibraryFolders {
         }
         return Plan(
             gameNative = if (needs.gameNative) target(GAMENATIVE) else null,
-            droidDeck = if (needs.droidDeck) target(DROIDDECK) else null,
+            droidDeck = if (needs.droidDeck) steamTarget(subfolders) else null,
             roms = roms,
         )
     }
+
+    /** LumenDo: the `steam` folder in [subfolders], else an older `droiddeck` one, else `steam` to make (any case). */
+    fun steamTarget(subfolders: List<Folder>): Target =
+        steamFolderIn(subfolders)?.let { Target.Existing(it.id) }
+            ?: subfolders.firstOrNull { it.name.equals(DROIDDECK, ignoreCase = true) }?.let { Target.Existing(it.id) }
+            ?: Target.Create(STEAM)
+
+    /** LumenDo: the `steam` folder among [subfolders] (any case), or null. */
+    fun steamFolderIn(subfolders: List<Folder>): Folder? = subfolders.firstOrNull { it.name.equals(STEAM, ignoreCase = true) }
 
     /** A folder grant Android holds for Lumen: the tree's URI and its document id (`primary:Lumen/gamenative`). */
     data class Grant(val treeUri: String, val documentId: String)
@@ -89,3 +101,6 @@ object LibraryFolders {
 data class LibraryFolderSetup(val gameNative: Boolean, val droidDeck: Boolean, val roms: Boolean) {
     val any: Boolean get() = gameNative || droidDeck || roms
 }
+
+/** LumenDo: what using the games folder's `steam` folder for DroidDeck did. */
+enum class SteamFolderResult { SET, NO_GAMES_FOLDER, NO_ACCESS, CANT_CREATE }
