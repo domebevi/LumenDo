@@ -65,9 +65,10 @@ jobs:
 
       - name: Build
         run: |
-          ./gradlew :app:assembleDebug -PlumenDoBuild=${{ github.run_number }} --console=plain
+          # the optimized build (R8, not debuggable), same app id and key as the debug builds before it
+          ./gradlew :app:assembleFork -PlumenDoBuild=${{ github.run_number }} --console=plain
           mkdir -p out
-          cp app/build/outputs/apk/debug/*.apk "out/LumenDo-${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/fork/*.apk "out/LumenDo-${{ github.run_number }}.apk"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

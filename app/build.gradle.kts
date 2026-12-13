@@ -66,6 +66,17 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("lumenRelease") ?: signingConfigs.getByName("debug")
         }
+        // LumenDo: what Obtainium installs. Release's R8 and no debugging (a debug build runs Compose several times
+        // slower: the home stuttered on L1 / R1, user 2026-12-13), with debug's app id, version suffix and the stable debug
+        // key, so it installs over the earlier debug builds and keeps their data.
+        create("fork") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev" + (providers.gradleProperty("lumenDoBuild").orNull?.let { ".$it" } ?: "")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+        }
         create("benchmark") {
             initWith(getByName("release"))
             applicationIdSuffix = ".bench"
