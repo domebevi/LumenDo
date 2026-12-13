@@ -853,7 +853,7 @@ private fun CapturesBand(controller: ShellController, game: GameView, focus: Scr
 /**
  * Selene's "More like this" (`DetailsStage.FillMore`): up to eight of your own games, the same developer counting 3, each
  * shared genre 1 and being installed 1; close matches (2 or more) first, then one shared thing, then the games you play
- * most. Big covers, no names; A shows that game on Spotlight.
+ * most. Big covers, no names; A opens that game's page (LumenDo).
  */
 @Composable
 private fun MoreLikeThis(
@@ -885,10 +885,9 @@ private fun MoreLikeThis(
                     heightSu = 280f,
                     focus = focus,
                     focusKey = DetailsKeys.more(index),
-                    onActivate = {
-                        controller.sounds.play(dev.odinportal.lumen.home.sound.UiSound.CONFIRM)
-                        controller.showGameOnHome(other.id)
-                    },
+                    // LumenDo: A opens that game's page (Lumen showed it on Spotlight, which is gone: the Shelf then
+                    // landed on another tab or filter, user 2026-12-13). B comes back to this one.
+                    onActivate = { controller.navigate(Destination.Details(other.id)) },
                     focusScale = 1.05f,
                 ) {
                     if (other.coverArt == null && other.tileArt == null) {

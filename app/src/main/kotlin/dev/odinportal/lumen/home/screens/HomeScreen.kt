@@ -53,6 +53,7 @@ import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.Hint
 import dev.odinportal.lumen.home.shell.HintSet
 import dev.odinportal.lumen.home.shell.HomeMode
+import dev.odinportal.lumen.home.shell.NoticeKind
 import dev.odinportal.lumen.home.shell.HOME_START_LAST_USED
 import dev.odinportal.lumen.home.shell.ScreenFocus
 import dev.odinportal.lumen.home.shell.ShellController
@@ -471,6 +472,8 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     // a card or game being moved along Spotlight's row (Selene's Move): the row shows its order until A drops it or B
     // puts it back. Not saveable: leaving the home mid-move leaves everything where it was.
     var rowMove by remember { mutableStateOf<RowMove?>(null) }
+    // LumenDo: X on the Shelf holds the filter strip open; Left / Right (or L2 / R2) pick, A, B or X close it (user 2026-12-13)
+    var pickingFilter by remember { mutableStateOf(false) }
     // a dropped move's order, kept until the saved order comes back from the preferences (a frame or two later), so the row
     // never shows the old order in between
     var droppedMove by remember { mutableStateOf<RowMove?>(null) }
@@ -795,6 +798,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         snapshotFlow { focus.focusedKey }.collect { key -> if (rowMove != null && key != rowMove?.focusKey) endMove(drop = false) }
     }
     LaunchedEffect(homePresses) { if (homePresses > 0) endMove(drop = false) }
+    LaunchedEffect(homePresses) { if (homePresses > 0) pickingFilter = false }
 
     // Game options > Move: Spotlight's All row with no filter, the game focused, then picked up
     val toMove = controller.gameToMove
@@ -847,12 +851,45 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
             }
             return@ScreenInput true
         }
+        if (pickingFilter) {
+            when (val pick = homeFilterPick(action)) {
+                FilterPick.PREVIOUS, FilterPick.NEXT -> {
+                    val step = if (pick == FilterPick.NEXT) 1 else -1
+                    changeFilter(filters[Math.floorMod(currentFilterIndex() + step, filters.size)], step)
+                }
+                FilterPick.CLOSE -> if (!isRepeat) {
+                    pickingFilter = false
+                    controller.sounds.play(UiSound.BACK)
+                }
+                FilterPick.NOTHING -> Unit
+            }
+            return@ScreenInput true
+        }
         if (contentFocusPending && action.isMove) {
             heldMoves += action
             return@ScreenInput true
         }
         val key = focus.focusedKey
         when {
+            // LumenDo (user 2026-12-13): on the Shelf X opens the filters (a running game closes from its Close pill,
+            // above the row) and R3 shows or hides the games not installed (Settings > Games > Hide games not installed)
+            mode == HomeMode.SHELF && action == InputAction.INFO -> {
+                if (!isRepeat) {
+                    pickingFilter = true
+                    filterFlash++
+                    controller.sounds.play(UiSound.MOVE)
+                }
+                true
+            }
+            mode == HomeMode.SHELF && action == InputAction.STICK_PRESS -> {
+                if (!isRepeat) {
+                    val hide = !hideNotInstalled
+                    controller.updateSettings { it.copy(hideNotInstalled = hide) }
+                    controller.sounds.play(UiSound.MOVE)
+                    controller.showNotice("Not installed", if (hide) "Hidden" else "Shown", NoticeKind.INFO, key = NOT_INSTALLED_NOTICE_KEY)
+                }
+                true
+            }
             action == InputAction.MENU -> { menu.show(); true }
             action == InputAction.SETTINGS -> { controller.navigate(Destination.Settings); true }
             // View opens Search; held, Surprise me (user, 2026-12-07: the layout lives in Settings, not on a button)
@@ -993,7 +1030,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         }
     }
 
-    HomeHints(controller, entry, focus, viewTarget(mode, deps.preferences.otherHomeMode), hasGames, emptyAction, menu, profileMenu, library, moving = rowMove != null)
+    HomeHints(controller, entry, focus, viewTarget(mode, deps.preferences.otherHomeMode), hasGames, emptyAction, menu, profileMenu, library, moving = rowMove != null, pickingFilter = pickingFilter, hideNotInstalled = hideNotInstalled, shelf = mode == HomeMode.SHELF)
 
     Box(Modifier.fillMaxSize()) {
         val motion = Lumen.motion
@@ -1090,7 +1127,12 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
                 var lastStripTab by remember { mutableStateOf(tab.name) }
                 // (keyed on the tab too: L1 / R1 right after L2 / R2 brings the sources back at once instead of waiting for
                 // the filters to fade, user 2026-12-07)
-                LaunchedEffect(filterFlash, tab.name) {
+                LaunchedEffect(filterFlash, tab.name, pickingFilter) {
+                    // LumenDo: held open while X's filter pick is under way, then it fades as after L2 / R2
+                    if (pickingFilter) {
+                        stripShown.animateTo(1f, motion.fade(motion.fast))
+                        return@LaunchedEffect
+                    }
                     if (filterFlash == 0) return@LaunchedEffect
                     if (lastStripTab != tab.name) {
                         lastStripTab = tab.name
@@ -1142,11 +1184,16 @@ private fun HomeHints(
     profileMenu: ProfileMenu,
     library: List<GameEntry>,
     moving: Boolean = false,
+    pickingFilter: Boolean = false,
+    hideNotInstalled: Boolean = false,
+    shelf: Boolean = false,
 ) {
     val key = focus.focusedKey
+
     // Selene's R3 hint (`HomeHints`, `LibraryStage`): shown while a trailer plays, naming what R3 does next.
     val trailer = (controller.trailers.state as? TrailerState.Playing)?.takeIf { it.showingFrames }
-    val soundHint = trailer?.let { listOf(Hint(InputAction.STICK_PRESS, if (controller.trailers.soundOn) "Trailer sound off" else "Trailer sound")) }.orEmpty()
+    // (LumenDo: the Shelf plays no trailer, R3 is its not-installed switch)
+    val soundHint = trailer?.takeUnless { shelf }?.let { listOf(Hint(InputAction.STICK_PRESS, if (controller.trailers.soundOn) "Trailer sound off" else "Trailer sound")) }.orEmpty()
     val right = when {
         key == null || key == HomeKeys.HOLD || HomeKeys.isGame(key) ->
             if (hasGames) {
@@ -1184,10 +1231,13 @@ private fun HomeHints(
             profileMenu.open -> profileMenu.hints()
             // Selene's move hints: "A Drop · B Cancel"
             moving -> HintSet(left = emptyList(), right = listOf(Hint(InputAction.BACK, "Cancel"), Hint(InputAction.CONFIRM, "Drop")))
+            pickingFilter -> HintSet(left = emptyList(), right = listOf(Hint(InputAction.CONFIRM, "Done")))
             else -> HintSet(
-                left = listOf(
+                left = listOfNotNull(
                     Hint(InputAction.OPTIONS, "Search", hold = "Hold: Surprise me"),
                     Hint(InputAction.MENU, "Menu", hold = "Hold: Settings"),
+                    if (shelf) Hint(InputAction.INFO, "Filters") else null,
+                    if (shelf) Hint(InputAction.STICK_PRESS, if (hideNotInstalled) "Show not installed" else "Hide not installed") else null,
                 ),
                 right = right,
             )
@@ -1508,6 +1558,18 @@ internal fun filterTabWindow(count: Int, selected: Int, max: Int = MAX_FILTER_TA
 }
 
 private const val MAX_FILTER_TABS = 7
+
+/** What a press does while X holds the filter strip open on the Shelf (LumenDo). */
+internal enum class FilterPick { PREVIOUS, NEXT, CLOSE, NOTHING }
+
+internal fun homeFilterPick(action: InputAction): FilterPick = when (action) {
+    InputAction.LEFT, InputAction.PREV_FILTER -> FilterPick.PREVIOUS
+    InputAction.RIGHT, InputAction.NEXT_FILTER -> FilterPick.NEXT
+    InputAction.CONFIRM, InputAction.BACK, InputAction.INFO -> FilterPick.CLOSE
+    else -> FilterPick.NOTHING
+}
+
+private const val NOT_INSTALLED_NOTICE_KEY = "home:not-installed"
 
 internal const val HOME_FILTER_STRIP_TAG = "home:filters"
 
