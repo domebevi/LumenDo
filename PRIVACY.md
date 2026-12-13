@@ -44,7 +44,8 @@ downloads altogether, in Settings > Art and Downloads.
   when the art cache is cleared. Choosing "Next ... from SteamGridDB" asks SteamGridDB (or Lumen's artwork server) for
   that game's pictures as the automatic art does. Emulator apps you add (Settings > Games > Custom emulators) are kept
   as the app's name and package name, on the device and in your backups.
-- **Backups** you make in Settings > System are files you choose where to save. They hold your settings, favourites,
+- **Backups** you make in Settings > Folders are files you choose where to save. With Auto backup on (LumenDo), the
+  same file is also written once a day as `lumendo/LumenDo-backup.json` in your games folder, and stays on the device. They hold your settings, favourites,
   hidden games, collections, chosen emulators and PC runners, the kids' PIN as a salted hash, your RetroAchievements username and
   your play history (each session's game, app, start and end time). Restoring adds the sessions the device doesn't
   have and never removes any. Lumen is left out of Android's cloud backup; a device-to-device transfer can copy its data, but never your keys or sign-ins.

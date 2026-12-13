@@ -995,6 +995,10 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             ),
             ::formatBytes,
         ).toTypedArray(),
+        autoBackupItem(settings.autoBackup, settings.autoBackupDay) { on ->
+            controller.updateSettings { it.copy(autoBackup = on) }
+            if (on) controller.autoBackupIfDue(now = true)
+        },
         SettingsItem.Action(
             key = SettingsKeys.CUSTOM_EMULATORS,
             label = "Custom emulators",

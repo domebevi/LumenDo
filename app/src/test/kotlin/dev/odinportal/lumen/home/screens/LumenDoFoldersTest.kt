@@ -53,3 +53,23 @@ class LumenDoFoldersTest {
         }
     }
 }
+
+/** LumenDo: Folders > Auto backup writes once a day, only when it's on. */
+class LumenDoAutoBackupTest {
+    @Test
+    fun aBackupIsDueOncePerDayWhenTheSwitchIsOn() {
+        val on = dev.odinportal.lumen.core.settings.UiSettings(autoBackup = true)
+        assertTrue(dev.odinportal.lumen.home.shell.autoBackupDue(on, "2026-12-13"))
+        assertFalse(dev.odinportal.lumen.home.shell.autoBackupDue(on.copy(autoBackupDay = "2026-12-13"), "2026-12-13"))
+        assertTrue(dev.odinportal.lumen.home.shell.autoBackupDue(on.copy(autoBackupDay = "2026-12-12"), "2026-12-13"))
+        assertFalse(dev.odinportal.lumen.home.shell.autoBackupDue(dev.odinportal.lumen.core.settings.UiSettings(), "2026-12-13"))
+    }
+
+    @Test
+    fun theBackupsSectionHoldsTheSwitchAndTheManualBackup() {
+        for (key in listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore")) {
+            assertEquals(key, SettingsGroup.FOLDERS, settingsGroupOf(key))
+            assertEquals(key, "Backups", settingsSectionOf(key))
+        }
+    }
+}

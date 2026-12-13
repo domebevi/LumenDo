@@ -10,11 +10,13 @@ object FolderSettingsKeys {
     const val GAMENATIVE = "folders:gamenative"
     const val RESCAN = "folders:rescan"
     const val APP_DATA = "folders:app_data"
+    const val AUTO_BACKUP = "folders:auto_backup"
 }
 
 internal const val GAMES_FOLDER_ABOUT = "One folder per system inside, and steam for DroidDeck."
 internal const val STEAM_FOLDER_READY = "In DroidDeck, export Frontend files to this folder."
 internal const val STEAM_FOLDER_USE = "Uses the steam folder in your games folder, made if missing."
+internal const val AUTO_BACKUP_ABOUT = "Once a day, to the lumendo folder in your games folder."
 internal const val APP_DATA_ABOUT = "Settings, art and trailers stay inside the app: fast, and private to it."
 
 /** Where the folders stand, as Settings reads them. */
@@ -87,4 +89,13 @@ internal fun folderItems(state: FolderState, actions: FolderActions, formatBytes
         onActivate = null,
         trailingText = state.mediaBytes?.let(formatBytes),
     ),
+)
+
+/** LumenDo: Folders > Backups' switch; turning it on backs up at once. */
+internal fun autoBackupItem(on: Boolean, lastDay: String?, set: (Boolean) -> Unit): SettingsItem = SettingsItem.Toggle(
+    key = FolderSettingsKeys.AUTO_BACKUP,
+    label = "Auto backup",
+    about = if (on && lastDay != null) "$AUTO_BACKUP_ABOUT Last: $lastDay." else AUTO_BACKUP_ABOUT,
+    checked = on,
+    onToggle = set,
 )

@@ -140,6 +140,8 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
             oledBlack = this[Keys.OLED_BLACK] ?: defaults.oledBlack,
             highContrast = this[Keys.HIGH_CONTRAST] ?: defaults.highContrast,
             batteryPercent = this[Keys.BATTERY_PERCENT] ?: defaults.batteryPercent,
+            autoBackup = this[Keys.AUTO_BACKUP] ?: defaults.autoBackup,
+            autoBackupDay = this[Keys.AUTO_BACKUP_DAY] ?: defaults.autoBackupDay,
             topBarClock = this[Keys.TOP_BAR_CLOCK] ?: defaults.topBarClock,
             topBarBattery = this[Keys.TOP_BAR_BATTERY] ?: defaults.topBarBattery,
             stickLightFade = this[Keys.STICK_LIGHT_FADE] ?: defaults.stickLightFade,
@@ -270,6 +272,8 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         this[Keys.OLED_BLACK] = settings.oledBlack
         this[Keys.HIGH_CONTRAST] = settings.highContrast
         this[Keys.BATTERY_PERCENT] = settings.batteryPercent
+        this[Keys.AUTO_BACKUP] = settings.autoBackup
+        settings.autoBackupDay?.let { this[Keys.AUTO_BACKUP_DAY] = it } ?: remove(Keys.AUTO_BACKUP_DAY)
         this[Keys.TOP_BAR_CLOCK] = settings.topBarClock
         this[Keys.TOP_BAR_BATTERY] = settings.topBarBattery
         this[Keys.SOURCE_LOGOS] = settings.sourceLogos.name
@@ -349,6 +353,8 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         val OLED_BLACK = booleanPreferencesKey("oled_black")
         val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
         val BATTERY_PERCENT = booleanPreferencesKey("battery_percent")
+        val AUTO_BACKUP = booleanPreferencesKey("lumendo_auto_backup")
+        val AUTO_BACKUP_DAY = stringPreferencesKey("lumendo_auto_backup_day")
         val TOP_BAR_CLOCK = booleanPreferencesKey("top_bar_clock")
         val TOP_BAR_BATTERY = booleanPreferencesKey("top_bar_battery")
         val SOURCE_LOGOS = stringPreferencesKey("source_logos")

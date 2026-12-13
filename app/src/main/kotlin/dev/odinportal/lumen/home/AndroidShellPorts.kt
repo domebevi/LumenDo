@@ -489,6 +489,8 @@ class AndroidLibraryActions(
 
     override suspend fun useSteamFolder() = repository.useSteamFolder()
 
+    override suspend fun writeToGamesFolder(fileName: String, text: String) = repository.writeToGamesFolder(fileName, text)
+
     override suspend fun setRomsFolder(treeUri: String) = repository.setRomsFolder(Uri.parse(treeUri))
 
     override suspend fun clearRomsFolder() = repository.clearRomsFolder()

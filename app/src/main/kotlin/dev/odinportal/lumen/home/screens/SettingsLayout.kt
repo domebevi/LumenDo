@@ -78,6 +78,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
             listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.MORE_ROMS, FolderSettingsKeys.GAMENATIVE, SettingsKeys.IMPORT_ES_DE),
         ),
         SettingsSection("Library", listOf(SettingsKeys.GAME_SOURCES, FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA)),
+        SettingsSection("Backups", listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore")),
     ),
     SettingsGroup.GAMES to listOf(
         // only systems with more than one emulator installed have a row
@@ -128,7 +129,6 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Setup", listOf("setup_check", "usage_access", SettingsKeys.SYSTEM_STATUS)),
         SettingsSection("Power saving", listOf("battery_saver")),
         SettingsSection("Stick lights", listOf(SettingsKeys.STICK_LIGHT_FADE, SettingsKeys.STICK_LIGHT_DELAY)),
-        SettingsSection("Backup and restore", listOf("back_up", "restore")),
         SettingsSection("Help", listOf(SettingsKeys.REPORT_PROBLEM)),
         SettingsSection("Reset", listOf(SettingsKeys.RESET)),
     ),

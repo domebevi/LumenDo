@@ -2171,6 +2171,24 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         }
     }
 
+    /**
+     * LumenDo: Folders > Auto backup: once a day, the same backup as Back up settings written to the games folder's
+     * `lumendo` folder. [now] true writes it whatever the day (the switch just turned on); a notice only then.
+     */
+    fun autoBackupIfDue(now: Boolean = false) {
+        val today = java.time.LocalDate.now().toString()
+        if (!now && !autoBackupDue(deps.uiSettings.value, today)) return
+        deps.scope.launch {
+            val history = runCatching { deps.playHistory.backUp() }.getOrDefault(emptyList())
+            val written = runCatching { deps.libraryActions.writeToGamesFolder(AUTO_BACKUP_FILE, currentBackup().copy(playHistory = history).toJson()) }
+                .getOrDefault(false)
+            if (written) updateSettings { it.copy(autoBackupDay = today) }
+            if (now) {
+                if (written) showNotice("Settings backed up", "lumendo/$AUTO_BACKUP_FILE", NoticeKind.DONE) else showNotice("Couldn't back up", "Choose the games folder again.")
+            }
+        }
+    }
+
     /** Settings > Restore settings: a backup file's settings, favourites and hidden games, applied now. */
     fun restoreSettings() {
         val opened = deps.backupFiles.open { text ->
@@ -2605,6 +2623,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
      */
     fun refreshLibrary() {
         if (deps.uiSettings.value.steamAutoSync) deps.steam.syncOwnedGames(force = false)
+        autoBackupIfDue()
         if (refreshJob?.isActive == true) return
         refreshJob = deps.scope.launch {
             try {
@@ -3186,3 +3205,10 @@ internal fun steamFolderNotice(result: dev.odinportal.lumen.core.library.SteamFo
     dev.odinportal.lumen.core.library.SteamFolderResult.NO_ACCESS -> "Games folder not accessible" to "Choose it again."
     dev.odinportal.lumen.core.library.SteamFolderResult.CANT_CREATE -> "Couldn't make the steam folder" to "Choose the games folder again and allow access."
 }
+
+/** LumenDo: the automatic backup's file, replaced each day. */
+const val AUTO_BACKUP_FILE = "LumenDo-backup.json"
+
+/** LumenDo: whether today's automatic backup is still to write. */
+internal fun autoBackupDue(settings: dev.odinportal.lumen.core.settings.UiSettings, today: String): Boolean =
+    settings.autoBackup && settings.autoBackupDay != today

@@ -12,6 +12,9 @@ object LibraryFolders {
 
     /** LumenDo: DroidDeck's folder in the games folder, beside the systems' (user, 2026-12-13: "steam" with the ROMs). */
     const val STEAM = "steam"
+
+    /** LumenDo: the games folder's folder for LumenDo's own files (its daily backup). */
+    const val LUMENDO = "lumendo"
     const val ROMS = "roms"
 
     /** The library folder Lumen makes in Documents (apps may create folders there without any permission). */

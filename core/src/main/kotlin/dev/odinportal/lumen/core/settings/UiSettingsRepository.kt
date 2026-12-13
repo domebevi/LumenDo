@@ -15,6 +15,10 @@ data class UiSettings(
     val highContrast: Boolean = false,
     /** The battery's percentage inside its icon in the top bar (user, 2026-12-05). */
     val batteryPercent: Boolean = true,
+    /** LumenDo: a backup of the settings written once a day to the games folder's `lumendo` folder (user, 2026-12-13). */
+    val autoBackup: Boolean = false,
+    /** LumenDo: the day ([java.time.LocalDate] text) the last automatic backup was written, or null. */
+    val autoBackupDay: String? = null,
     /** The top bar's clock and battery, each shown or not (Reddit, 2026-12: "optionally hide/show different UI items"). */
     val topBarClock: Boolean = true,
     val topBarBattery: Boolean = true,

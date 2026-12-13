@@ -199,6 +199,30 @@ class AndroidLibraryRepository(
         return result
     }
 
+    /**
+     * LumenDo: [text] written as [fileName] in the games folder's `lumendo` folder (both made when missing, the file
+     * replaced when there). False when there is no games folder or it can't be written.
+     */
+    suspend fun writeToGamesFolder(fileName: String, text: String): Boolean = withContext(ioDispatcher) {
+        val roms = settings.currentAppPreferences().romsTreeUri?.let(Uri::parse) ?: return@withContext false
+        try {
+            val tree = SafTree(context, roms)
+            val folderId = tree.children(tree.rootId, "games").firstOrNull { it.isDirectory && it.name.equals(LibraryFolders.LUMENDO, ignoreCase = true) }?.id
+                ?: createFolder(tree, LibraryFolders.LUMENDO) ?: return@withContext false
+            val resolver = context.contentResolver
+            val fileUri = tree.children(folderId, "lumendo").firstOrNull { !it.isDirectory && it.name == fileName }?.let { tree.documentUri(it.id) }
+                ?: android.provider.DocumentsContract.createDocument(resolver, tree.documentUri(folderId), "application/json", fileName)
+                ?: return@withContext false
+            val out = resolver.openOutputStream(fileUri, "wt") ?: return@withContext false
+            out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /** The ROMs folder (a folder per system), picked with `ACTION_OPEN_DOCUMENT_TREE`. */
     suspend fun setRomsFolder(uri: Uri) = setFolder(uri, { it.romsTreeUri }, settings::setRomsTreeUri)
 
