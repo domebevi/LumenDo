@@ -320,6 +320,13 @@ enum class HomeFilter(override val label: String) : RowFilter {
         if (this == RECENT) games.sortedByDescending { it.entry.lastPlayedAtMillis ?: 0L } else games
 }
 
+/** LumenDo: the sources L1 / R1 go to from [tab] (next first), each once and never [tab] itself. */
+internal fun neighbourTabs(tabs: List<HomeTab>, tab: HomeTab): List<HomeTab> {
+    val i = tabs.indexOf(tab)
+    if (i < 0 || tabs.size < 2) return emptyList()
+    return listOf(tabs[(i + 1) % tabs.size], tabs[Math.floorMod(i - 1, tabs.size)]).distinct().filter { it != tab }
+}
+
 /** The source tab the home starts on: [choice] (Settings > Start-up > Opens on), or [last] for Last used. */
 internal fun startTabName(choice: String, last: String): String {
     val name = if (choice == HOME_START_LAST_USED) last else choice
@@ -449,10 +456,10 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     val tab: HomeTab = tabs.firstOrNull { it.name == tabName } ?: tabs.firstOrNull() ?: SourceTab.ALL
     val collections by controller.collections.all.collectAsStateWithLifecycle()
     // the Emulators tab adds a filter per console after the built-in ones, before the collections
-    val filters = remember(collections, tab, library) {
-        val base = homeFilters(collections)
-        if (tab == SourceTab.EMULATION) base.take(HomeFilter.entries.size) + systemFilters(library) + base.drop(HomeFilter.entries.size) else base
+    fun filtersFor(t: HomeTab) = homeFilters(collections).let { base ->
+        if (t == SourceTab.EMULATION) base.take(HomeFilter.entries.size) + systemFilters(library) + base.drop(HomeFilter.entries.size) else base
     }
+    val filters = remember(collections, tab, library) { filtersFor(tab) }
     // Settings > Start-up > Starting filter
     var filterKey by rememberSaveable { mutableStateOf(startFilterKey(deps.preferences.homeStartFilter.value)) }
     // a collection removed while it was the filter: All games
@@ -479,9 +486,12 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     var droppedMove by remember { mutableStateOf<RowMove?>(null) }
     LaunchedEffect(gamePins, cardOrder) { droppedMove = null }
     // (collections too: a collection's filter stays the same row whatever it holds, but its games change)
+    fun rowFor(t: HomeTab, f: RowFilter) =
+        views.filter { t.shows(it.entry, pinnedApps) && f.matches(it) && onHome(it.id, t, f, offHomeIds) }.let { inTab ->
+            f.order(homeOrder(if (oneCopyIn(t)) oneCopyPerGame(inTab) else inTab, mode, spotlightOrder, collectionOrder, gamePins))
+        }
     val rowGames = remember(views, tab, mode, filter, collections, spotlightOrder, collectionOrder, gamePins, offHomeIds, pinnedApps) {
-        val inTab = views.filter { tab.shows(it.entry, pinnedApps) && filter.matches(it) && onHome(it.id, tab, filter, offHomeIds) }
-        filter.order(homeOrder(if (oneCopyIn(tab)) oneCopyPerGame(inTab) else inTab, mode, spotlightOrder, collectionOrder, gamePins))
+        rowFor(tab, filter)
     }
     val arranging = rowMove ?: droppedMove
     val games = remember(rowGames, arranging) { arranging?.takeIf { !it.isCard }?.arrange(rowGames) { it.id } ?: rowGames }
@@ -539,7 +549,18 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     fun selectedGame(): GameView? = games.firstOrNull { it.id == selection.value } ?: games.firstOrNull()
     val shownGame = selectedGame()
     LaunchedEffect(shownGame) { controller.homeGame = shownGame }
-    dev.odinportal.lumen.home.ui.ArtPrefetch(games, selection.value, mode)
+    // LumenDo: on the Shelf the logos are warmed with the art, and the sources either side of this one are warmed once it
+    // has rested, so L1 / R1 find their covers, background and logo ready (user 2026-12-13)
+    val shelfLogoPx = if (mode == HomeMode.SHELF && uiSettings.library.logos) shelfLogoDecodePx() else null
+    dev.odinportal.lumen.home.ui.ArtPrefetch(games, selection.value, mode, logoPx = shelfLogoPx)
+    if (mode == HomeMode.SHELF) {
+        dev.odinportal.lumen.home.ui.RowPrefetch(
+            key = Triple(tab.name, filterKey, tabs.size),
+            mode = mode,
+            rows = { neighbourTabs(tabs, tab).map { t -> rowFor(t, filtersFor(t).firstOrNull { it.key == filterKey } ?: HomeFilter.ALL) } },
+            logoPx = shelfLogoPx,
+        )
+    }
 
     fun contentKey(game: GameView): String = HomeKeys.game(mode, game.id)
 
@@ -671,7 +692,8 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     }
 
     fun switchTab(target: HomeTab, keepTopFocus: Boolean) {
-        if (target == tab) return
+        // (tabName, not tab: a second quick press comes before the recomposition that would update tab)
+        if (target.name == tabName) return
         controller.sounds.play(UiSound.MOVE)
         tabName = target.name
         deps.preferences.setLastHomeTab(target.name)
@@ -686,7 +708,8 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     }
 
     fun stepTab(step: Int, keepTopFocus: Boolean) {
-        val index = tabs.indexOf(tab).coerceAtLeast(0)
+        // LumenDo: from the source asked for last, so R1 R1 pressed quickly moves two sources, not one (user 2026-12-13)
+        val index = tabs.indexOfFirst { it.name == tabName }.takeIf { it >= 0 } ?: tabs.indexOf(tab).coerceAtLeast(0)
         switchTab(tabs[Math.floorMod(index + step, tabs.size)], keepTopFocus)
     }
 

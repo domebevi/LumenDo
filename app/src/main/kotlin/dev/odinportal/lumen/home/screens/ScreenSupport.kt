@@ -70,12 +70,20 @@ fun <T> rememberSettled(value: T, settleMillis: Long = 150L, identity: (T) -> An
  * so a focus move recomposes only the readers of the returned state, once the value has rested.
  */
 @Composable
-fun <T> rememberSettledState(source: State<T>, settleMillis: Long = 150L, identity: (T) -> Any?): State<T> {
+fun <T> rememberSettledState(
+    source: State<T>,
+    settleMillis: Long = 150L,
+    /** LumenDo: asked at each new value; true takes it at once (a new row from L1 / R1, not a step along the row). */
+    immediate: () -> Boolean = { false },
+    identity: (T) -> Any?,
+): State<T> {
     val settled = remember { mutableStateOf(source.value) }
     val currentIdentity = rememberUpdatedState(identity)
+    val currentImmediate = rememberUpdatedState(immediate)
     LaunchedEffect(source) {
         snapshotFlow { source.value }.collectLatest { value ->
-            if (currentIdentity.value(settled.value) != currentIdentity.value(value)) delay(settleMillis)
+            val now = currentImmediate.value()
+            if (!now && currentIdentity.value(settled.value) != currentIdentity.value(value)) delay(settleMillis)
             settled.value = value
         }
     }

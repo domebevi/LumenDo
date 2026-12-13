@@ -138,7 +138,10 @@ internal fun LibraryContent(
     val selectedGame = remember {
         derivedStateOf { currentGames.value.let { row -> row.firstOrNull { it.id == selection.value } ?: row.firstOrNull() } }
     }
-    val settledGame = rememberSettledState(selectedGame) { it?.id }
+    // LumenDo: a new row (L1 / R1, L2 / R2) shows its game at once; only steps along the row wait for the focus to rest
+    // (the art and name came in a beat late on every source change, user 2026-12-13)
+    val rowChange = remember { RowChange() }
+    val settledGame = rememberSettledState(selectedGame, immediate = { rowChange.next(currentGames.value) }) { it?.id }
 
     // Settings > Library
     val library = controller.deps.uiSettings.collectAsStateWithLifecycle().value.library
@@ -171,6 +174,7 @@ internal fun LibraryContent(
                 // LumenDo: no figures on the home (user, 2026-12-12); they are on the game's page
                 showStats = false,
                 showLogo = library.logos,
+                skipHold = { rowChange.lastWasNew },
             )
         }
         Box(
@@ -301,6 +305,8 @@ private fun LibraryInfo(
     showStats: Boolean = true,
     /** Off (Settings > Home Screen > Shelf > Game logos): the name in the logo's place. */
     showLogo: Boolean = true,
+    /** LumenDo: true when the game came with a new row, which comes in without the hold. */
+    skipHold: () -> Boolean = { false },
 ) {
     val motion = Lumen.motion
     val scale = Lumen.scale
@@ -310,7 +316,7 @@ private fun LibraryInfo(
     val clock = remember { Animatable(INFO_IN_MILLIS) }
     LaunchedEffect(shown?.id) {
         if (shown == null || motion.reduced) return@LaunchedEffect clock.snapTo(INFO_IN_MILLIS)
-        clock.snapTo(0f)
+        clock.snapTo(if (skipHold()) INFO_HOLD_MILLIS else 0f)
         clock.animateTo(INFO_IN_MILLIS, tween(INFO_IN_MILLIS.toInt(), easing = LinearEasing))
     }
     Box(
@@ -402,6 +408,27 @@ internal fun releaseYear(date: String): String {
     val year = Regex("\\b(19|20)\\d{2}\\b").find(date)?.value
     return year ?: date
 }
+
+/**
+ * LumenDo: tells a new row (another source or filter: a new list) from a step along the same one. [next] is asked at each
+ * new selection; [lastWasNew] keeps its last answer for the info block.
+ */
+internal class RowChange {
+    private var last: List<Any?>? = null
+    var lastWasNew = false
+        private set
+
+    fun next(row: List<Any?>): Boolean {
+        lastWasNew = last != null && last !== row
+        last = row
+        return lastWasNew
+    }
+}
+
+/** LumenDo: the width the Shelf's logo is decoded at ([GameLogo] in [LibraryInfo]), for the warming. */
+@Composable
+internal fun shelfLogoDecodePx(): Int =
+    with(androidx.compose.ui.platform.LocalDensity.current) { dev.odinportal.lumen.home.ui.logoDecodePx(LIBRARY_LOGO_MAX_WIDTH.su.roundToPx()) }
 
 internal const val LIBRARY_ROW_TAG = "library:row"
 internal const val LIBRARY_STATS_TAG = "library:stats"

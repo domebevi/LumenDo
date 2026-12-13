@@ -71,7 +71,8 @@ fun GameLogo(
         val known = !aspect.isNaN()
         val trim = remember(model) { listOf<coil3.transform.Transformation>(TrimTransparent(model)) }
         val (w, h) = if (known) logoSize(aspect, maxW, maxH, LogoCoverage[model] ?: REF_COVERAGE) else maxW to maxH
-        val decodePx = with(density) { (maxW.dp.toPx() * 1.5f).roundToInt() }
+        // (LumenDo: from the box's own pixels, as [ArtPrefetch] works it out, so a warmed logo lands under the same key)
+        val decodePx = if (constraints.hasBoundedWidth) logoDecodePx(constraints.maxWidth) else with(density) { (maxW.dp.toPx() * 1.5f).roundToInt() }
         // placed by [alignment] even where it is taller than the box: it stands out from the anchored edge
         Box(
             Modifier
@@ -100,6 +101,9 @@ fun GameLogo(
         }
     }
 }
+
+/** The width a logo in a box [boxWidthPx] wide is decoded at (half as wide again, for a sharp edge). */
+internal fun logoDecodePx(boxWidthPx: Int): Int = (boxWidthPx * 1.5f).roundToInt()
 
 /** A logo of [LOGO_REF_ASPECT] : 1 stands [LOGO_BASE_HEIGHT] of the box's height; others by [LOGO_SHAPE_EXPONENT]. */
 internal const val LOGO_REF_ASPECT = 2.5f
