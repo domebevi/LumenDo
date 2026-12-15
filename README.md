@@ -27,6 +27,9 @@ It installs beside Lumen (`dev.odinportal.lumen.home.dev`), so both can be on th
 Each build of `main` is published as a [release](../../releases). Add this repository's URL to
 [Obtainium](https://github.com/ImranR98/Obtainium) to install it and get updates.
 
+LumenDo also updates itself: once a day it looks at this repository's latest release, and Settings > Check for
+updates looks at once. The Update screen downloads the APK and hands it to Android, which asks to confirm.
+
 RomM is set up in Lumen's usual place: Settings > Game sources > RomM server.
 
 ## Building

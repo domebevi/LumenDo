@@ -41,7 +41,8 @@ import dev.odinportal.lumen.home.ui.SeleneLoadingMark
 import dev.odinportal.lumen.home.update.plainNotes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.launch
+
 
 private const val ASKING = 0
 private const val DOWNLOADING = 1
@@ -140,9 +141,9 @@ fun UpdateScreen(controller: ShellController, entry: BackStackEntry) {
     Box(Modifier.fillMaxSize().background(colors.scrimAt(0.94f)), contentAlignment = Alignment.Center) {
         Column(Modifier.width((900f * k).su), horizontalAlignment = Alignment.CenterHorizontally) {
             SeleneLoadingMark(colors.ink, Modifier.size((84f * k).su))
-            LText("Lumen ${shown.version}", type.title.copy(fontSize = scale.sp(48f * k), fontWeight = FontWeight.SemiBold), Modifier.padding(top = (18f * k).su))
+            LText(dev.odinportal.lumen.home.update.versionLabel(shown.version), type.title.copy(fontSize = scale.sp(48f * k), fontWeight = FontWeight.SemiBold), Modifier.padding(top = (18f * k).su))
             LText(
-                "You have ${controller.deps.versionName}.",
+                "You have ${dev.odinportal.lumen.home.update.versionLabel(controller.deps.versionName)}.",
                 type.bodyLarge.copy(fontSize = scale.sp(21f * k)),
                 Modifier.padding(top = (8f * k).su),
                 color = colors.ink70,

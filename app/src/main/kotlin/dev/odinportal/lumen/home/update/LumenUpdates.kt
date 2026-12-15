@@ -57,9 +57,9 @@ data class UpdateNotice(val title: String, val body: String, val error: Boolean)
 /** The notice for [status], or null when there is an update (the Update screen opens instead). */
 fun updateNotice(status: UpdateStatus, currentVersion: String): UpdateNotice? = when (status) {
     is UpdateStatus.Available -> null
-    UpdateStatus.UpToDate -> UpdateNotice("Lumen $currentVersion", "Up to date", error = false)
-    UpdateStatus.NothingPublished -> UpdateNotice("Lumen $currentVersion", "No updates yet", error = false)
-    UpdateStatus.SourceUnavailable -> UpdateNotice("Lumen $currentVersion", "No updates available", error = false)
+    UpdateStatus.UpToDate -> UpdateNotice(versionLabel(currentVersion), "Up to date", error = false)
+    UpdateStatus.NothingPublished -> UpdateNotice(versionLabel(currentVersion), "No updates yet", error = false)
+    UpdateStatus.SourceUnavailable -> UpdateNotice(versionLabel(currentVersion), "No updates available", error = false)
     UpdateStatus.Offline -> UpdateNotice("Update check", "No internet connection", error = true)
     UpdateStatus.RateLimited -> UpdateNotice("Update check", "Try again in an hour", error = true)
     is UpdateStatus.Failed -> UpdateNotice("Update check", "Couldn't check", error = true)
@@ -77,8 +77,29 @@ interface UpdateInstaller {
     val refusal: StateFlow<String?>
 }
 
-/** Is [newest] a later version than [current]? Only the numbers count ("0.2.0" > "0.1.0-m1-dev"). */
+/**
+ * LumenDo: the fork build's number, from a release tag ("build-42") or from this app's version ("2.1.1-dev.42"); null
+ * for anything else (Lumen's own versions, a local build without a number).
+ */
+fun lumenDoBuild(version: String): Int? {
+    val match = LUMENDO_TAG.matchEntire(version) ?: LUMENDO_VERSION.find(version) ?: return null
+    return match.groupValues[1].toIntOrNull()
+}
+
+private val LUMENDO_TAG = Regex("build-(\\d+)")
+private val LUMENDO_VERSION = Regex("-dev\\.(\\d+)$")
+
+/** LumenDo: "LumenDo build 42" for a fork build, else "Lumen 2.1.1" as before. */
+fun versionLabel(version: String): String = lumenDoBuild(version)?.let { "LumenDo build $it" } ?: "Lumen $version"
+
+/**
+ * Is [newest] a later version than [current]? Only the numbers count ("0.2.0" > "0.1.0-m1-dev"). LumenDo: two fork
+ * builds compare by their build number, since every one keeps Lumen's version ("2.1.1").
+ */
 fun isNewerVersion(newest: String, current: String): Boolean {
+    val newBuild = lumenDoBuild(newest)
+    val ourBuild = lumenDoBuild(current)
+    if (newBuild != null && ourBuild != null) return newBuild > ourBuild
     fun numbers(v: String): List<Int> = v.trimStart('v').substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
     val a = numbers(newest)
     val b = numbers(current)

@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             controller.playBoot()
             if (controller.profiles.askAtStart) controller.navigate(dev.odinportal.lumen.home.shell.Destination.Who(atStart = true))
-            deps.updates?.later(allowed = { deps.uiSettingsRepository.settings.first().notifications.updateChecks }) { release -> controller.showNotice("Lumen ${release.version}", "Update available", dev.odinportal.lumen.home.shell.NoticeKind.INFO, open = dev.odinportal.lumen.home.shell.Destination.Update) }
+            deps.updates?.later(allowed = { deps.uiSettingsRepository.settings.first().notifications.updateChecks }) { release -> controller.showNotice(dev.odinportal.lumen.home.update.versionLabel(release.version), "Update available", dev.odinportal.lumen.home.shell.NoticeKind.INFO, open = dev.odinportal.lumen.home.shell.Destination.Update) }
             // square tile art needs the player's own SteamGridDB key (user, 2026-12-07): said at each start until there is one
             lifecycleScope.launch {
                 kotlinx.coroutines.delay(SGDB_REMINDER_DELAY_MILLIS)
