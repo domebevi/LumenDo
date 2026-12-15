@@ -34,7 +34,7 @@ class LumenDoSettingsGroupsTest {
     fun foldersEmulatorsAndMediaHoldTheirRows() {
         assertEquals(SettingsGroup.FOLDERS, settingsGroupOf(SettingsKeys.GAME_SOURCES))
         assertEquals(SettingsGroup.FOLDERS, settingsGroupOf(SettingsKeys.IMPORT_ES_DE))
-        assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.CUSTOM_EMULATORS))
+        assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.emulator("gc")))
         assertEquals(SettingsGroup.GAMES, settingsGroupOf("launch_cover"))
         assertEquals(SettingsGroup.DOWNLOADS, settingsGroupOf(SettingsKeys.ART_SERVER))
         assertEquals("Sources", settingsSectionOf(SettingsKeys.ART_SERVER))

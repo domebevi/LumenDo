@@ -2739,19 +2739,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     }
 
     /** The emulator for every ROM of the system [systemId]; null: the first installed. The library follows. */
-    /** Settings > Games > Custom emulators: [emulator] added to its system. Rescans, so each ROM's emulator follows. */
-    fun addCustomEmulator(emulator: dev.odinportal.lumen.core.library.CustomEmulator) {
-        runLibraryAction("Couldn't add the emulator") {
-            deps.libraryActions.setEmulatorChoices(deps.libraryActions.emulatorChoices.value.withCustom(emulator))
-        }
-    }
-
-    fun removeCustomEmulator(emulator: dev.odinportal.lumen.core.library.CustomEmulator) {
-        runLibraryAction("Couldn't remove the emulator") {
-            deps.libraryActions.setEmulatorChoices(deps.libraryActions.emulatorChoices.value.withoutCustom(emulator))
-        }
-    }
-
     fun setSystemEmulator(systemId: String, packageName: String?) {
         runLibraryAction("Couldn't change the emulator") { deps.libraryActions.setSystemEmulator(systemId, packageName) }
     }

@@ -418,7 +418,7 @@ private fun gameOptions(controller: ShellController, game: GameEntry, emulatorCh
     // a ROM with more than one emulator installed for its system: which one plays it
     val emulators = emulatorsFor(controller, game)
     if (emulators.size > 1) {
-        val current = emulatorChoice?.takeIf { it in emulators }?.let { Emulation.emulatorLabel(it, emulators) } ?: SYSTEM_DEFAULT
+        val current = Emulation.choiceAmong(emulatorChoice, emulators)?.let { Emulation.emulatorLabel(it, emulators) } ?: SYSTEM_DEFAULT
         add(GameOption("Play with…", current, LumenIcon.EMULATION, opens = true) { open(OptionLevel.EMULATOR) })
     }
     // a PC game pinned from Winlator or GameHub: which runner Play starts it in (issue 18)
@@ -504,7 +504,7 @@ private fun runnerOptions(controller: ShellController, game: GameEntry, library:
  */
 private fun emulatorOptions(controller: ShellController, game: GameEntry, emulatorChoice: String?): List<GameOption> {
     val emulators = emulatorsFor(controller, game)
-    val chosen = emulatorChoice?.takeIf { it in emulators }
+    val chosen = Emulation.choiceAmong(emulatorChoice, emulators)
     val systemName = game.launchExtras[Emulation.EXTRA_SYSTEM]?.let(Emulation::system)?.name
     val forAll = if (chosen != null && systemName != null) {
         listOf(GameOption("Use for all $systemName games", Emulation.emulatorLabel(chosen, emulators), LumenIcon.EMULATION) {

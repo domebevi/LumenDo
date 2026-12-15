@@ -49,7 +49,8 @@ class EmulatorChoiceTest {
 
         val bySystem = EmulationSource.entry(psx, docId, "x.chd", uri, EmulatorChoices(systems = mapOf("psx" to retro)), all)
         assertEquals(retro, bySystem.packageName)
-        assertEquals(retro, bySystem.launchExtras[Emulation.EXTRA_EMULATOR])
+        // LumenDo: the emulator's id, with RetroArch's core
+        assertEquals("$retro/swanstation", bySystem.launchExtras[Emulation.EXTRA_EMULATOR])
 
         val byGame = EmulationSource.entry(
             psx, docId, "x.chd", uri, EmulatorChoices(systems = mapOf("psx" to retro), games = mapOf(id to duck)), all,

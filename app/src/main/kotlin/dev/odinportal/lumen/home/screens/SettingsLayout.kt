@@ -81,8 +81,8 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Backups", listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore")),
     ),
     SettingsGroup.GAMES to listOf(
-        // only systems with more than one emulator installed have a row
-        SettingsSection(null, listOf(SettingsKeys.CUSTOM_EMULATORS) + Emulation.systems.map { SettingsKeys.emulator(it.id) }),
+        // LumenDo: a row for each system with an emulator installed (Custom emulators removed, user 2026-12-15)
+        SettingsSection(null, Emulation.systems.map { SettingsKeys.emulator(it.id) }),
         SettingsSection("Launching", listOf("launch_cover")),
     ),
     SettingsGroup.STORE to listOf(

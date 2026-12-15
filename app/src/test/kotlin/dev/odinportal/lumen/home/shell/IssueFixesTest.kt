@@ -1,8 +1,5 @@
 package dev.odinportal.lumen.home.shell
 
-import dev.odinportal.lumen.core.library.CustomEmulator
-import dev.odinportal.lumen.core.library.CustomLaunchStyle
-import dev.odinportal.lumen.core.library.EmulatorChoices
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.library.InstallState
 import dev.odinportal.lumen.home.fakes.FakeRetroAchievements
@@ -192,20 +189,6 @@ class IssueFixesTest {
         assertEquals(names, movedTab(names, "a", -1))
         assertEquals(names, movedTab(names, "c", 1))
         assertEquals(names, movedTab(names, "z", 1))
-    }
-
-    // custom emulators
-
-    @Test
-    fun addingAndRemovingACustomEmulatorGoesThroughTheLibrary() = runTest {
-        val (shell, controller) = shell()
-        val gopher = CustomEmulator("n64", "io.github.gopher64", "Gopher64", CustomLaunchStyle.OPEN)
-        controller.addCustomEmulator(gopher)
-        runCurrent()
-        assertEquals(listOf(gopher), shell.library.emulators.value.custom)
-        controller.removeCustomEmulator(gopher)
-        runCurrent()
-        assertEquals(EmulatorChoices(), shell.library.emulators.value)
     }
 
     @Test

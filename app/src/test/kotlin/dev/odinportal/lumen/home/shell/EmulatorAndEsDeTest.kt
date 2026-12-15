@@ -36,25 +36,30 @@ class EmulatorAndEsDeTest {
     }
 
     @Test
-    fun onlySystemsWithMoreThanOneEmulatorGetARowStartingOnAutomatic() {
+    fun everySystemWithAnEmulatorGetsARowStartingOnAutomatic() {
         val picked = mutableListOf<Pair<String, String?>>()
+        val swan = "$retro/swanstation"
         val items = emulatorItems(
-            installed = mapOf("psx" to listOf(duck, retro), "ps2" to listOf("xyz.aethersx2.android"), "nes" to emptyList()),
+            installed = mapOf("psx" to listOf(duck, swan), "ps2" to listOf("xyz.aethersx2.android"), "nes" to emptyList()),
             systemChoices = emptyMap(),
         ) { system, pkg -> picked += system to pkg }
-        val psx = items.single()
-        assertEquals(SettingsKeys.emulator("psx"), psx.key)
+        // LumenDo: a system with one emulator has its row too; one with none has none
+        assertEquals(listOf(SettingsKeys.emulator("psx"), SettingsKeys.emulator("ps2")), items.map { it.key })
+        val psx = items.first()
         assertEquals("PlayStation", psx.label)
-        assertEquals(listOf(EMULATOR_AUTOMATIC, "DuckStation", "RetroArch"), psx.options)
+        assertEquals(listOf(EMULATOR_AUTOMATIC, "DuckStation", "RetroArch · SwanStation"), psx.options)
         assertEquals(0, psx.selected)
         psx.onSelect(2)
         psx.onSelect(0)
-        assertEquals(listOf("psx" to retro, "psx" to null), picked)
+        assertEquals(listOf("psx" to swan, "psx" to null), picked)
 
-        val chosen = emulatorItems(mapOf("psx" to listOf(duck, retro)), mapOf("psx" to retro)) { _, _ -> }.single()
+        val chosen = emulatorItems(mapOf("psx" to listOf(duck, swan)), mapOf("psx" to swan)) { _, _ -> }.single()
         assertEquals(2, chosen.selected)
+        // a choice saved as RetroArch's package alone names its first core
+        val legacy = emulatorItems(mapOf("psx" to listOf(duck, swan)), mapOf("psx" to retro)) { _, _ -> }.single()
+        assertEquals(2, legacy.selected)
         // a choice no longer installed shows as Automatic
-        val gone = emulatorItems(mapOf("psx" to listOf(duck, retro)), mapOf("psx" to "com.retroarch.ra32")) { _, _ -> }.single()
+        val gone = emulatorItems(mapOf("psx" to listOf(duck, swan)), mapOf("psx" to "com.retroarch.ra32")) { _, _ -> }.single()
         assertEquals(0, gone.selected)
     }
 

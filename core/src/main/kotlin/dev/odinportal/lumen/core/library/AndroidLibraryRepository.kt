@@ -554,10 +554,13 @@ class AndroidLibraryRepository(
     /** Which emulator plays each system and game the player chose one for ([EmulatorChoices]). */
     val emulatorChoices: Flow<EmulatorChoices> get() = settings.emulatorChoices
 
-    /** The installed emulators for the system [systemId], best first (none for a system Lumen doesn't know). */
+    /**
+     * The installed emulators for the system [systemId] ([EmulatorLaunch.id]s: RetroArch once per core), best first (none
+     * for a system Lumen doesn't know).
+     */
     fun installedEmulators(systemId: String, fileName: String? = null): List<String> {
         val system = Emulation.system(systemId) ?: return emptyList()
-        return Emulation.installedEmulators(system, context.packageManager, fileName).map { it.packageName }
+        return Emulation.installedEmulators(system, context.packageManager, fileName).map { it.id }
     }
 
     /** [packageName] null: the first installed again. Rescans, so each ROM's emulator follows. */

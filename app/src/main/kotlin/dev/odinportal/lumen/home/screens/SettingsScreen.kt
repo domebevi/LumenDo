@@ -131,7 +131,6 @@ object SettingsKeys {
     const val HIDE_NOT_INSTALLED = "hide_not_installed"
     const val SECOND_SCREEN = "second_screen"
     const val TAB_ORDER = "tab_order"
-    const val CUSTOM_EMULATORS = "custom_emulators"
     const val STORE_ART_BACKGROUND = "store_art_background"
     const val PROFILES = "profiles"
     const val PROFILE_EDIT = "profile_edit"
@@ -142,8 +141,9 @@ object SettingsKeys {
 internal const val EMULATOR_AUTOMATIC = "Automatic"
 
 /**
- * Settings > Games > Emulators: a choice for each system with more than one emulator installed ([installed], packages
- * by system id, best first): Automatic, then each installed one. [select] gets the system and the package (null: Automatic).
+ * Settings > Emulators: a choice for each system with an emulator installed ([installed], emulator ids by system id, best
+ * first; RetroArch once per core): Automatic, then each installed one. [select] gets the system and the emulator id (null:
+ * Automatic). LumenDo: every such system has its row (one emulator with several RetroArch cores is still a choice).
  */
 internal fun emulatorItems(
     installed: Map<String, List<String>>,
@@ -151,13 +151,13 @@ internal fun emulatorItems(
     select: (String, String?) -> Unit,
 ): List<SettingsItem.Choice> = Emulation.systems.mapNotNull { system ->
     val packages = installed[system.id].orEmpty()
-    if (packages.size < 2) return@mapNotNull null
+    if (packages.isEmpty()) return@mapNotNull null
     SettingsItem.Choice(
         key = SettingsKeys.emulator(system.id),
         label = system.name,
         options = listOf(EMULATOR_AUTOMATIC) + packages.map { Emulation.emulatorLabel(it, packages) },
         // a choice that's no longer installed shows (and plays) as Automatic
-        selected = packages.indexOf(systemChoices[system.id]) + 1,
+        selected = packages.indexOf(Emulation.choiceAmong(systemChoices[system.id], packages)) + 1,
         onSelect = { i -> select(system.id, packages.getOrNull(i - 1)) },
     )
 }
@@ -999,13 +999,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             controller.updateSettings { it.copy(autoBackup = on) }
             if (on) controller.autoBackupIfDue(now = true)
         },
-        SettingsItem.Action(
-            key = SettingsKeys.CUSTOM_EMULATORS,
-            label = "Custom emulators",
-            onActivate = { controller.navigate(Destination.CustomEmulators) },
-            trailingText = if (emulatorChoices.custom.isEmpty()) "None" else emulatorChoices.custom.size.toString(),
-            trailingColor = Lumen.colors.ink70,
-        ),
         *emulatorItems(installedEmulators, emulatorChoices.systems, controller::setSystemEmulator).toTypedArray(),
         SettingsItem.Action(
             key = SettingsKeys.COLLECTIONS,

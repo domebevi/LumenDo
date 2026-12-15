@@ -62,7 +62,6 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
             val next = transform(prefs.toEmulatorChoices())
             prefs[Keys.EMULATOR_SYSTEMS] = EmulatorChoices.encode(next.systems)
             prefs[Keys.EMULATOR_GAMES] = EmulatorChoices.encode(next.games)
-            prefs[Keys.EMULATOR_CUSTOM] = EmulatorChoices.encodeCustom(next.custom)
             prefs[Keys.PC_RUNNER_GAMES] = EmulatorChoices.encode(next.runners)
         }
     }
@@ -249,7 +248,6 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
     private fun Preferences.toEmulatorChoices() = EmulatorChoices(
         systems = EmulatorChoices.decode(this[Keys.EMULATOR_SYSTEMS]),
         games = EmulatorChoices.decode(this[Keys.EMULATOR_GAMES]),
-        custom = EmulatorChoices.decodeCustom(this[Keys.EMULATOR_CUSTOM]),
         runners = EmulatorChoices.decode(this[Keys.PC_RUNNER_GAMES]),
     )
 
@@ -420,7 +418,6 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         val UPDATE_CHECKS = booleanPreferencesKey("notify_update_checks")
         val EMULATOR_SYSTEMS = stringSetPreferencesKey("emulator_systems")
         val EMULATOR_GAMES = stringSetPreferencesKey("emulator_games")
-        val EMULATOR_CUSTOM = stringSetPreferencesKey("emulator_custom")
         val PC_RUNNER_GAMES = stringSetPreferencesKey("pc_runner_games")
     }
 }

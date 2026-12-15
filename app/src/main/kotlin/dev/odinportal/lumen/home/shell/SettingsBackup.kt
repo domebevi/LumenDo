@@ -159,7 +159,6 @@ data class SettingsBackup(
         .put("emulators", JSONObject()
             .put("systems", JSONObject(emulators.systems.toSortedMap() as Map<*, *>))
             .put("games", JSONObject(emulators.games.toSortedMap() as Map<*, *>))
-            .put("custom", org.json.JSONArray(emulators.custom.map { it.encode() }))
             .put("runners", JSONObject(emulators.runners.toSortedMap() as Map<*, *>)))
         .put("collections", GameCollection.toJson(collections))
         .put("parental", JSONObject().put("pinSet", parentalPin != null).put("pinHash", parentalPin ?: JSONObject.NULL))
@@ -311,7 +310,6 @@ data class SettingsBackup(
                     EmulatorChoices(
                         systems = packages(it.optJSONObject("systems")),
                         games = packages(it.optJSONObject("games")),
-                        custom = it.optJSONArray("custom")?.let { list -> (0 until list.length()).mapNotNull { i -> dev.odinportal.lumen.core.library.CustomEmulator.decode(list.optString(i)) } }.orEmpty(),
                         runners = if (it.has("runners")) packages(it.optJSONObject("runners")) else current.emulators.runners,
                     )
                 } ?: current.emulators,

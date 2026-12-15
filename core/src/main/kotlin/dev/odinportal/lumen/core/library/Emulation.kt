@@ -13,6 +13,15 @@ import android.net.Uri
 sealed interface EmulatorLaunch {
     val packageName: String
 
+    /**
+     * What a choice names (Settings > Emulators, Play with…): the app's package, and for RetroArch `package/core` too
+     * (LumenDo: a core per system). A choice that is only a package (saved before) still names its first core.
+     */
+    val id: String get() = packageName
+
+    /** Whether the saved [choice] names this one: its [id], or its package alone. */
+    fun isChoice(choice: String): Boolean = choice == id || choice == packageName
+
     /** The file types it opens, lower case without the dot; null: every type its system lists. */
     val extensions: Set<String>? get() = null
 
@@ -24,7 +33,9 @@ sealed interface EmulatorLaunch {
     }
 
     /** RetroArch's `RetroActivityFuture` with `ROM`, `LIBRETRO` (the core) and `CONFIGFILE`. */
-    data class RetroArch(override val packageName: String, val core: String) : EmulatorLaunch
+    data class RetroArch(override val packageName: String, val core: String) : EmulatorLaunch {
+        override val id: String get() = "$packageName/$core"
+    }
 
     /** An activity given the ROM as a SAF document URI: as the intent's data ([extra] null) or in a string extra. */
     data class Saf(
@@ -36,12 +47,6 @@ sealed interface EmulatorLaunch {
         val clearTask: Boolean = false,
         override val extensions: Set<String>? = null,
     ) : EmulatorLaunch
-
-    /**
-     * A player-added emulator ([CustomEmulator]): Android's own VIEW of the ROM's document, sent to the app (no activity
-     * named), with a read grant.
-     */
-    data class Open(override val packageName: String) : EmulatorLaunch
 
     /** An activity given the ROM's path on storage in a string extra (Banana Native's frontend launch: `-e game <path>`). */
     data class Path(
@@ -67,11 +72,39 @@ object Emulation {
     private val RETROARCH_PACKAGES = listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32")
     private const val RETROARCH_ACTIVITY = "com.retroarch.browser.retroactivity.RetroActivityFuture"
 
-    private fun retroArch(core: String) = RETROARCH_PACKAGES.map { EmulatorLaunch.RetroArch(it, core) }
+    /** RetroArch with each of [cores], best first (LumenDo: the cores ES-DE lists most for the system), for each build. */
+    private fun retroArch(vararg cores: String) = RETROARCH_PACKAGES.flatMap { pkg -> cores.map { EmulatorLaunch.RetroArch(pkg, it) } }
+
+    /** The libretro cores' names for players (ES-DE's labels). */
+    private val CORE_NAMES = mapOf(
+        "fceumm" to "FCEUmm", "mesen" to "Mesen", "nestopia" to "Nestopia UE", "quicknes" to "QuickNES",
+        "snes9x" to "Snes9x", "snes9x2010" to "Snes9x 2010", "bsnes" to "bsnes", "mesen-s" to "Mesen-S",
+        "mupen64plus_next_gles3" to "Mupen64Plus-Next", "parallel_n64" to "ParaLLEl N64",
+        "gambatte" to "Gambatte", "sameboy" to "SameBoy", "gearboy" to "Gearboy", "mgba" to "mGBA",
+        "vbam" to "VBA-M", "vba_next" to "VBA Next", "gpsp" to "gpSP",
+        "melondsds" to "melonDS DS", "melonds" to "melonDS", "desmume" to "DeSmuME",
+        "citra" to "Citra", "dolphin" to "Dolphin",
+        "swanstation" to "SwanStation", "pcsx_rearmed" to "PCSX ReARMed", "mednafen_psx_hw" to "Beetle PSX HW",
+        "pcsx2" to "LRPS2", "ppsspp" to "PPSSPP",
+        "genesis_plus_gx" to "Genesis Plus GX", "genesis_plus_gx_wide" to "Genesis Plus GX Wide", "picodrive" to "PicoDrive",
+        "gearsystem" to "Gearsystem", "smsplus" to "SMS Plus GX", "flycast" to "Flycast",
+        "mednafen_pce_fast" to "Beetle PCE FAST", "mednafen_pce" to "Beetle PCE", "stella" to "Stella", "stella2014" to "Stella 2014",
+        "fbneo" to "FinalBurn Neo", "mame2003_plus" to "MAME 2003-Plus", "mamearcade" to "MAME",
+        "mednafen_ngp" to "Beetle NeoPop", "race" to "RACE", "mednafen_wswan" to "Beetle Cygne",
+    )
 
     private val PPSSPP = listOf("org.ppsspp.ppsspp", "org.ppsspp.ppssppgold").map { EmulatorLaunch.Saf(it, "org.ppsspp.ppsspp.PpssppActivity") }
-    private val DOLPHIN = listOf("org.dolphinemu.dolphinemu", "org.mm.jr").map {
+    // Dolphin and DolphinCS (LumenDo: JoeysRetroHandhelds/DolphinCS, app id com.joeyos.dolphinemu, the same activities and
+    // StartupHandler as Dolphin: the ROM's document URI from the clip data, else AutoStartFile), on ES-DE's DOLPHIN rule;
+    // the MMJR forks on ES-DE's DOLPHIN-MMJR rules (MainActivity, VIEW)
+    private const val DOLPHIN_PACKAGE = "org.dolphinemu.dolphinemu"
+    private const val DOLPHIN_CS = "com.joeyos.dolphinemu"
+    private const val DOLPHIN_MMJR = "org.mm.jr"
+    private const val DOLPHIN_MMJR2 = "org.dolphinemu.mmjr"
+    private val DOLPHIN = listOf(DOLPHIN_PACKAGE, DOLPHIN_CS).map {
         EmulatorLaunch.Saf(it, "org.dolphinemu.dolphinemu.ui.main.TvMainActivity", Intent.ACTION_MAIN, "AutoStartFile", listOf("android.intent.category.LEANBACK_LAUNCHER"))
+    } + listOf(DOLPHIN_MMJR, DOLPHIN_MMJR2).map {
+        EmulatorLaunch.Saf(it, "org.dolphinemu.dolphinemu.ui.main.MainActivity", Intent.ACTION_VIEW, "AutoStartFile")
     }
     private val DUCKSTATION = EmulatorLaunch.Saf("com.github.stenzek.duckstation", "com.github.stenzek.duckstation.EmulationActivity", Intent.ACTION_MAIN, "bootPath", clearTask = true)
     private val NETHERSX2 = EmulatorLaunch.Saf("xyz.aethersx2.android", "xyz.aethersx2.android.EmulationActivity", Intent.ACTION_MAIN, "bootPath", clearTask = true)
@@ -114,48 +147,40 @@ object Emulation {
     private val KENJI = EmulatorLaunch.Saf(KENJI_NX, "$KENJI_NX.MainActivity", "org.kenjinx.android.LAUNCH_GAME", "bootPath", extensions = setOf("nsp", "xci"))
 
     val systems: List<EmuSystem> = listOf(
-        EmuSystem("nes", "NES", setOf("nes", "famicom"), setOf("nes", "fds", "unf", "unif"), retroArch("fceumm"), setOf("nes")),
-        EmuSystem("snes", "SNES", setOf("snes", "sfc", "superfamicom"), setOf("sfc", "smc", "swc", "fig", "bs"), retroArch("snes9x"), setOf("snes")),
-        EmuSystem("n64", "Nintendo 64", setOf("n64"), setOf("n64", "z64", "v64"), retroArch("mupen64plus_next_gles3"), setOf("n64")),
-        EmuSystem("gb", "Game Boy", setOf("gb"), setOf("gb"), retroArch("gambatte"), setOf("gb")),
-        EmuSystem("gbc", "Game Boy Color", setOf("gbc"), setOf("gbc"), retroArch("gambatte"), setOf("gbc")),
-        EmuSystem("gba", "Game Boy Advance", setOf("gba"), setOf("gba"), retroArch("mgba"), setOf("gba")),
-        EmuSystem("nds", "Nintendo DS", setOf("nds"), setOf("nds"), listOf(MELONDS) + retroArch("melondsds"), setOf("nds")),
+        EmuSystem("nes", "NES", setOf("nes", "famicom"), setOf("nes", "fds", "unf", "unif"), retroArch("fceumm", "mesen", "nestopia", "quicknes"), setOf("nes")),
+        EmuSystem("snes", "SNES", setOf("snes", "sfc", "superfamicom"), setOf("sfc", "smc", "swc", "fig", "bs"), retroArch("snes9x", "snes9x2010", "bsnes", "mesen-s"), setOf("snes")),
+        EmuSystem("n64", "Nintendo 64", setOf("n64"), setOf("n64", "z64", "v64"), retroArch("mupen64plus_next_gles3", "parallel_n64"), setOf("n64")),
+        EmuSystem("gb", "Game Boy", setOf("gb"), setOf("gb"), retroArch("gambatte", "sameboy", "gearboy", "mgba"), setOf("gb")),
+        EmuSystem("gbc", "Game Boy Color", setOf("gbc"), setOf("gbc"), retroArch("gambatte", "sameboy", "gearboy", "mgba"), setOf("gbc")),
+        EmuSystem("gba", "Game Boy Advance", setOf("gba"), setOf("gba"), retroArch("mgba", "vbam", "vba_next", "gpsp"), setOf("gba")),
+        EmuSystem("nds", "Nintendo DS", setOf("nds"), setOf("nds"), listOf(MELONDS) + retroArch("melondsds", "melonds", "desmume"), setOf("nds")),
         // a dump plays in Eden first, a native port's .nup only in Peanuts or Banana ([EmulatorLaunch.extensions])
         EmuSystem("switch", "Nintendo Switch", setOf("switch", "nx", "nsw", "nintendoswitch", "banananative", "peanutsnative"), setOf("nup", "nutshell") + SWITCH_DUMPS, EDEN_FAMILY + KENJI + NATIVE_SWITCH, setOf("switch", "switch-2")),
-        EmuSystem("n3ds", "Nintendo 3DS", setOf("n3ds", "3ds"), setOf("3ds", "cci", "cxi", "3dsx", "app"), listOf(AZAHAR), setOf("3ds")),
-        EmuSystem("gc", "GameCube", setOf("gc", "gamecube"), setOf("iso", "gcm", "gcz", "rvz", "ciso"), DOLPHIN, setOf("ngc")),
-        EmuSystem("wii", "Wii", setOf("wii"), setOf("iso", "wbfs", "wad", "rvz"), DOLPHIN, setOf("wii")),
-        EmuSystem("psx", "PlayStation", setOf("psx", "ps1", "playstation"), setOf("chd", "cue", "pbp", "m3u", "ccd", "iso", "img"), listOf(DUCKSTATION) + retroArch("swanstation"), setOf("ps")),
-        EmuSystem("ps2", "PlayStation 2", setOf("ps2"), setOf("chd", "iso", "cso", "gz"), listOf(NETHERSX2) + ARMSX2_FAMILY, setOf("ps2")),
+        EmuSystem("n3ds", "Nintendo 3DS", setOf("n3ds", "3ds"), setOf("3ds", "cci", "cxi", "3dsx", "app"), listOf(AZAHAR) + retroArch("citra"), setOf("3ds")),
+        EmuSystem("gc", "GameCube", setOf("gc", "gamecube"), setOf("iso", "gcm", "gcz", "rvz", "ciso"), DOLPHIN + retroArch("dolphin"), setOf("ngc")),
+        EmuSystem("wii", "Wii", setOf("wii"), setOf("iso", "wbfs", "wad", "rvz"), DOLPHIN + retroArch("dolphin"), setOf("wii")),
+        EmuSystem("psx", "PlayStation", setOf("psx", "ps1", "playstation"), setOf("chd", "cue", "pbp", "m3u", "ccd", "iso", "img"), listOf(DUCKSTATION) + retroArch("swanstation", "pcsx_rearmed", "mednafen_psx_hw"), setOf("ps")),
+        EmuSystem("ps2", "PlayStation 2", setOf("ps2"), setOf("chd", "iso", "cso", "gz"), listOf(NETHERSX2) + ARMSX2_FAMILY + retroArch("pcsx2"), setOf("ps2")),
         EmuSystem("psp", "PSP", setOf("psp"), setOf("iso", "cso", "pbp", "chd"), PPSSPP + retroArch("ppsspp"), setOf("psp")),
-        EmuSystem("megadrive", "Mega Drive", setOf("megadrive", "genesis"), setOf("md", "gen", "smd", "bin"), retroArch("genesis_plus_gx"), setOf("genesis-slash-megadrive")),
-        EmuSystem("mastersystem", "Master System", setOf("mastersystem", "sms"), setOf("sms"), retroArch("genesis_plus_gx"), setOf("sms")),
-        EmuSystem("gamegear", "Game Gear", setOf("gamegear", "gg"), setOf("gg"), retroArch("genesis_plus_gx"), setOf("gamegear")),
-        EmuSystem("segacd", "Sega CD", setOf("segacd", "megacd"), setOf("chd", "cue"), retroArch("genesis_plus_gx"), setOf("sega-cd")),
+        EmuSystem("megadrive", "Mega Drive", setOf("megadrive", "genesis"), setOf("md", "gen", "smd", "bin"), retroArch("genesis_plus_gx", "genesis_plus_gx_wide", "picodrive"), setOf("genesis-slash-megadrive")),
+        EmuSystem("mastersystem", "Master System", setOf("mastersystem", "sms"), setOf("sms"), retroArch("genesis_plus_gx", "gearsystem", "smsplus", "picodrive"), setOf("sms")),
+        EmuSystem("gamegear", "Game Gear", setOf("gamegear", "gg"), setOf("gg"), retroArch("genesis_plus_gx", "gearsystem", "smsplus"), setOf("gamegear")),
+        EmuSystem("segacd", "Sega CD", setOf("segacd", "megacd"), setOf("chd", "cue"), retroArch("genesis_plus_gx", "picodrive"), setOf("sega-cd")),
         EmuSystem("dreamcast", "Dreamcast", setOf("dreamcast", "dc"), setOf("chd", "cdi", "gdi"), listOf(FLYCAST) + retroArch("flycast"), setOf("dc")),
-        EmuSystem("pcengine", "PC Engine", setOf("pcengine", "tg16", "turbografx16"), setOf("pce", "chd", "cue"), retroArch("mednafen_pce_fast"), setOf("turbografx16--1")),
-        EmuSystem("atari2600", "Atari 2600", setOf("atari2600"), setOf("a26", "bin"), retroArch("stella"), setOf("atari2600")),
-        EmuSystem("arcade", "Arcade", setOf("arcade", "fbneo", "mame"), setOf("zip", "7z"), retroArch("fbneo"), setOf("arcade")),
-        EmuSystem("ngp", "Neo Geo Pocket", setOf("ngp", "ngpc"), setOf("ngp", "ngc"), retroArch("mednafen_ngp"), setOf("neo-geo-pocket", "neo-geo-pocket-color")),
+        EmuSystem("pcengine", "PC Engine", setOf("pcengine", "tg16", "turbografx16"), setOf("pce", "chd", "cue"), retroArch("mednafen_pce_fast", "mednafen_pce"), setOf("turbografx16--1")),
+        EmuSystem("atari2600", "Atari 2600", setOf("atari2600"), setOf("a26", "bin"), retroArch("stella", "stella2014"), setOf("atari2600")),
+        EmuSystem("arcade", "Arcade", setOf("arcade", "fbneo", "mame"), setOf("zip", "7z"), retroArch("fbneo", "mame2003_plus", "mamearcade"), setOf("arcade")),
+        EmuSystem("ngp", "Neo Geo Pocket", setOf("ngp", "ngpc"), setOf("ngp", "ngc"), retroArch("mednafen_ngp", "race"), setOf("neo-geo-pocket", "neo-geo-pocket-color")),
         EmuSystem("wonderswan", "WonderSwan", setOf("wonderswan", "wonderswancolor", "ws", "wsc"), setOf("ws", "wsc"), retroArch("mednafen_wswan"), setOf("wonderswan", "wonderswan-color")),
     )
 
-    /** The emulators the player added ([CustomEmulator]), kept here from the library's last scan so a launch needs no settings. */
-    @Volatile
-    var custom: List<CustomEmulator> = emptyList()
-
-    /** [system]'s emulators: the ones Lumen knows, best first, then the player's own (an app already there isn't added twice). */
-    fun emulatorsOf(system: EmuSystem): List<EmulatorLaunch> {
-        val own = custom.filter { it.systemId == system.id }.map(CustomEmulator::launch)
-        return system.emulators + own.filter { added -> system.emulators.none { it.packageName == added.packageName } }
-    }
+    /** [system]'s emulators, best first (LumenDo: no player-added ones; each known app, RetroArch once per core). */
+    fun emulatorsOf(system: EmuSystem): List<EmulatorLaunch> = system.emulators
 
     private val byFolder: Map<String, EmuSystem> = systems.flatMap { s -> s.folders.map { it to s } }.toMap()
 
     /** Emulator apps: games run in them, they aren't games themselves (kept out of the Android tab). */
-    private val knownEmulatorPackages: Set<String> = systems.flatMap { s -> s.emulators.map { it.packageName } }.toSet()
-    val emulatorPackages: Set<String> get() = knownEmulatorPackages + custom.map { it.packageName }
+    val emulatorPackages: Set<String> = systems.flatMap { s -> s.emulators.map { it.packageName } }.toSet()
 
     fun system(id: String): EmuSystem? = systems.firstOrNull { it.id == id }
 
@@ -198,7 +223,7 @@ object Emulation {
     fun installedEmulator(system: EmuSystem, packageManager: PackageManager): EmulatorLaunch? =
         emulatorsOf(system).firstOrNull { Integrations.isInstalled(packageManager, it.packageName) }
 
-    /** Every installed emulator for [system] that opens [fileName] (null: any file), best first. */
+    /** Every installed emulator for [system] that opens [fileName] (null: any file), best first; RetroArch once per core. */
     fun installedEmulators(system: EmuSystem, packageManager: PackageManager, fileName: String? = null): List<EmulatorLaunch> =
         emulatorsOf(system).filter { it.opens(fileName) && Integrations.isInstalled(packageManager, it.packageName) }
 
@@ -219,7 +244,7 @@ object Emulation {
         // only one that opens this file (Eden can't open a native port's .nup, Peanuts not an .xci)
         val able = emulatorsOf(system).filter { it.opens(fileName) }
         for (choice in listOfNotNull(gameChoice, systemChoice)) {
-            able.firstOrNull { it.packageName == choice && isInstalled(it.packageName) }?.let { return it }
+            able.firstOrNull { it.isChoice(choice) && isInstalled(it.packageName) }?.let { return it }
         }
         return able.firstOrNull { isInstalled(it.packageName) }
     }
@@ -232,16 +257,35 @@ object Emulation {
         val builds = setOf(EDEN_NIGHTLY, EDEN_LEGACY, EDEN_LEGACY_NIGHTLY)
         val names = emulatorsOf(system).filter { it.opens(fileName) && it.packageName !in builds }.map { emulatorName(it.packageName) }.distinct()
         val type = fileName?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.isNotEmpty() }
-        if (names.isEmpty()) return "No emulator Lumen knows opens ${type?.let { ".$it" } ?: "this"} files. Add one in Custom emulators."
+        if (names.isEmpty()) return "No emulator Lumen knows opens ${type?.let { ".$it" } ?: "this"} files."
         val apps = if (names.size == 1) names[0] else names.dropLast(1).joinToString(", ") + " or " + names.last()
         return "No emulator for ${system.name} is installed. Install $apps."
     }
 
-    /** The emulator app's name for players: RetroArch, DuckStation... (its package when Lumen doesn't know it). */
-    fun emulatorName(packageName: String): String = when {
+    /**
+     * The emulator's name for players: RetroArch, DuckStation... (its package when Lumen doesn't know it). For a choice
+     * that names a RetroArch core ([EmulatorLaunch.id], `package/core`): `RetroArch · mGBA`.
+     */
+    fun emulatorName(packageName: String): String {
+        val core = packageName.substringAfter('/', "")
+        if (core.isNotEmpty()) return "${appName(packageName.substringBefore('/'))} · ${CORE_NAMES[core] ?: core}"
+        return appName(packageName)
+    }
+
+    /** The package of a choice ([EmulatorLaunch.id]): `com.retroarch.aarch64/mgba` is `com.retroarch.aarch64`. */
+    fun packageOf(choice: String): String = choice.substringBefore('/')
+
+    /** Which of [ids] (installed emulators' [EmulatorLaunch.id]s) the saved [choice] names, or null. */
+    fun choiceAmong(choice: String?, ids: List<String>): String? =
+        choice?.let { c -> ids.firstOrNull { it == c } ?: ids.firstOrNull { packageOf(it) == c } }
+
+    private fun appName(packageName: String): String = when {
         packageName.startsWith("com.retroarch") -> "RetroArch"
         packageName.startsWith("org.ppsspp") -> "PPSSPP"
-        packageName == "org.dolphinemu.dolphinemu" || packageName == "org.mm.jr" -> "Dolphin"
+        packageName == DOLPHIN_PACKAGE -> "Dolphin"
+        packageName == DOLPHIN_CS -> "DolphinCS"
+        packageName == DOLPHIN_MMJR -> "Dolphin MMJR"
+        packageName == DOLPHIN_MMJR2 -> "Dolphin MMJR2"
         packageName == "com.github.stenzek.duckstation" -> "DuckStation"
         packageName == "xyz.aethersx2.android" -> "NetherSX2"
         packageName == ARMSX2 -> "ARMSX2"
@@ -257,14 +301,14 @@ object Emulation {
         packageName == EDEN_LEGACY_NIGHTLY -> "Eden Legacy Nightly"
         packageName == EDEN_DUO -> "Eden Duo"
         packageName == KENJI_NX -> "Kenji-NX"
-        else -> custom.firstOrNull { it.packageName == packageName }?.label ?: packageName
+        else -> packageName
     }
 
     /** [packageName]'s name among [shown]: two of the same name (RetroArch 64 and 32-bit) also say their package. */
     fun emulatorLabel(packageName: String, shown: List<String>): String {
         val name = emulatorName(packageName)
         val clash = shown.any { it != packageName && emulatorName(it) == name }
-        return if (clash && name != packageName) "$name ($packageName)" else name
+        return if (clash && name != packageName) "$name (${packageOf(packageName)})" else name
     }
 
     /**
@@ -290,10 +334,6 @@ object Emulation {
                 .putExtra("CONFIGFILE", "/storage/emulated/0/Android/data/${emulator.packageName}/files/retroarch.cfg")
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
-        is EmulatorLaunch.Open -> Intent(Intent.ACTION_VIEW)
-            .setPackage(emulator.packageName)
-            .setDataAndType(uri, "application/octet-stream")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         is EmulatorLaunch.Path -> {
             val path = requireNotNull(storagePath(documentId)) { "$title isn't on this device's storage, so ${emulatorName(emulator.packageName)} can't open it" }
             val intent = Intent(Intent.ACTION_VIEW)
@@ -328,7 +368,7 @@ object Emulation {
     const val EXTRA_DOCUMENT_ID = "document_id"
     const val EXTRA_DOCUMENT_URI = "document_uri"
 
-    /** The emulator package the game was given at discovery (its choice, the system's, or the first installed). */
+    /** The emulator the game was given at discovery ([EmulatorLaunch.id]: its choice, the system's, or the first installed). */
     const val EXTRA_EMULATOR = "emulator"
 }
 
@@ -358,7 +398,6 @@ class EmulationSource(
         val installed = mutableMapOf<String, Boolean>()
         val isInstalled = { pkg: String -> installed.getOrPut(pkg) { Integrations.isInstalled(pm, pkg) } }
         val choices = choicesProvider()
-        Emulation.custom = choices.custom
         // a folder inside another one picked too is read once
         val games = trees.flatMap { tree ->
             scan(tree.rootId) { tree.children(it, LABEL) }.map { (system, doc) ->
@@ -425,7 +464,7 @@ class EmulationSource(
                     put(Emulation.EXTRA_SYSTEM, system.id)
                     put(Emulation.EXTRA_DOCUMENT_ID, documentId)
                     put(Emulation.EXTRA_DOCUMENT_URI, documentUri)
-                    emulator?.let { put(Emulation.EXTRA_EMULATOR, it.packageName) }
+                    emulator?.let { put(Emulation.EXTRA_EMULATOR, it.id) }
                 },
                 // no emulator for it yet: Play says which one to install
                 installState = if (emulator != null) InstallState.INSTALLED else InstallState.UNKNOWN,
