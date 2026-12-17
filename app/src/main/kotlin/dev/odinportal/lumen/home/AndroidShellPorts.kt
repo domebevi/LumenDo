@@ -16,7 +16,6 @@ import coil3.ImageLoader
 import dev.odinportal.lumen.core.session.UsageAccess
 import dev.odinportal.lumen.core.library.AndroidLibraryRepository
 import dev.odinportal.lumen.core.library.EmulatorChoices
-import dev.odinportal.lumen.core.library.EsDeImportResult
 import dev.odinportal.lumen.core.library.GameEntry
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.library.Integrations
@@ -461,9 +460,6 @@ class AndroidLibraryActions(
     override val romsFolder: StateFlow<String?> = settings.appPreferences
         .map { it.romsTreeUri }
         .stateIn(scope, SharingStarted.Eagerly, null)
-    override val extraRomsFolders: StateFlow<List<String>> = settings.appPreferences
-        .map { it.extraRomsTreeUris }
-        .stateIn(scope, SharingStarted.Eagerly, emptyList())
     override val libraryFolder: StateFlow<String?> = settings.appPreferences
         .map { it.libraryTreeUri }
         .stateIn(scope, SharingStarted.Eagerly, null)
@@ -495,9 +491,7 @@ class AndroidLibraryActions(
 
     override suspend fun clearRomsFolder() = repository.clearRomsFolder()
 
-    override suspend fun addRomsFolder(treeUri: String) = repository.addRomsFolder(Uri.parse(treeUri))
 
-    override suspend fun removeRomsFolder(treeUri: String) = repository.removeRomsFolder(treeUri)
 
     override suspend fun setLibraryFolder(treeUri: String) = repository.setLibraryFolder(Uri.parse(treeUri))
 
@@ -522,9 +516,7 @@ class AndroidLibraryActions(
 
     override suspend fun setEmulatorChoices(choices: EmulatorChoices) = repository.setEmulatorChoices { choices }
 
-    override suspend fun importEsDe(treeUri: String): EsDeImportResult = repository.importEsDe(Uri.parse(treeUri))
 
-    override suspend fun suggestedEsDeFolder(): String? = repository.suggestedEsDeFolder()?.toString()
 }
 
 /**

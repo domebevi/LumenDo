@@ -79,8 +79,6 @@ class FakeLibraryRepository(initial: List<GameEntry>) : LibraryRepository, Libra
     override val droidDeckFolder: StateFlow<String?> = droidDeck
     val roms = MutableStateFlow<String?>(null)
     override val romsFolder: StateFlow<String?> = roms
-    val extraRoms = MutableStateFlow<List<String>>(emptyList())
-    override val extraRomsFolders: StateFlow<List<String>> = extraRoms
     var refreshCount = 0
         private set
 
@@ -124,14 +122,6 @@ class FakeLibraryRepository(initial: List<GameEntry>) : LibraryRepository, Libra
 
     override suspend fun clearRomsFolder() {
         roms.value = null
-    }
-
-    override suspend fun addRomsFolder(treeUri: String) {
-        extraRoms.value = (extraRoms.value + treeUri).distinct().sorted()
-    }
-
-    override suspend fun removeRomsFolder(treeUri: String) {
-        extraRoms.value = extraRoms.value - treeUri
     }
 
     val library = MutableStateFlow<String?>(null)
@@ -197,18 +187,6 @@ class FakeLibraryRepository(initial: List<GameEntry>) : LibraryRepository, Libra
         emulators.value = choices
         refresh()
     }
-
-    /** What the next ES-DE import gives, and the folders it was asked to read. */
-    var esDeResult = dev.odinportal.lumen.core.library.EsDeImportResult(0, 0, 0, 0)
-    val esDeImports = mutableListOf<String>()
-    var suggestedEsDe: String? = null
-
-    override suspend fun importEsDe(treeUri: String): dev.odinportal.lumen.core.library.EsDeImportResult {
-        esDeImports += treeUri
-        return esDeResult
-    }
-
-    override suspend fun suggestedEsDeFolder(): String? = suggestedEsDe
 
     fun all(): List<GameEntry> = all
 

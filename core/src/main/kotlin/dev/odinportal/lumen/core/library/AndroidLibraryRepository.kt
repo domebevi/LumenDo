@@ -228,25 +228,6 @@ class AndroidLibraryRepository(
 
     suspend fun clearRomsFolder() = clearFolder({ it.romsTreeUri }, settings::setRomsTreeUri)
 
-    /** Another folder read for ROMs beside the ROMs folder, picked with `ACTION_OPEN_DOCUMENT_TREE`. Rescans. */
-    suspend fun addRomsFolder(uri: Uri) {
-        withContext(ioDispatcher) {
-            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            val location = uri.toString()
-            if (location != settings.currentAppPreferences().romsTreeUri) settings.updateExtraRomsTreeUris { (it + location).distinct() }
-        }
-        refresh()
-    }
-
-    /** [location], one of the folders added with [addRomsFolder], no longer read. Rescans. */
-    suspend fun removeRomsFolder(location: String) {
-        withContext(ioDispatcher) {
-            settings.updateExtraRomsTreeUris { it - location }
-            releaseReadGrantIfUnused(Uri.parse(location))
-        }
-        refresh()
-    }
-
     private suspend fun setFolder(uri: Uri, current: (AppPreferences) -> String?, save: suspend (String?) -> Unit) {
         withContext(ioDispatcher) {
             // write too when the picker gave it (the ROMs folder takes games downloaded from RomM)
@@ -576,45 +557,6 @@ class AndroidLibraryRepository(
         refresh()
     }
 
-    /**
-     * ES-DE's favourites and hidden games for the ROMs Lumen has, from the ES-DE folder (or its `gamelists` folder) picked
-     * with `ACTION_OPEN_DOCUMENT_TREE`. Only adds: nothing is un-favourited or shown again, and play history is left alone.
-     */
-    suspend fun importEsDe(location: Uri): EsDeImportResult = withContext(ioDispatcher) {
-        val tree = SafTree(context, location)
-        val top = tree.children(tree.rootId, ES_DE_LABEL)
-        val gamelists = top.firstOrNull { it.isDirectory && it.name.equals("gamelists", ignoreCase = true) }
-        val systems = (if (gamelists != null) tree.children(gamelists.id, ES_DE_LABEL) else top).filter { it.isDirectory }
-        val lists = mutableMapOf<String, List<EsDeGame>>()
-        for (folder in systems) {
-            if (Emulation.systemForFolder(folder.name) == null) continue
-            val file = tree.children(folder.id, ES_DE_LABEL).firstOrNull { !it.isDirectory && it.name.equals("gamelist.xml", ignoreCase = true) }
-                ?: continue
-            // one unreadable list doesn't stop the others
-            val games = runCatching { EsDeGamelist.parse(tree.readBytes(file.id, MAX_GAMELIST_BYTES)) }.getOrNull() ?: continue
-            lists[folder.name] = games
-        }
-        val roms = (games.value + hiddenGames.value).filter { it.source == GameSource.EMULATION }.mapNotNull { game ->
-            val system = game.launchExtras[Emulation.EXTRA_SYSTEM] ?: return@mapNotNull null
-            val document = game.launchExtras[Emulation.EXTRA_DOCUMENT_ID] ?: return@mapNotNull null
-            EsDeRom(game.id, system, document, game.isFavourite, game.isHidden)
-        }
-        val plan = EsDeMatcher.plan(lists, roms)
-        plan.favourites.forEach { setFavourite(it, true) }
-        plan.hidden.forEach { setHidden(it, true) }
-        EsDeImportResult(lists.size, plan.matched, plan.favourites.size, plan.hidden.size)
-    }
-
-    /** ES-DE's folder on storage (`ES-DE` at the top of a volume) to open the picker at, or null. */
-    suspend fun suggestedEsDeFolder(): Uri? = withContext(ioDispatcher) {
-        val volumes = context.getSystemService(android.os.storage.StorageManager::class.java)?.storageVolumes.orEmpty()
-        volumes.firstNotNullOfOrNull { volume ->
-            val top = volume.directory ?: return@firstNotNullOfOrNull null
-            if (!java.io.File(top, ES_DE_LABEL).isDirectory) return@firstNotNullOfOrNull null
-            SafLocation.storageFolder("${if (volume.isPrimary) "primary" else volume.uuid}:$ES_DE_LABEL")
-        }
-    }
-
     /** A blank or null title restores the discovered title. */
     suspend fun setCustomTitle(id: String, title: String?) =
         updateGame(id) { gameDao.setCustomTitle(id, title?.trim()?.ifEmpty { null }) }
@@ -695,8 +637,6 @@ class AndroidLibraryRepository(
     )
 
     companion object {
-        private const val ES_DE_LABEL = "ES-DE"
-        private const val MAX_GAMELIST_BYTES = 32 * 1024 * 1024
 
         /** A Moonlight game is offline when its host is in [offline] (a pin of the host's app too). */
         internal fun GameEntry.withHostState(offline: Set<String>): GameEntry =

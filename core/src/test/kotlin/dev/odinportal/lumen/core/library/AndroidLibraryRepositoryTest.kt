@@ -300,34 +300,6 @@ class AndroidLibraryRepositoryTest {
         assertEquals(setOf("Alpha", "Portal 2"), games.map { it.title }.toSet())
     }
 
-    /** Reddit, 2.0.0: more than one ROM folder. Each added folder is kept with its grant; removing it gives the grant back. */
-    @Test
-    fun moreRomsFoldersAreReadBesideTheRomsFolderAndRemovedWithTheirGrant() = runBlocking {
-        val app = RuntimeEnvironment.getApplication()
-        val settings = DataStoreUiSettingsRepository(app)
-        val roms = DocumentsContract.buildTreeDocumentUri(SafLocation.EXTERNAL_STORAGE_AUTHORITY, "primary:ROMs")
-        val switch = DocumentsContract.buildTreeDocumentUri(SafLocation.EXTERNAL_STORAGE_AUTHORITY, "primary:Games/Switch")
-        settings.setRomsTreeUri(roms.toString())
-        try {
-            val repo = repository()
-            repo.addRomsFolder(switch)
-            // the ROMs folder itself isn't read twice
-            repo.addRomsFolder(roms)
-            assertEquals(listOf(switch.toString()), settings.currentAppPreferences().extraRomsTreeUris)
-            assertEquals(listOf(roms.toString(), switch.toString()), settings.currentAppPreferences().romsTreeUris)
-            assertTrue(repo.hasAccess(switch.toString()))
-
-            repo.removeRomsFolder(switch.toString())
-            assertEquals(emptyList<String>(), settings.currentAppPreferences().extraRomsTreeUris)
-            assertFalse(app.contentResolver.persistedUriPermissions.any { it.uri == switch })
-            assertTrue("the ROMs folder keeps its grant", repo.hasAccess(roms.toString()))
-        } finally {
-            app.contentResolver.persistedUriPermissions.toList().forEach { app.contentResolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            settings.setRomsTreeUri(null)
-            settings.updateExtraRomsTreeUris { emptyList() }
-        }
-    }
-
     private fun repository(sources: List<LibrarySource> = listOf(native, gameNative)) = AndroidLibraryRepository(
         context = RuntimeEnvironment.getApplication(),
         database = db,

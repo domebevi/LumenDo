@@ -1,7 +1,6 @@
 package dev.odinportal.lumen.home.shell
 
 import dev.odinportal.lumen.core.library.EmulatorChoices
-import dev.odinportal.lumen.core.library.EsDeImportResult
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -114,35 +113,5 @@ class EmulatorAndEsDeTest {
         resetLumenSettings(controller)
         runCurrent()
         assertEquals(EmulatorChoices(games = mapOf("g2" to duck)), shell.library.emulators.value)
-    }
-
-    @Test
-    fun importFromEsDeReadsThePickedFolderAndSaysWhatItAdded() = runTest {
-        val (shell, controller) = shell()
-        val esde = "content://com.android.externalstorage.documents/tree/primary%3AES-DE"
-        shell.library.suggestedEsDe = "content://com.android.externalstorage.documents/document/primary%3AES-DE"
-        shell.folderPicker.result = esde
-        shell.library.esDeResult = EsDeImportResult(gamelists = 4, matched = 30, favourites = 12, hidden = 3)
-
-        controller.importFromEsDe()
-        runCurrent()
-
-        assertEquals(listOf(esde), shell.library.esDeImports)
-        assertEquals(shell.library.suggestedEsDe, shell.folderPicker.initialUris.last())
-        assertEquals("Imported 12 favourites, 3 hidden", controller.notice?.body)
-        assertEquals(NoticeKind.DONE, controller.notice?.kind)
-    }
-
-    @Test
-    fun theImportNoticeSaysWhatHappened() {
-        assertEquals("Imported 1 favourite, 0 hidden", esDeImportNotice(EsDeImportResult(1, 5, 1, 0)).body)
-        assertEquals("Imported 2 favourites, 1 hidden", esDeImportNotice(EsDeImportResult(1, 5, 2, 1)).body)
-        val none = esDeImportNotice(EsDeImportResult(0, 0, 0, 0))
-        assertEquals("No game lists found", none.body)
-        assertTrue(none.error)
-        assertTrue(esDeImportNotice(EsDeImportResult(3, 0, 0, 0)).error)
-        val nothingNew = esDeImportNotice(EsDeImportResult(3, 10, 0, 0))
-        assertEquals("Nothing new to import", nothingNew.body)
-        assertTrue(!nothingNew.error)
     }
 }

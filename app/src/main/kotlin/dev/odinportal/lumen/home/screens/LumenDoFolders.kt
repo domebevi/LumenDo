@@ -6,7 +6,6 @@ import dev.odinportal.lumen.home.ui.SettingsItem
 object FolderSettingsKeys {
     const val GAMES = "folders:games"
     const val STEAM = "folders:steam"
-    const val MORE_ROMS = "folders:more_roms"
     const val GAMENATIVE = "folders:gamenative"
     const val RESCAN = "folders:rescan"
     const val APP_DATA = "folders:app_data"
@@ -23,7 +22,6 @@ internal const val APP_DATA_ABOUT = "Settings, art and trailers stay inside the 
 internal class FolderState(
     val games: String?,
     val steam: String?,
-    val extraRoms: Int,
     val gameNative: String?,
     val droidDeckInstalled: Boolean,
     val gameNativeInstalled: Boolean,
@@ -34,7 +32,6 @@ internal class FolderState(
 internal class FolderActions(
     val chooseGames: () -> Unit,
     val useSteam: () -> Unit,
-    val moreRoms: () -> Unit,
     val chooseGameNative: () -> Unit,
     val rescan: () -> Unit,
 )

@@ -569,8 +569,6 @@ interface LibraryActions {
     /** The ROMs folder, or null when none is chosen. */
     val romsFolder: StateFlow<String?>
 
-    /** The other folders read for ROMs beside the ROMs folder. */
-    val extraRomsFolders: StateFlow<List<String>>
 
     /** Lumen's library folder ([dev.odinportal.lumen.core.library.LibraryFolders]), or null before it's set up. */
     val libraryFolder: StateFlow<String?>
@@ -603,8 +601,6 @@ interface LibraryActions {
         dev.odinportal.lumen.core.library.SteamFolderResult.NO_GAMES_FOLDER
     suspend fun setRomsFolder(treeUri: String)
     suspend fun clearRomsFolder()
-    suspend fun addRomsFolder(treeUri: String)
-    suspend fun removeRomsFolder(treeUri: String)
 
     /** Keeps access to the picked library folder and gives every source without a folder its folder in it. */
     suspend fun setLibraryFolder(treeUri: String): LibraryFolderSetup
@@ -638,11 +634,6 @@ interface LibraryActions {
     /** Every choice at once (a restored backup). Rescans. */
     suspend fun setEmulatorChoices(choices: dev.odinportal.lumen.core.library.EmulatorChoices)
 
-    /** ES-DE's favourites and hidden games for the ROMs in the library, from the picked ES-DE folder. */
-    suspend fun importEsDe(treeUri: String): dev.odinportal.lumen.core.library.EsDeImportResult
-
-    /** ES-DE's folder on storage to open the picker at, or null. */
-    suspend fun suggestedEsDeFolder(): String?
 }
 
 /** The system folder picker (ACTION_OPEN_DOCUMENT_TREE). */

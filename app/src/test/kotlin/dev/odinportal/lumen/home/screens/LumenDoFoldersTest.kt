@@ -14,10 +14,10 @@ class LumenDoFoldersTest {
     private val games = "content://com.android.externalstorage.documents/tree/primary%3AROMs"
     private val steam = "content://com.android.externalstorage.documents/tree/primary%3AROMs/document/primary%3AROMs%2Fsteam"
     private val oldDroidDeck = "content://com.android.externalstorage.documents/tree/primary%3AROMs/document/primary%3AROMs%2Fdroiddeck"
-    private val none = FolderActions({}, {}, {}, {}, {})
+    private val none = FolderActions({}, {}, {}, {})
 
     private fun state(steam: String? = null, droidDeck: Boolean = true, gameNative: Boolean = false) =
-        FolderState(games, steam, extraRoms = 0, gameNative = null, droidDeckInstalled = droidDeck, gameNativeInstalled = gameNative, mediaBytes = null)
+        FolderState(games, steam, gameNative = null, droidDeckInstalled = droidDeck, gameNativeInstalled = gameNative, mediaBytes = null)
 
     @Test
     fun theSteamFolderIsTheGamesFoldersOwn() {

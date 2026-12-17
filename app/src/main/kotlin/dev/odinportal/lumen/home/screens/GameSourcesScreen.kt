@@ -121,7 +121,8 @@ fun GameSourcesScreen(controller: ShellController, entry: BackStackEntry) {
     val gameNativeFolder by actions.gameNativeFolder.collectAsStateWithLifecycle()
     val droidDeckFolder by actions.droidDeckFolder.collectAsStateWithLifecycle()
     val romsFolder by actions.romsFolder.collectAsStateWithLifecycle()
-    val extraRomsFolders by actions.extraRomsFolders.collectAsStateWithLifecycle()
+    // LumenDo: one ROMs folder (More ROM folders removed, user 2026-12-17)
+    val extraRomsFolders = emptyList<String>()
     val games by deps.library.games.collectAsStateWithLifecycle()
     val hidden by actions.hiddenGames.collectAsStateWithLifecycle()
     val pc by deps.pcHosts.state.collectAsStateWithLifecycle()
@@ -164,8 +165,7 @@ fun GameSourcesScreen(controller: ShellController, entry: BackStackEntry) {
     // -1: the focus is in the list; otherwise on that button of the panel
     var button by rememberSaveable { mutableIntStateOf(-1) }
     val card = cards[index]
-    val buttons = paneButtons(card, rows.firstOrNull { it.key == card.key }) +
-        listOfNotNull(PaneButton(GameSourcesKeys.ADD_ROMS, "Add another folder", controller::addRomsFolder).takeIf { card.key == GameSourcesKeys.ROMS && romsFolder != null })
+    val buttons = paneButtons(card, rows.firstOrNull { it.key == card.key })
     button = button.coerceAtMost(buttons.lastIndex)
 
     fun moveTo(next: Int) {
@@ -489,31 +489,8 @@ private fun gameSourceCards(controller: ShellController, status: GameSourcesStat
     status.gameNative?.let { add(exportCard(controller, GameSource.GAMENATIVE, it, ::gameNativeExportStep, controller::pickGameNativeFolder)) }
     status.droidDeck?.let { add(exportCard(controller, GameSource.DROIDDECK, it, ::droidDeckExportStep, controller::pickDroidDeckFolder)) }
     add(romsCard(controller, status.roms))
-    folders.extraRoms.zip(status.extraRoms).forEach { (folder, state) -> add(extraRomsCard(controller, folder, state)) }
 }
 
-/** Another folder read for ROMs: its games, and A stops reading it. */
-private fun extraRomsCard(controller: ShellController, folder: String, state: RomsState): SetupItem {
-    val status = when (state) {
-        RomsState.AccessLost -> "Access lost"
-        is RomsState.Connected -> "${systemsLabel(state.systems)} · ${gamesLabel(state.games)}"
-        else -> "No games yet"
-    }
-    return SetupItem(
-        key = GameSourcesKeys.extraRoms(folder),
-        title = treeFolderLabel(folder),
-        icon = SetupIcon.ROMS,
-        about = if (state == RomsState.AccessLost) "Lumen lost access to it. Remove it, then add it again." else ROMS_EXTRA_ABOUT,
-        ready = state is RomsState.Connected,
-        optional = state != RomsState.AccessLost,
-        readyWord = status,
-        missingWord = status,
-        action = "Remove folder",
-        run = { controller.removeRomsFolder(folder) },
-    )
-}
-
-internal const val ROMS_EXTRA_ABOUT = "Read with the ROMs folder: a folder per system, or one system's own folder."
 
 private fun exportCard(
     controller: ShellController,

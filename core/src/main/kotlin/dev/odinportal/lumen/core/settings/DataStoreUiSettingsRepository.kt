@@ -35,7 +35,8 @@ data class AppPreferences(
     val heldGrantsAdopted: Boolean = false,
 ) {
     /** Every folder read for ROMs: the ROMs folder first, then the others. */
-    val romsTreeUris: List<String> get() = (listOfNotNull(romsTreeUri) + extraRomsTreeUris).distinct()
+    // LumenDo: one ROMs folder (More ROM folders removed, user 2026-12-17); folders added before are no longer read
+    val romsTreeUris: List<String> get() = listOfNotNull(romsTreeUri)
 }
 
 internal val Context.lumenPreferences: DataStore<Preferences> by preferencesDataStore(

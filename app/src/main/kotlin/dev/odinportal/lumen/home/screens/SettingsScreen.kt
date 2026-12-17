@@ -411,7 +411,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     val focus = rememberScreenFocus(entry)
 
     val romsFolder by deps.libraryActions.romsFolder.collectAsStateWithLifecycle()
-    val extraRomsFolders by deps.libraryActions.extraRomsFolders.collectAsStateWithLifecycle()
+    val extraRomsFolders = emptyList<String>()
     val libraryGames by deps.library.games.collectAsStateWithLifecycle()
     var installedSources by remember { mutableStateOf(deps.sourceApps.installedSources()) }
     var sourceChecks by remember { mutableIntStateOf(0) }
@@ -975,7 +975,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             FolderState(
                 games = romsFolder,
                 steam = droidDeckFolder,
-                extraRoms = extraRomsFolders.size,
                 gameNative = folder,
                 droidDeckInstalled = GameSource.DROIDDECK in installedSources,
                 gameNativeInstalled = GameSource.GAMENATIVE in installedSources,
@@ -984,7 +983,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             FolderActions(
                 chooseGames = controller::pickRomsFolder,
                 useSteam = controller::useSteamFolder,
-                moreRoms = { controller.navigate(Destination.GameSources) },
                 chooseGameNative = controller::pickGameNativeFolder,
                 rescan = controller::refreshLibrary,
             ),

@@ -260,34 +260,6 @@ class GameSourcesScreenTest {
         compose.onNodeWithText("2 SYSTEMS · 3 GAMES").assertExists()
     }
 
-    /** Reddit, 2.0.0: more than one ROM folder, added from the ROMs panel and removed from its own card. */
-    @Test
-    fun anotherRomsFolderIsAddedFromTheRomsPanelAndRemovedFromItsCard() {
-        val roms = "content://com.android.externalstorage.documents/tree/primary%3AROMs"
-        val switch = "content://com.android.externalstorage.documents/tree/primary%3AGames%2FSwitch"
-        start(installed = emptySet(), prepare = { library.roms.value = roms })
-        // past Shortcuts, the one app card shown whatever is installed
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        card(GameSourcesKeys.ROMS).assertIsSelected()
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        compose.onNodeWithTag(GameSourcesKeys.button(GameSourcesKeys.ADD_ROMS)).assertIsSelected()
-        shell.folderPicker.result = switch
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals(listOf(switch), shell.library.extraRoms.value)
-        assertEquals(roms, shell.library.roms.value)
-
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        card(GameSourcesKeys.extraRoms(switch)).assertIsSelected()
-        shown("Games/Switch")
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals(emptyList<String>(), shell.library.extraRoms.value)
-        card(GameSourcesKeys.extraRoms(switch)).assertDoesNotExist()
-    }
-
     /** Each source's folder by hand, from its panel: Right goes to the buttons, Left back to the list. */
     @Test
     fun thePanelChoosesOrClearsTheSourcesFolderByHand() {

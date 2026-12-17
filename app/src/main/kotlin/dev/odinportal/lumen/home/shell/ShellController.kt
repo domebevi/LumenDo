@@ -2779,22 +2779,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         }
     }
 
-    /**
-     * Settings > Import from ES-DE: the picker opens on ES-DE's folder; its favourites and hidden games are added to the
-     * ROMs Lumen has (matched by system and file name). Nothing is taken away, and play history is never touched.
-     */
-    fun importFromEsDe() {
-        sounds.play(UiSound.CONFIRM)
-        deps.scope.launch {
-            val initial = runCatching { deps.libraryActions.suggestedEsDeFolder() }.getOrNull()
-            pickFolder(initial, refresh = false, sound = false, successSound = false) { treeUri ->
-                val result = deps.libraryActions.importEsDe(treeUri)
-                val notice = esDeImportNotice(result)
-                showNotice(notice.title, notice.body, if (notice.error) NoticeKind.ALERT else NoticeKind.DONE)
-            }
-        }
-    }
-
     /** The ROMs folder: a folder per system (nes, snes, psx...), ES-DE's layout; the picker opens on an ES-DE folder found. */
     fun pickRomsFolder() {
         sounds.play(UiSound.CONFIRM)
@@ -2804,20 +2788,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 ?: deps.libraryActions.libraryFolder.value?.let(::pickerStart)
             pickFolder(initial, sound = false) { treeUri -> deps.libraryActions.setRomsFolder(treeUri) }
         }
-    }
-
-    /** Another folder read for ROMs beside the ROMs folder (Game sources > ROMs > Add another folder). */
-    fun addRomsFolder() {
-        sounds.play(UiSound.CONFIRM)
-        deps.scope.launch {
-            val initial = deps.libraryActions.romsFolder.value?.let(::pickerStart)
-            pickFolder(initial, sound = false) { treeUri -> deps.libraryActions.addRomsFolder(treeUri) }
-        }
-    }
-
-    fun removeRomsFolder(treeUri: String) {
-        sounds.play(UiSound.CONFIRM)
-        runLibraryAction("Couldn't remove the folder") { deps.libraryActions.removeRomsFolder(treeUri) }
     }
 
     /**
