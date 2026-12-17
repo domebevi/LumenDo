@@ -246,7 +246,7 @@ fun visibleSourceTabs(games: List<GameEntry>, installed: Set<GameSource>): List<
 }
 
 /** Spotlight keeps recency with favourites first; Library (Selene's Collection) is alphabetical. */
-/** One entry of the L2 / R2 strip: a built-in filter ([HomeFilter]) or one of the player's collections ([CollectionFilter]). */
+/** What the row holds; LumenDo: only [HomeFilter.ALL] since the filters went (user, 2026-12-17). */
 sealed interface RowFilter {
     /** Kept across recompositions and trips away (rememberSaveable), and the row's identity. */
     val key: String
@@ -257,67 +257,14 @@ sealed interface RowFilter {
     fun order(games: List<GameView>): List<GameView> = games
 }
 
-/** One of the player's collections as a filter: its games (any it holds that are in the library), in the view's order. */
-class CollectionFilter(val collection: GameCollection) : RowFilter {
-    override val key: String get() = KEY_PREFIX + collection.id
-    override val label: String get() = collection.name
-    override fun matches(game: GameView): Boolean = collection.holds(game.entry.id)
 
-    // the same collection is the same row, whatever it holds now (adding a game mustn't restart the row)
-    override fun equals(other: Any?): Boolean = other is CollectionFilter && other.collection.id == collection.id
-    override fun hashCode(): Int = collection.id.hashCode()
-
-    companion object {
-        const val KEY_PREFIX = "collection:"
-    }
-}
-
-/** The strip: the built-in filters, then the player's collections in the order they were made (empty ones too). */
-fun homeFilters(collections: List<GameCollection>): List<RowFilter> = HomeFilter.entries + collections.map(::CollectionFilter)
-
-/**
- * One console of the Emulators tab as a filter (a player on Reddit, 2026-12-07: "all platforms in one place and each
- * platform division"): its ROMs.
- */
-class SystemFilter(val systemId: String, override val label: String) : RowFilter {
-    override val key: String get() = KEY_PREFIX + systemId
-    override fun matches(game: GameView): Boolean = game.entry.launchExtras[Emulation.EXTRA_SYSTEM] == systemId
-    override fun equals(other: Any?): Boolean = other is SystemFilter && other.systemId == systemId
-    override fun hashCode(): Int = systemId.hashCode()
-
-    companion object {
-        const val KEY_PREFIX = "system:"
-    }
-}
-
-/** A filter for each console the library has ROMs of, in Lumen's console order; none unless there are two or more. */
-fun systemFilters(games: List<GameEntry>): List<SystemFilter> {
-    val held = games.filter { it.source == GameSource.EMULATION }.mapNotNull { it.launchExtras[Emulation.EXTRA_SYSTEM] }.toSet()
-    if (held.size < 2) return emptyList()
-    return Emulation.systems.filter { it.id in held }.map { SystemFilter(it.id, it.name) }
-}
-
-/** Selene's home-row filters (`BuiltInFilters`), on L2 / R2. All games sits in the middle of the strip, centred on screen. */
+/** The home row: every game of the tab. */
 enum class HomeFilter(override val label: String) : RowFilter {
-    INSTALLED("Installed"),
-    RECENT("Recently played"),
-    ALL("All games"),
-    FAVOURITES("Favourites"),
-    UNPLAYED("Not played yet");
+    ALL("All games");
 
     override val key: String get() = name
 
-    override fun matches(game: GameView): Boolean = when (this) {
-        ALL -> true
-        INSTALLED -> game.entry.installState == dev.odinportal.lumen.core.library.InstallState.INSTALLED
-        RECENT -> game.entry.lastPlayedAtMillis != null
-        FAVOURITES -> game.entry.isFavourite
-        UNPLAYED -> game.entry.lastPlayedAtMillis == null && game.entry.totalPlayMillis == 0L
-    }
-
-    /** Recently played reads newest first whatever the view; the others keep the view's order. */
-    override fun order(games: List<GameView>): List<GameView> =
-        if (this == RECENT) games.sortedByDescending { it.entry.lastPlayedAtMillis ?: 0L } else games
+    override fun matches(game: GameView): Boolean = true
 }
 
 /** LumenDo: the sources L1 / R1 go to from [tab] (next first), each once and never [tab] itself. */
@@ -333,8 +280,6 @@ internal fun startTabName(choice: String, last: String): String {
     return SourceTab.entries.firstOrNull { it.name == name }?.name ?: name.takeIf { it.startsWith(PlatformTab.PREFIX) } ?: SourceTab.ALL.name
 }
 
-/** The filter the home's row starts with (Settings > Start-up > Starting filter); All games for anything unknown. */
-internal fun startFilterKey(choice: String): String = (HomeFilter.entries.firstOrNull { it.name == choice } ?: HomeFilter.ALL).key
 
 fun homeOrder(
     games: List<GameView>,
@@ -457,19 +402,10 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     val tab: HomeTab = tabs.firstOrNull { it.name == tabName } ?: tabs.firstOrNull() ?: SourceTab.ALL
     val collections by controller.collections.all.collectAsStateWithLifecycle()
     // LumenDo: no filters any more, every row is All games (user, 2026-12-17); Hide not installed (R3) stays
-    @Suppress("UNUSED_PARAMETER")
-    fun filtersFor(t: HomeTab): List<RowFilter> = listOf(HomeFilter.ALL)
-    val filters = remember { filtersFor(tab) }
     var filterKey by rememberSaveable { mutableStateOf(HomeFilter.ALL.key) }
     // a collection removed while it was the filter: All games
-    val filter = filters.firstOrNull { it.key == filterKey } ?: HomeFilter.ALL
-    val filterIndex = filters.indexOf(filter)
+    val filter: RowFilter = HomeFilter.ALL
 
-    /** The filter's place now (quick L2 / R2 presses come before the recomposition that would update [filterIndex]). */
-    fun currentFilterIndex(): Int = filters.indexOfFirst { it.key == filterKey }.coerceAtLeast(0)
-    var filterFlash by remember { mutableIntStateOf(0) }
-    // the side the last filter change went to (Selene's PlayFilterSwitch slides the new row in from it)
-    var filterStep by remember { mutableIntStateOf(0) }
     val inTabCount = remember(views, tab, offHomeIds, pinnedApps) { views.count { tab.shows(it.entry, pinnedApps) && (tab != SourceTab.ALL || it.id !in offHomeIds) } }
     val spotlightOrder by deps.preferences.spotlightOrder.collectAsStateWithLifecycle()
     val collectionOrder by deps.preferences.collectionOrder.collectAsStateWithLifecycle()
@@ -478,8 +414,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     // a card or game being moved along Spotlight's row (Selene's Move): the row shows its order until A drops it or B
     // puts it back. Not saveable: leaving the home mid-move leaves everything where it was.
     var rowMove by remember { mutableStateOf<RowMove?>(null) }
-    // LumenDo: X on the Shelf holds the filter strip open; Left / Right (or L2 / R2) pick, A, B or X close it (user 2026-12-13)
-    var pickingFilter by remember { mutableStateOf(false) }
     // a dropped move's order, kept until the saved order comes back from the preferences (a frame or two later), so the row
     // never shows the old order in between
     var droppedMove by remember { mutableStateOf<RowMove?>(null) }
@@ -536,13 +470,9 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         if (searchForPcs) deps.pcHosts.startDiscovery()
         onDispose { if (searchForPcs) deps.pcHosts.stopDiscovery() }
     }
-    val emptyAction = if (games.isEmpty() && inTabCount > 0 && filter != HomeFilter.ALL) {
-        filterEmptyAction(filter)
-    } else {
-        when (tab) {
-            is SourceTab -> emptySourceAction(tab, controller, installed, SourceFolders(gameNativeFolder, droidDeckFolder, romsFolder, romsFound), steamSignedIn, pcState, pcFound)
-            is PlatformTab -> EmptyAction("No games in ${tab.label} yet", "", null, null)
-        }
+    val emptyAction = when (tab) {
+        is SourceTab -> emptySourceAction(tab, controller, installed, SourceFolders(gameNativeFolder, droidDeckFolder, romsFolder, romsFound), steamSignedIn, pcState, pcFound)
+        is PlatformTab -> EmptyAction("No games in ${tab.label} yet", "", null, null)
     }
 
     fun selectedGame(): GameView? = games.firstOrNull { it.id == selection.value } ?: games.firstOrNull()
@@ -556,7 +486,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         dev.odinportal.lumen.home.ui.RowPrefetch(
             key = Triple(tab.name, filterKey, tabs.size),
             mode = mode,
-            rows = { neighbourTabs(tabs, tab).map { t -> rowFor(t, filtersFor(t).firstOrNull { it.key == filterKey } ?: HomeFilter.ALL) } },
+            rows = { neighbourTabs(tabs, tab).map { t -> rowFor(t, HomeFilter.ALL) } },
             logoPx = shelfLogoPx,
         )
     }
@@ -758,19 +688,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     val songSource = selectedGame()
     val songGame = songSource?.let { SongGame(it.id, it.title, listOfNotNull(it.meta?.developer, it.meta?.publisher)) }
     LaunchedEffect(songGame) { controller.music.select(songGame) }
-    /** L2 / R2 (or a tap on the filter strip): [target]'s row, gliding in from the side of [step]. */
-    fun changeFilter(target: RowFilter, step: Int) {
-        filterKey = target.key
-        filterFlash++
-        filterStep = step
-        selection.value = null
-        focusedTileIndex.intValue = -1
-        rowStart++
-        // the new row keeps the focus (it went up to the sources, where Left / Right then changed them)
-        focusNewRow()
-        controller.sounds.play(UiSound.MOVE)
-    }
-
     /** [key]'s place in the row as it is without a move (cards first, then games); -1 when it isn't in the row. */
     fun restingIndexOf(key: String?): Int {
         val card = shownCards.indexOfFirst { HomeKeys.card(it.key) == key }
@@ -820,7 +737,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         snapshotFlow { focus.focusedKey }.collect { key -> if (rowMove != null && key != rowMove?.focusKey) endMove(drop = false) }
     }
     LaunchedEffect(homePresses) { if (homePresses > 0) endMove(drop = false) }
-    LaunchedEffect(homePresses) { if (homePresses > 0) pickingFilter = false }
 
     // Game options > Move: Spotlight's All row with no filter, the game focused, then picked up
     val toMove = controller.gameToMove
@@ -857,7 +773,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     }
 
     /** A drag across the top bar (touch): the next or previous filter, as R2 / L2. */
-    fun filterStep(step: Int) = controller.onAction(if (step > 0) InputAction.NEXT_FILTER else InputAction.PREV_FILTER, isRepeat = false)
 
     ScreenInput(controller, entry) { action, isRepeat ->
         if (menu.open) return@ScreenInput menu.handle(action)
@@ -1026,7 +941,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         }
     }
 
-    HomeHints(controller, entry, focus, viewTarget(mode, deps.preferences.otherHomeMode), hasGames, emptyAction, menu, profileMenu, library, moving = rowMove != null, pickingFilter = pickingFilter, hideNotInstalled = hideNotInstalled, shelf = mode == HomeMode.SHELF)
+    HomeHints(controller, entry, focus, viewTarget(mode, deps.preferences.otherHomeMode), hasGames, emptyAction, menu, profileMenu, library, moving = rowMove != null, hideNotInstalled = hideNotInstalled, shelf = mode == HomeMode.SHELF)
 
     Box(Modifier.fillMaxSize()) {
         val motion = Lumen.motion
@@ -1052,7 +967,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         // one layout's view (the shown one, the one fading out, or one drawn out of sight for its preview)
         val modeContent: @Composable (HomeMode) -> Unit = { m ->
         when (m) {
-            HomeMode.SPOTLIGHT -> SpotlightContent(controller, games, focus, selection, focusedTileIndex, spotlightCards, cardGames = everyGame, rowKey = filter.key, rowStep = filterStep, rowStart = rowStart, onRowStep = ::rowStep, movingKey = rowMove?.focusKey, onDrop = { endMove(drop = true) }) { card ->
+            HomeMode.SPOTLIGHT -> SpotlightContent(controller, games, focus, selection, focusedTileIndex, spotlightCards, cardGames = everyGame, rowKey = filter.key, rowStep = 0, rowStart = rowStart, onRowStep = ::rowStep, movingKey = rowMove?.focusKey, onDrop = { endMove(drop = true) }) { card ->
                 when (card) {
                     SpotlightCard.CAPTURES -> controller.navigate(Destination.Captures)
                     SpotlightCard.ACTIVITY -> controller.navigate(Destination.Activity)
@@ -1118,28 +1033,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         TopBar(
             modifier = Modifier.testTag(HOME_TOP_BAR_TAG),
             center = center@{
-                val stripShown = remember { Animatable(0f) }
-                var lastStripTab by remember { mutableStateOf(tab.name) }
-                // (keyed on the tab too: L1 / R1 right after L2 / R2 brings the sources back at once instead of waiting for
-                // the filters to fade, user 2026-12-07)
-                LaunchedEffect(filterFlash, tab.name, pickingFilter) {
-                    // LumenDo: held open while X's filter pick is under way, then it fades as after L2 / R2
-                    if (pickingFilter) {
-                        stripShown.animateTo(1f, motion.fade(motion.fast))
-                        return@LaunchedEffect
-                    }
-                    if (filterFlash == 0) return@LaunchedEffect
-                    if (lastStripTab != tab.name) {
-                        lastStripTab = tab.name
-                        stripShown.snapTo(0f)
-                        return@LaunchedEffect
-                    }
-                    stripShown.animateTo(1f, motion.fade(motion.fast))
-                    kotlinx.coroutines.delay(FILTER_STRIP_HOLD_MILLIS)
-                    stripShown.animateTo(0f, motion.fade(motion.exit))
-                }
                 Box(contentAlignment = Alignment.Center) {
-                    Box(Modifier.graphicsLayer { alpha = 1f - stripShown.value }) {
                         SourceCarousel(
                             tabs = tabs,
                             selected = tab,
@@ -1151,13 +1045,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
                             filterLabel = null,
                             logos = uiSettings.sourceLogos,
                         )
-                    }
-                    if (stripShown.value > 0f) {
-                        HomeFilterTabs(filters, filterIndex, filterFlash, Modifier.graphicsLayer { alpha = stripShown.value }) { i ->
-                            val now = currentFilterIndex()
-                            if (i != now) changeFilter(filters[i], if (i > now) 1 else -1)
-                        }
-                    }
                 }
             },
         )
@@ -1179,7 +1066,6 @@ private fun HomeHints(
     profileMenu: ProfileMenu,
     library: List<GameEntry>,
     moving: Boolean = false,
-    pickingFilter: Boolean = false,
     hideNotInstalled: Boolean = false,
     shelf: Boolean = false,
 ) {
@@ -1226,7 +1112,6 @@ private fun HomeHints(
             profileMenu.open -> profileMenu.hints()
             // Selene's move hints: "A Drop · B Cancel"
             moving -> HintSet(left = emptyList(), right = listOf(Hint(InputAction.BACK, "Cancel"), Hint(InputAction.CONFIRM, "Drop")))
-            pickingFilter -> HintSet(left = emptyList(), right = listOf(Hint(InputAction.CONFIRM, "Done")))
             else -> HintSet(
                 left = listOfNotNull(
                     Hint(InputAction.OPTIONS, "Search", hold = "Hold: Surprise me"),
@@ -1520,57 +1405,7 @@ private fun emptySourceAction(
 typealias Selection = MutableState<String?>
 
 /** What an empty filter says (the tab has games, none of them this filter's). */
-private fun filterEmptyAction(filter: RowFilter): EmptyAction = when (filter) {
-    is CollectionFilter -> EmptyAction("Nothing in ${filter.label} yet", "Press Y on a game and choose Add to collection.", null, null)
-    is SystemFilter -> EmptyAction("No ${filter.label} games here", "", null, null)
-    HomeFilter.FAVOURITES -> EmptyAction("No favourites yet", "Press Y on a game and turn Favourite on.", null, null)
-    HomeFilter.RECENT -> EmptyAction("Nothing played yet", "", null, null)
-    HomeFilter.INSTALLED -> EmptyAction("Nothing installed here", "", null, null)
-    HomeFilter.UNPLAYED -> EmptyAction("You've played them all", "", null, null)
-    HomeFilter.ALL -> EmptyAction("No games yet", "", null, null)
-}
-
-/**
- * Selene's filter tabs (`RenderFilterTabs`): the five filters and the player's collections as Lumen's tabs (the chosen one
- * underlined, popping in at 0.86 → 1 over 200 ms), without Selene's L2 / R2 glyphs (user, 2026-12-05). They take the top
- * bar's middle for a moment when L2 / R2 changes the filter. With many collections only [MAX_FILTER_TABS] show, around
- * the chosen one (Selene's `visibletabs`).
- */
-@Composable
-private fun HomeFilterTabs(filters: List<RowFilter>, selected: Int, flash: Int, modifier: Modifier, onTap: (Int) -> Unit) {
-    val shown = filterTabWindow(filters.size, selected)
-    Row(modifier.testTag(HOME_FILTER_STRIP_TAG), verticalAlignment = Alignment.CenterVertically) {
-        LumenTabs(filters.subList(shown.first, shown.last + 1).map { it.label }, selected - shown.first, flash = flash) { i -> onTap(i + shown.first) }
-    }
-}
-
-/** The filters the strip shows: all of them up to [max], else [max] in a row with [selected] as near the middle as fits. */
-internal fun filterTabWindow(count: Int, selected: Int, max: Int = MAX_FILTER_TABS): IntRange {
-    if (count <= max) return 0 until count
-    val start = (selected - max / 2).coerceIn(0, count - max)
-    return start until start + max
-}
-
-private const val MAX_FILTER_TABS = 7
-
-/** What a press does while X holds the filter strip open on the Shelf (LumenDo). */
-internal enum class FilterPick { PREVIOUS, NEXT, CLOSE, NOTHING }
-
-internal fun homeFilterPick(action: InputAction): FilterPick = when (action) {
-    InputAction.LEFT, InputAction.PREV_FILTER -> FilterPick.PREVIOUS
-    InputAction.RIGHT, InputAction.NEXT_FILTER -> FilterPick.NEXT
-    InputAction.CONFIRM, InputAction.BACK, InputAction.INFO -> FilterPick.CLOSE
-    else -> FilterPick.NOTHING
-}
-
 private const val NOT_INSTALLED_NOTICE_KEY = "home:not-installed"
-
-internal const val HOME_FILTER_STRIP_TAG = "home:filters"
-
-private const val FILTER_STRIP_HOLD_MILLIS = 1_400L
-
-/** How far a swipe across the top bar goes for one filter. */
-private const val FILTER_SWIPE_SU = 160f
 
 internal const val HOME_TOP_BAR_TAG = "home:topBar"
 
@@ -1613,7 +1448,7 @@ internal fun offHomeWithCopies(offHome: Collection<String>, games: List<GameEntr
  * in its own source tab and platform, in collections, and in Search.
  */
 internal fun onHome(id: String, tab: HomeTab, filter: RowFilter, offHome: Set<String>): Boolean =
-    tab != SourceTab.ALL || filter is CollectionFilter || id !in offHome
+    tab != SourceTab.ALL || id !in offHome
 
 /**
  * [shown] in the order the player set ([saved], tab names; Settings > Home > Tab order). A tab not in [saved] (a new platform, a

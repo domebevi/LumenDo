@@ -124,36 +124,4 @@ class CollectionOrderTest {
         assertEquals("Games shown", settingsSectionOf(SettingsKeys.COLLECTIONS))
     }
 
-    // ---- collections as filters ----
-
-    @Test
-    fun theStripIsTheBuiltInFiltersThenTheCollectionsEmptyOnesToo() {
-        val strip = homeFilters(listOf(GameCollection("a", "Couch co-op", listOf("g1")), GameCollection("b", "Empty")))
-        assertEquals(HomeFilter.entries.map { it.label } + listOf("Couch co-op", "Empty"), strip.map { it.label })
-        assertEquals(HomeFilter.entries.toList(), homeFilters(emptyList()))
-        assertEquals("keys are unique", strip.size, strip.map { it.key }.toSet().size)
-    }
-
-    @Test
-    fun aCollectionFilterMatchesItsGamesAndIgnoresIdsNotInTheLibrary() {
-        val filter = CollectionFilter(GameCollection("a", "Couch co-op", listOf("g3", "gone:game", "g1")))
-        val matched = games.filter(filter::matches)
-        assertEquals(setOf("Beta", "Gamma"), titles(matched).toSet())
-        assertEquals("the view's order is kept", matched, filter.order(matched))
-        assertEquals("1 game", collectionCount(GameCollection("a", "x", listOf("g1", "gone")), listOf("g1", "g2")))
-        assertEquals("0 games", collectionCount(GameCollection("a", "x", listOf("gone")), listOf("g1")))
-        // QA 2026-12-05: a Steam game with both a GameNative and a DroidDeck copy is one game, as in the filter strip
-        val steam = listOf("gamenative:STEAM:10", "droiddeck:STEAM:10", "gamenative:STEAM:20", "droiddeck:STEAM:20", "g1")
-        assertEquals("2 games", collectionCount(GameCollection("a", "x", listOf("gamenative:STEAM:10", "droiddeck:STEAM:20")), steam))
-        // the same collection is the same row whatever it holds
-        assertEquals(filter, CollectionFilter(GameCollection("a", "Renamed")))
-    }
-
-    @Test
-    fun manyFiltersShowAWindowAroundTheChosenOne() {
-        assertEquals(0 until 5, filterTabWindow(5, 2))
-        assertEquals(0 until 7, filterTabWindow(10, 0))
-        assertEquals(2 until 9, filterTabWindow(10, 5))
-        assertEquals(3 until 10, filterTabWindow(10, 9))
-    }
 }

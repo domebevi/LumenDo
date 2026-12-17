@@ -122,47 +122,6 @@ class CollectionsHomeTest {
     // ---- collections in the filter strip ----
 
     @Test
-    fun theStripShowsTheCollectionsAfterTheBuiltInFiltersAndR2ReachesThem() {
-        start {
-            it.collections.create("Couch co-op", firstGame = "g4")
-            it.collections.setMember(it.collections.all.value.first().id, "g3", true)
-            it.collections.create("Empty")
-        }
-        compose.mainClock.autoAdvance = false
-        compose.runOnUiThread {
-            router.onKeyDown(KeyEvent.KEYCODE_BUTTON_R2)
-            router.onKeyUp(KeyEvent.KEYCODE_BUTTON_R2)
-        }
-        // the strip shows for a moment: catch it while it's up
-        var frames = 0
-        while (compose.onAllNodesWithTag(HOME_FILTER_STRIP_TAG, useUnmergedTree = true).fetchSemanticsNodes().isEmpty() && frames++ < 120) {
-            compose.mainClock.advanceTimeByFrame()
-        }
-        compose.mainClock.advanceTimeBy(100)
-        val inStrip = hasAnyAncestor(hasTestTag(HOME_FILTER_STRIP_TAG))
-        val lefts = (HomeFilter.entries.map { it.label } + listOf("Couch co-op", "Empty")).map { label ->
-            val node = compose.onNode(hasText(label) and inStrip, useUnmergedTree = true).fetchSemanticsNode()
-            node.positionInRoot.x
-        }
-        assertEquals("in strip order", lefts.sorted(), lefts)
-        compose.mainClock.autoAdvance = true
-        compose.waitForIdle()
-
-        // All games -> Favourites -> Not played yet -> Couch co-op: only its games, in the view's order
-        press(KeyEvent.KEYCODE_BUTTON_R2, 2)
-        compose.waitUntil(3_000) { focusedCover() == 3 }
-        compose.onNodeWithTag(HomeKeys.cover("g4"), useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag(HomeKeys.cover("g1"), useUnmergedTree = true).assertDoesNotExist()
-
-        // the empty one is still a stop, and says so
-        press(KeyEvent.KEYCODE_BUTTON_R2)
-        compose.onNodeWithText("Nothing in Empty yet").assertExists()
-        // and the strip goes round to the start (Installed: every game)
-        press(KeyEvent.KEYCODE_BUTTON_R2)
-        compose.waitUntil(3_000) { focusedCover() == 1 }
-    }
-
-    @Test
     fun aCollectionRemovedWhileItIsTheFilterLeavesAllGames() {
         start { it.collections.create("Couch co-op", firstGame = "g4") }
         press(KeyEvent.KEYCODE_BUTTON_R2, 3)

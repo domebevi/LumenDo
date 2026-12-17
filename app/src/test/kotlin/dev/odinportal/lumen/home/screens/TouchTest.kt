@@ -181,17 +181,6 @@ class TouchTest {
         assertTrue("a later cover took the focus", moved != null)
     }
 
-    @Test
-    fun aSwipeAcrossTheTopBarChangesTheFilter() {
-        start()
-        compose.onNodeWithTag(HOME_TOP_BAR_TAG).performTouchInput {
-            swipe(Offset(width * 0.7f, centerY), Offset(width * 0.3f, centerY), durationMillis = 400)
-        }
-        compose.waitForIdle()
-        // the filter strip names the next filter, and the row keeps a game focused
-        compose.onAllNodesWithText(HomeFilter.entries[1].label).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
-    }
-
     private fun focusedTile(): Int =
         (1..8).firstOrNull { runCatching { compose.onNodeWithTag("tile:g$it").assertIsFocused() }.isSuccess } ?: -1
 

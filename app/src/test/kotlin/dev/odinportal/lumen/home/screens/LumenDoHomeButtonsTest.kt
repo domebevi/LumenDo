@@ -72,8 +72,6 @@ class LumenDoHomeButtonsTest {
         compose.waitForIdle()
     }
 
-    private fun strip(): Int = compose.onAllNodesWithTag(HOME_FILTER_STRIP_TAG).fetchSemanticsNodes().size
-
     @Test
     fun aGameInMoreLikeThisOpensItsOwnPage() {
         compose.runOnUiThread { controller.navigate(Destination.Details("g1")) }
@@ -98,7 +96,6 @@ class LumenDoHomeButtonsTest {
             press(code)
             compose.mainClock.advanceTimeBy(1_000)
             compose.waitForIdle()
-            assertEquals(0, strip())
             compose.onNodeWithTag("cover:g1").assertExists()
             assertEquals(Destination.Home, controller.navigator.current.destination)
         }

@@ -125,12 +125,6 @@ class HomeStartAndLibrarySettingsTest {
     }
 
     @Test
-    fun theRowStartsWithTheChosenFilter() {
-        start { it.preferences.setHomeStartFilter(HomeFilter.FAVOURITES.name) }
-        assertShown(steamGame.id)
-    }
-
-    @Test
     fun theStartChoicesAreKeptInTheShellPreferences() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val first = SharedPrefsShellPreferences(context)
@@ -139,12 +133,12 @@ class HomeStartAndLibrarySettingsTest {
         assertTrue(first.startUpAnimation.value)
         first.setHomeStartTab(HOME_START_LAST_USED)
         first.setLastHomeTab(SourceTab.EMULATION.name)
-        first.setHomeStartFilter(HomeFilter.INSTALLED.name)
+        first.setHomeStartFilter("INSTALLED")
         first.setStartUpAnimation(false)
         val read = SharedPrefsShellPreferences(context)
         assertEquals(HOME_START_LAST_USED, read.homeStartTab.value)
         assertEquals(SourceTab.EMULATION.name, read.lastHomeTab.value)
-        assertEquals(HomeFilter.INSTALLED.name, read.homeStartFilter.value)
+        assertEquals("INSTALLED", read.homeStartFilter.value)
         assertFalse(read.startUpAnimation.value)
     }
 

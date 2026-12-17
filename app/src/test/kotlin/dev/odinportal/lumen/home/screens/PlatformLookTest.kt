@@ -22,11 +22,4 @@ class PlatformLookTest {
         assertEquals(SystemShape.JOYSTICK, platformShape("PS4", "JOYSTICK"))
     }
 
-    @Test
-    fun emulatorsGetAFilterPerConsoleOnceThereAreTwo() {
-        fun rom(n: Int, system: String) = fakeGame(n, GameSource.EMULATION).copy(launchExtras = mapOf(Emulation.EXTRA_SYSTEM to system))
-        assertTrue(systemFilters(listOf(rom(1, "nes"), rom(2, "nes"))).isEmpty())
-        val filters = systemFilters(listOf(rom(1, "gbc"), rom(2, "nes"), rom(3, "nes")))
-        assertEquals(listOf("system:nes", "system:gbc"), filters.map { it.key })
-    }
 }

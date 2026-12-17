@@ -132,7 +132,7 @@ class SpotlightNotificationSettingsRowsTest {
         down(SettingsKeys.HOME_START_FILTER)
         compose.onNodeWithText("All games").assertExists()
         pick(1)
-        assertEquals(HomeFilter.FAVOURITES.name, prefs.homeStartFilter.value)
+        assertEquals("FAVOURITES", prefs.homeStartFilter.value)
 
         down(SettingsKeys.TAB_ORDER)
         down(SettingsKeys.COLLECTION_ORDER)
@@ -185,8 +185,6 @@ class SpotlightNotificationSettingsRowsTest {
         assertEquals("MOONLIGHT", startTabName(dev.odinportal.lumen.home.shell.HOME_START_LAST_USED, "MOONLIGHT"))
         assertEquals("EMULATION", startTabName("EMULATION", "ALL"))
         assertEquals("ALL", startTabName("STEAM", "ALL"))
-        assertEquals(HomeFilter.UNPLAYED.key, startFilterKey("UNPLAYED"))
-        assertEquals(HomeFilter.ALL.key, startFilterKey("nope"))
     }
 
     @Test

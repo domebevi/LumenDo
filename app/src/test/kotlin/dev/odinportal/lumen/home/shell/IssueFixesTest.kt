@@ -5,7 +5,6 @@ import dev.odinportal.lumen.core.library.InstallState
 import dev.odinportal.lumen.home.fakes.FakeRetroAchievements
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
-import dev.odinportal.lumen.home.screens.CollectionFilter
 import dev.odinportal.lumen.home.screens.HomeFilter
 import dev.odinportal.lumen.home.screens.SourceTab
 import dev.odinportal.lumen.home.screens.homeLibrary
@@ -135,7 +134,6 @@ class IssueFixesTest {
         val off = setOf("g1")
         assertFalse(onHome("g1", SourceTab.ALL, HomeFilter.ALL, off))
         assertTrue(onHome("g1", SourceTab.ANDROID, HomeFilter.ALL, off))
-        assertTrue(onHome("g1", SourceTab.ALL, CollectionFilter(dev.odinportal.lumen.home.shell.GameCollection("c", "Mine", listOf("g1"))), off))
         assertTrue(onHome("g2", SourceTab.ALL, HomeFilter.ALL, off))
     }
 
