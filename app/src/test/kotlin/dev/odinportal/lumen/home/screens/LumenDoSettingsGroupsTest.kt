@@ -30,6 +30,15 @@ class LumenDoSettingsGroupsTest {
     }
 
     @Test
+    fun theBackgroundChoiceComesFirstAndTheWallpaperRowsOnlyWithTheWallpaper() {
+        val background = SETTINGS_LAYOUT.getValue(SettingsGroup.LOOK).single { it.title == "Background" }.keys
+        assertEquals(SettingsKeys.BACKGROUND, background.first())
+        val gameArt = UiSettings().copy(homeBackground = dev.odinportal.lumen.core.settings.HomeBackground.GAME_ART)
+        assertFalse(showsWallpaperRows(gameArt))
+        assertTrue(showsWallpaperRows(gameArt.copy(homeBackground = dev.odinportal.lumen.core.settings.HomeBackground.BACKGROUND_ONLY)))
+    }
+
+    @Test
     fun eachRowIsWhereItIsLookedFor() {
         assertEquals(SettingsGroup.GAMES, settingsGroupOf(ConnectionSettingsKeys.STREAMING))
         assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.emulator("gc")))

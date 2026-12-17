@@ -60,7 +60,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         // LumenDo: the background's rows together, the shade and the trailers last (user, 2026-12-17)
         SettingsSection(
             "Background",
-            listOf("wallpaper_picture", "wallpapers_clear", "shuffle_wallpapers", SpotlightSettingsKeys.BACKGROUND_SHADE, "play_trailers", SpotlightSettingsKeys.TRAILER_DELAY),
+            listOf(SettingsKeys.BACKGROUND, "wallpaper_picture", "wallpapers_clear", "shuffle_wallpapers", SpotlightSettingsKeys.BACKGROUND_SHADE, "play_trailers", SpotlightSettingsKeys.TRAILER_DELAY),
         ),
         // LumenDo: the Shelf is the only home (user, 2026-12-12)
         SettingsSection("Shelf", listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS)),

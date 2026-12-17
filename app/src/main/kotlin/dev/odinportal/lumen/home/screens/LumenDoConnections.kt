@@ -39,3 +39,7 @@ internal fun streamingItem(pc: PcHostState, open: () -> Unit): SettingsItem = Se
     onActivate = open,
     trailingText = streamingStatus(pc),
 )
+
+/** LumenDo (user, 2026-12-17): the wallpaper's rows show only when the home's background is the wallpaper, not the game's art. */
+internal fun showsWallpaperRows(ui: dev.odinportal.lumen.core.settings.UiSettings): Boolean =
+    ui.homeBackground == dev.odinportal.lumen.core.settings.HomeBackground.BACKGROUND_ONLY

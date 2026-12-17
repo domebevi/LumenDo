@@ -33,6 +33,7 @@ import dev.odinportal.lumen.core.metadata.IngestState
 import dev.odinportal.lumen.core.settings.MediaDownloads
 import dev.odinportal.lumen.home.shell.mediaCount
 import dev.odinportal.lumen.core.settings.ButtonGuide
+import dev.odinportal.lumen.core.settings.HomeBackground
 import dev.odinportal.lumen.core.settings.TextSize
 import dev.odinportal.lumen.core.settings.TrailerCacheSize
 import dev.odinportal.lumen.core.settings.UiSettings
@@ -86,6 +87,7 @@ private fun RefreshPolicy.label(): String = when (this) {
 }
 
 object SettingsKeys {
+    const val BACKGROUND = "home_background"
     const val GAME_SOURCES = "game_sources"
     const val CLOCK_24_HOUR = "clock_24_hour"
     const val TOP_BAR_CLOCK = "top_bar_clock"
@@ -451,6 +453,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         startUpAnimation = startUpAnimation,
         loadingScreen = loadingScreen,
     )
+    val usesWallpaper = showsWallpaperRows(settings)
     val items = listOfNotNull(
         SettingsItem.Choice(
             key = "ui_size",
@@ -479,12 +482,20 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             onActivate = { controller.navigate(Destination.ThemePicker()) },
             trailingText = SelenePalettes.byId(settings.themeId).name,
         ),
+        SettingsItem.Choice(
+            key = SettingsKeys.BACKGROUND,
+            label = "Background",
+            about = "The art of the selected game, or your own wallpaper.",
+            options = listOf("Game art", "Wallpaper"),
+            selected = settings.homeBackground.ordinal,
+            onSelect = { i -> controller.updateSettings { it.copy(homeBackground = HomeBackground.entries[i]) } },
+        ),
         SettingsItem.Action(
             key = "wallpaper_picture",
             label = "Choose a picture",
             about = "Your own picture as the background.",
             onActivate = controller::chooseWallpaperPicture,
-        ),
+        ).takeIf { usesWallpaper },
         SettingsItem.Action(
             key = "wallpapers_folder",
             label = "Wallpapers folder",
@@ -492,7 +503,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             trailingText = wallpapersLabel ?: "Not set",
             trailingColor = if (wallpapersLabel == null) Lumen.colors.ink60 else Lumen.colors.ink85,
         ),
-        wallpapersLabel?.let { label ->
+        wallpapersLabel?.takeIf { usesWallpaper }?.let { label ->
             SettingsItem.Action(
                 key = "wallpapers_clear",
                 label = "Clear",
@@ -506,7 +517,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             about = "Starts with a different one of your own wallpapers each time.",
             checked = settings.shuffleWallpapers,
             onToggle = { on -> controller.updateSettings { it.copy(shuffleWallpapers = on) } },
-        ),
+        ).takeIf { usesWallpaper },
         SettingsItem.Toggle(
             key = "reduced_motion",
             label = "Reduce motion",
