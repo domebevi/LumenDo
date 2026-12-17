@@ -86,6 +86,14 @@ private fun RefreshPolicy.label(): String = when (this) {
     RefreshPolicy.ALWAYS_LOW -> "Always 60 Hz"
 }
 
+/** LumenDo: rows now in the Connections panel (Steam, RetroAchievements, SteamGridDB, LumenGridDB) or gone (Game sources). */
+internal val IN_CONNECTIONS_PANEL = setOf(
+    SettingsKeys.STEAM_ACCOUNT, SettingsKeys.STEAM_PROFILE_ACCOUNT, SettingsKeys.STEAM_FAMILY, SettingsKeys.STEAM_WEB_API_KEY,
+    SettingsKeys.STEAM_WEB_API_KEY_REMOVE, SettingsKeys.STEAM_AUTO_SYNC, SettingsKeys.STEAM_SIGN_OUT, SettingsKeys.RA_ACCOUNT,
+    SettingsKeys.RA_SIGN_OUT, SettingsKeys.STEAMGRIDDB_KEY, SettingsKeys.STEAMGRIDDB_REMOVE, SettingsKeys.ART_SERVER,
+    SettingsKeys.GAME_SOURCES,
+)
+
 object SettingsKeys {
     const val BACKGROUND = "home_background"
     const val GAME_SOURCES = "game_sources"
@@ -454,6 +462,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         loadingScreen = loadingScreen,
     )
     val usesWallpaper = showsWallpaperRows(settings)
+    val connectionList = rememberConnections(controller)
     val items = listOfNotNull(
         SettingsItem.Choice(
             key = "ui_size",
@@ -992,8 +1001,8 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             ),
             ::formatBytes,
         ).toTypedArray(),
-        rommItem(rommState) { controller.navigate(Destination.RomMLogin) },
-        streamingItem(pcHostState) { controller.navigate(Destination.PcStreaming) },
+        // LumenDo: the accounts and servers, each opening the Connections panel (user, 2026-12-17)
+        *connectionRows(connectionList) { key -> controller.navigate(Destination.Connections(key)) }.toTypedArray(),
         autoBackupItem(settings.autoBackup, settings.autoBackupDay) { on ->
             controller.updateSettings { it.copy(autoBackup = on) }
             if (on) controller.autoBackupIfDue(now = true)
@@ -1096,7 +1105,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             onActivate = { askResetSettings(controller) },
             chevron = false,
         ),
-    )
+    ).filter { it.key !in IN_CONNECTIONS_PANEL }
     // Home Screen first, Recently Changed and Search at the foot (user, 2026-12-07: "first one should be home")
     val visibleGroups = SettingsGroup.entries.filter { group -> group.holdsSettings && settingsRowsFor(group, items).any { it.isFocusable } } +
         listOf(SettingsGroup.CHANGED, SettingsGroup.SEARCH)

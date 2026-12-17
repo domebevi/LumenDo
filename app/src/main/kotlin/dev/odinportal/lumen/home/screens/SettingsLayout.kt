@@ -70,7 +70,6 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Sound effects", listOf(SettingsKeys.INTERFACE_SOUNDS, SettingsKeys.SOUND_VOLUME)),
     ),
     SettingsGroup.GAMES to listOf(
-        SettingsSection(null, listOf(ConnectionSettingsKeys.STREAMING)),
         // LumenDo: a row for each system with an emulator installed (Custom emulators removed, user 2026-12-15)
         SettingsSection("Emulators", Emulation.systems.map { SettingsKeys.emulator(it.id) }),
         SettingsSection("Launching", listOf("launch_cover")),
@@ -78,13 +77,13 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     // LumenDo: every folder Lumen reads; Game sources keeps the rest until Connections has it all
     SettingsGroup.FOLDERS to listOf(
         SettingsSection(null, listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.GAMENATIVE, "wallpapers_folder")),
-        SettingsSection("Library", listOf(SettingsKeys.GAME_SOURCES, FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA)),
+        SettingsSection("Library", listOf(FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA)),
     ),
+    // LumenDo: one row per account or server, each opening the Connections panel (user, 2026-12-17)
     SettingsGroup.ACCOUNTS to listOf(
-        SettingsSection("RomM", listOf(ConnectionSettingsKeys.ROMM)),
-        SettingsSection("Steam", listOf(SettingsKeys.STEAM_ACCOUNT, SettingsKeys.STEAM_PROFILE_ACCOUNT, SettingsKeys.STEAM_FAMILY, SettingsKeys.STEAM_WEB_API_KEY, SettingsKeys.STEAM_WEB_API_KEY_REMOVE, SettingsKeys.STEAM_AUTO_SYNC, SettingsKeys.STEAM_SIGN_OUT)),
-        SettingsSection("RetroAchievements", listOf(SettingsKeys.RA_ACCOUNT, SettingsKeys.RA_SIGN_OUT)),
-        SettingsSection("SteamGridDB", listOf(SettingsKeys.STEAMGRIDDB_KEY, SettingsKeys.STEAMGRIDDB_REMOVE)),
+        SettingsSection("Servers", listOf(ConnectionKeys.row(ConnectionKeys.ROMM), ConnectionKeys.row(ConnectionKeys.ART_SERVER))),
+        SettingsSection("Accounts", listOf(ConnectionKeys.row(ConnectionKeys.STEAM), ConnectionKeys.row(ConnectionKeys.RETROACHIEVEMENTS), ConnectionKeys.row(ConnectionKeys.STEAMGRIDDB))),
+        SettingsSection("Streaming", listOf(ConnectionKeys.row(ConnectionKeys.PC))),
     ),
     SettingsGroup.DOWNLOADS to listOf(
         SettingsSection(
@@ -95,7 +94,6 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
                 DownloadSettingsKeys.TRAILER_CACHE, DownloadSettingsKeys.CLEAR,
             ),
         ),
-        SettingsSection("Sources", listOf(SettingsKeys.ART_SERVER)),
     ),
     SettingsGroup.NOTIFICATIONS to listOf(
         SettingsSection(

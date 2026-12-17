@@ -118,6 +118,9 @@ sealed interface Destination {
     /** Folder access, GameNative, DroidDeck and ROMs set up in one place, from Settings > Games, Setup check and empty tabs. */
     data object GameSources : Destination
 
+    /** LumenDo: the accounts and servers in the Game sources panel, opened on [start] (Settings > Connections). */
+    data class Connections(val start: String? = null) : Destination
+
     /** The player's own collections, renamed and removed (Settings > Games > Collections). */
     data object Collections : Destination
 

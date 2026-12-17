@@ -91,10 +91,10 @@ internal const val GAMENATIVE_NEEDS_SYNC = "Sign in to Steam, or allow folder ac
 internal const val ROMS_LAYOUT = "One folder per system inside (nes, snes, gba, psx…), as in ES-DE."
 
 /** A source's folder, to choose or clear by hand from its panel. */
-private class FolderRow(val key: String, val label: String, val folder: String?, val choose: () -> Unit, val clear: () -> Unit)
+internal class FolderRow(val key: String, val label: String, val folder: String?, val choose: () -> Unit, val clear: () -> Unit)
 
 /** One of the panel's buttons. */
-private class PaneButton(val id: String, val label: String, val run: () -> Unit)
+internal class PaneButton(val id: String, val label: String, val run: () -> Unit)
 
 /** The list's groups, in order: each source sits under one heading. */
 private val SOURCE_GROUPS = listOf(
@@ -157,15 +157,35 @@ fun GameSourcesScreen(controller: ShellController, entry: BackStackEntry) {
     val groups = sourceGroups.mapNotNull { (title, keys) ->
         keys.mapNotNull { key -> all.firstOrNull { it.key == key } }.takeIf { it.isNotEmpty() }?.let { title to it }
     }
-    val cards = groups.flatMap { it.second }
     val rows = folderRows(controller, installed, folders)
+    SourcesPanel(controller, entry, "Game sources", groups, facts) { card -> paneButtons(card, rows.firstOrNull { it.key == card.key }) to rows.firstOrNull { it.key == card.key } }
+}
 
-    var index by rememberSaveable { mutableIntStateOf(cards.indexOfFirst { !it.ready && !it.optional }.coerceAtLeast(0)) }
+/**
+ * The Game sources panel, shared with Settings > Connections (LumenDo, user 2026-12-17): the grouped list on the
+ * left with each item's status, the focused one's panel on the right with its facts and buttons.
+ */
+@Composable
+internal fun SourcesPanel(
+    controller: ShellController,
+    entry: BackStackEntry,
+    title: String,
+    groups: List<Pair<String, List<SetupItem>>>,
+    facts: Map<String, List<Pair<String, String>>>,
+    startKey: String? = null,
+    paneOf: (SetupItem) -> Pair<List<PaneButton>, FolderRow?>,
+) {
+    val cards = groups.flatMap { it.second }
+    if (cards.isEmpty()) return
+    var index by rememberSaveable {
+        val start = cards.indexOfFirst { it.key == startKey }
+        mutableIntStateOf(if (start >= 0) start else cards.indexOfFirst { !it.ready && !it.optional }.coerceAtLeast(0))
+    }
     index = index.coerceIn(0, cards.lastIndex)
     // -1: the focus is in the list; otherwise on that button of the panel
     var button by rememberSaveable { mutableIntStateOf(-1) }
     val card = cards[index]
-    val buttons = paneButtons(card, rows.firstOrNull { it.key == card.key })
+    val (buttons, folderRow) = paneOf(card)
     button = button.coerceAtMost(buttons.lastIndex)
 
     fun moveTo(next: Int) {
@@ -224,7 +244,7 @@ fun GameSourcesScreen(controller: ShellController, entry: BackStackEntry) {
                 .padding(top = 56.su, bottom = (LumenSpacing.HINT_BAR_HEIGHT + LumenSpacing.S26).su),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            LText("Game sources", Lumen.typography.title)
+            LText(title, Lumen.typography.title)
             // the list and the panel share the width between equal margins (user, 2026-12-07: symmetrical)
             Row(
                 Modifier.padding(top = 28.su).weight(1f).fillMaxWidth().padding(horizontal = SIDE_SU.su),
@@ -259,7 +279,7 @@ fun GameSourcesScreen(controller: ShellController, entry: BackStackEntry) {
                         }
                     }
                 }
-                SourcePane(card, rows.firstOrNull { it.key == card.key }, buttons, focusedButton = button, refresh = checks, facts = facts[card.key].orEmpty(), modifier = Modifier.weight(PANE_SU)) { i ->
+                SourcePane(card, folderRow, buttons, focusedButton = button, refresh = null, facts = facts[card.key].orEmpty(), modifier = Modifier.weight(PANE_SU)) { i ->
                     if (button == i) buttons[i].run() else focusButton(i)
                 }
             }
@@ -424,6 +444,8 @@ private fun SourceLogo(item: SetupItem, sizeSu: Float, color: Color) {
             val icon = when (item.key) {
                 GameSourcesKeys.ACCESS -> LumenIcon.FOLDER
                 GameSourcesKeys.SHORTCUTS -> LumenIcon.HOME
+                ConnectionKeys.STEAM, ConnectionKeys.RETROACHIEVEMENTS -> LumenIcon.ACCOUNT
+                ConnectionKeys.STEAMGRIDDB, ConnectionKeys.ART_SERVER -> LumenIcon.CAPTURES
                 else -> LumenIcon.DOWNLOADING
             }
             LumenIconImage(icon, color, Modifier.size(sizeSu.su))

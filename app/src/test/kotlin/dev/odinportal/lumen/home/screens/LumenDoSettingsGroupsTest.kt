@@ -39,14 +39,43 @@ class LumenDoSettingsGroupsTest {
     }
 
     @Test
+    fun eachConnectionOffersDisconnectWhenConnectedAndConnectOtherwise() {
+        fun list(state: ConnectionsState) = connections(state, {}, {}, {}, {}, {}, {}, {}, {})
+        val off = ConnectionsState(
+            romm = dev.odinportal.lumen.core.romm.RomMState(), artServer = null, artServerDefault = null, steam = null,
+            steamWebApiKey = null, steamAutoSync = true, retro = null, steamGridDb = null,
+            pc = dev.odinportal.lumen.core.pchost.PcHostState(), moonlight = false,
+        )
+        val none = list(off)
+        assertEquals(ConnectionKeys.ORDER, none.map { it.item.key })
+        for (c in none) assertEquals(c.item.key, "Connect", c.buttons.first().label)
+        for (c in none) assertFalse(c.item.key, c.buttons.any { it.label == "Disconnect" })
+        val on = list(
+            off.copy(
+                romm = dev.odinportal.lumen.core.romm.RomMState(address = "http://nas", games = 3),
+                retro = dev.odinportal.lumen.core.retro.RaAccountState.SignedIn("dome"),
+                steamGridDb = dev.odinportal.lumen.core.metadata.CredentialState.PRESENT,
+            ),
+        ).associateBy { it.item.key }
+        for (key in listOf(ConnectionKeys.ROMM, ConnectionKeys.RETROACHIEVEMENTS, ConnectionKeys.STEAMGRIDDB)) {
+            assertEquals(key, "Disconnect", on.getValue(key).buttons.last().label)
+            assertTrue(key, on.getValue(key).item.ready)
+        }
+        assertEquals("dome", on.getValue(ConnectionKeys.RETROACHIEVEMENTS).item.readyWord)
+        val rows = connectionRows(on.values.toList()) {}
+        assertTrue(rows.all { it.key.startsWith("connections:") })
+    }
+
+    @Test
     fun eachRowIsWhereItIsLookedFor() {
-        assertEquals(SettingsGroup.GAMES, settingsGroupOf(ConnectionSettingsKeys.STREAMING))
+        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.PC)))
         assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.emulator("gc")))
         assertEquals(SettingsGroup.GAMES, settingsGroupOf("launch_cover"))
         assertEquals(SettingsGroup.FOLDERS, settingsGroupOf("wallpapers_folder"))
         assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionSettingsKeys.ROMM))
-        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(SettingsKeys.STEAMGRIDDB_KEY))
-        assertEquals(SettingsGroup.DOWNLOADS, settingsGroupOf(SettingsKeys.ART_SERVER))
+        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.STEAMGRIDDB)))
+        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.ART_SERVER)))
+        assertEquals(ConnectionSettingsKeys.ROMM, ConnectionKeys.row(ConnectionKeys.ROMM))
         assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.PROFILES))
         assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.SOURCE_LOGOS))
         assertEquals(SettingsGroup.ADVANCED, settingsGroupOf("back_up"))

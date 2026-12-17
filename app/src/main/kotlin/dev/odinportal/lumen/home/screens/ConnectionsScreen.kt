@@ -1,0 +1,267 @@
+package dev.odinportal.lumen.home.screens
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.odinportal.lumen.core.library.GameSource
+import dev.odinportal.lumen.core.metadata.CredentialState
+import dev.odinportal.lumen.core.pchost.PcHostState
+import dev.odinportal.lumen.core.retro.RaAccountState
+import dev.odinportal.lumen.core.romm.RomMState
+import dev.odinportal.lumen.core.steam.SteamAccountState
+import dev.odinportal.lumen.home.shell.BackStackEntry
+import dev.odinportal.lumen.home.shell.Destination
+import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.ui.SettingsItem
+import kotlinx.coroutines.launch
+
+/** LumenDo: Settings > Connections, each account and server in the Game sources panel (user, 2026-12-17). */
+object ConnectionKeys {
+    const val ROMM = GameSourcesKeys.ROMM
+    const val ART_SERVER = "art_server"
+    const val STEAM = "steam"
+    const val RETROACHIEVEMENTS = "retroachievements"
+    const val STEAMGRIDDB = "steamgriddb"
+    const val PC = GameSourcesKeys.PC
+
+    /** The row in Settings > Connections that opens the panel on [key]. */
+    fun row(key: String) = "connections:$key"
+
+    val ORDER = listOf(ROMM, ART_SERVER, STEAM, RETROACHIEVEMENTS, STEAMGRIDDB, PC)
+}
+
+/** What the panel shows, read once by Settings and by the panel itself. */
+internal data class ConnectionsState(
+    val romm: RomMState,
+    val artServer: String?,
+    val artServerDefault: String?,
+    val steam: SteamAccountState?,
+    val steamWebApiKey: CredentialState?,
+    val steamAutoSync: Boolean,
+    val retro: RaAccountState?,
+    val steamGridDb: CredentialState?,
+    val pc: PcHostState,
+    val moonlight: Boolean,
+)
+
+/** One connection: its list item, its facts and its buttons (Disconnect when connected, Connect otherwise). */
+internal class Connection(val item: SetupItem, val facts: List<Pair<String, String>>, val buttons: List<PaneButton>)
+
+private fun connection(
+    key: String,
+    title: String,
+    about: String,
+    connected: Boolean,
+    status: String,
+    facts: List<Pair<String, String>> = emptyList(),
+    buttons: List<PaneButton>,
+    icon: SetupIcon = SetupIcon.ROMS,
+) = Connection(
+    SetupItem(
+        key = key,
+        title = title,
+        icon = icon,
+        about = about,
+        ready = connected,
+        optional = !connected,
+        readyWord = status,
+        missingWord = status,
+        action = buttons.first().label,
+        run = buttons.first().run,
+    ),
+    facts,
+    buttons,
+)
+
+/** The connections, in order: the servers, the accounts, then the streaming PC. */
+internal fun connections(
+    state: ConnectionsState,
+    open: (Destination) -> Unit,
+    disconnectRomM: () -> Unit,
+    removeArtServer: () -> Unit,
+    reloadSteam: () -> Unit,
+    setSteamAutoSync: (Boolean) -> Unit,
+    signOutOfSteam: () -> Unit,
+    signOutOfRetro: () -> Unit,
+    removeSteamGridDbKey: () -> Unit,
+): List<Connection> = buildList {
+    val romm = state.romm
+    val rommOn = romm.address != null
+    add(
+        connection(
+            ConnectionKeys.ROMM,
+            "RomM Server",
+            romm.address ?: "Your RomM library: games, art and the ROMs to download.",
+            connected = rommOn && romm.error == null,
+            status = rommStatus(romm),
+            facts = rommFacts(romm),
+            buttons = if (rommOn) {
+                listOf(PaneButton("change", "Change", { open(Destination.RomMLogin) }), PaneButton("disconnect", "Disconnect", disconnectRomM))
+            } else {
+                listOf(PaneButton("connect", "Connect", { open(Destination.RomMLogin) }))
+            },
+        ),
+    )
+    val artLabel = artServerLabel(state.artServer, state.artServerDefault)
+    add(
+        connection(
+            ConnectionKeys.ART_SERVER,
+            "LumenGridDB Server",
+            "Art for the games RomM has none for.",
+            connected = state.artServer != null || state.artServerDefault != null,
+            status = artLabel,
+            buttons = buildList {
+                add(PaneButton("change", if (state.artServer == null) "Connect" else "Change", { open(Destination.ArtworkServer) }))
+                if (state.artServer != null) add(PaneButton("disconnect", "Disconnect", removeArtServer))
+            },
+        ),
+    )
+    val steam = state.steam as? SteamAccountState.SignedIn
+    add(
+        connection(
+            ConnectionKeys.STEAM,
+            "Steam",
+            if (steam != null) "Your Steam games, installed or not." else "Sign in to see your Steam games.",
+            connected = steam != null,
+            status = steam?.let { it.accountName ?: "Signed in" } ?: "Not connected",
+            facts = steam?.let {
+                listOfNotNull(
+                    "Account" to (it.accountName ?: it.steamId),
+                    "Games" to (it.gameCount?.let(::gamesLabel) ?: "Not loaded"),
+                    it.familyGames?.let { n -> "Family" to gamesLabel(n) },
+                    "Web API key" to when (state.steamWebApiKey) {
+                        CredentialState.PRESENT -> "Set"
+                        CredentialState.NEEDS_REENTRY -> "Enter again"
+                        else -> "Not set"
+                    },
+                )
+            }.orEmpty(),
+            buttons = if (steam != null) {
+                listOf(
+                    PaneButton("reload", "Reload games", reloadSteam),
+                    PaneButton(
+                        "auto",
+                        if (state.steamAutoSync) "Update automatically: On" else "Update automatically: Off",
+                        { setSteamAutoSync(!state.steamAutoSync) },
+                    ),
+                    PaneButton("key", "Steam Web API key", { open(Destination.SteamWebApiKey) }),
+                    PaneButton("disconnect", "Disconnect", signOutOfSteam),
+                )
+            } else {
+                listOf(PaneButton("connect", "Connect", { open(Destination.SteamSignIn) }))
+            },
+            icon = SetupIcon.STEAM,
+        ),
+    )
+    val ra = state.retro as? RaAccountState.SignedIn
+    add(
+        connection(
+            ConnectionKeys.RETROACHIEVEMENTS,
+            "RetroAchievements",
+            (state.retro as? RaAccountState.SignedOut)?.reason ?: "Achievements for your emulated games.",
+            connected = ra != null,
+            status = ra?.username ?: "Not connected",
+            buttons = if (ra != null) {
+                listOf(PaneButton("disconnect", "Disconnect", signOutOfRetro))
+            } else {
+                listOf(PaneButton("connect", "Connect", { open(Destination.RetroAchievementsSignIn) }))
+            },
+        ),
+    )
+    val keySet = state.steamGridDb != null && state.steamGridDb != CredentialState.ABSENT
+    add(
+        connection(
+            ConnectionKeys.STEAMGRIDDB,
+            "SteamGridDB",
+            "Covers, logos and backgrounds, with your own key. Art it already found stays.",
+            connected = state.steamGridDb == CredentialState.PRESENT,
+            status = when (state.steamGridDb) {
+                CredentialState.PRESENT -> "Key set"
+                CredentialState.NEEDS_REENTRY -> "Enter again"
+                else -> "Not connected"
+            },
+            buttons = if (keySet) {
+                listOf(PaneButton("change", "Change key", { open(Destination.SteamGridDbKey) }), PaneButton("disconnect", "Disconnect", removeSteamGridDbKey))
+            } else {
+                listOf(PaneButton("connect", "Connect", { open(Destination.SteamGridDbKey) }))
+            },
+        ),
+    )
+    val host = state.pc.host
+    add(
+        connection(
+            ConnectionKeys.PC,
+            "PC streaming",
+            host?.address ?: "Your PC's games through Moonlight (Sunshine or Apollo on the PC).",
+            connected = host != null && state.pc.reachable != false,
+            status = streamingStatus(state.pc),
+            facts = pcFacts(state.pc, state.moonlight),
+            buttons = listOf(PaneButton("open", if (host == null) "Connect" else "Open", { open(Destination.PcStreaming) })),
+            icon = SetupIcon.PC,
+        ),
+    )
+}
+
+/** Settings > Connections: a row per connection with its status, A opens the panel on it. */
+internal fun connectionRows(list: List<Connection>, open: (String) -> Unit): List<SettingsItem> = list.map { c ->
+    SettingsItem.Action(
+        key = ConnectionKeys.row(c.item.key),
+        label = c.item.title,
+        onActivate = { open(c.item.key) },
+        trailingText = c.item.readyWord,
+        trailingCheck = c.item.ready,
+    )
+}
+
+@Composable
+private fun connectionsState(controller: ShellController): ConnectionsState {
+    val deps = controller.deps
+    val romm by deps.romm.state.collectAsStateWithLifecycle()
+    val artServer by deps.artworkKeys.artServer.collectAsStateWithLifecycle()
+    val steam by deps.steam.state.collectAsStateWithLifecycle()
+    val steamWebApiKey by deps.steam.webApiKey.collectAsStateWithLifecycle()
+    val retro by deps.retro.state.collectAsStateWithLifecycle()
+    val steamGridDb by deps.artworkKeys.steamGridDbKey.collectAsStateWithLifecycle()
+    val pc by deps.pcHosts.state.collectAsStateWithLifecycle()
+    val settings by deps.uiSettings.collectAsStateWithLifecycle()
+    return ConnectionsState(
+        romm = romm,
+        artServer = artServer,
+        artServerDefault = deps.artworkKeys.artServerDefault,
+        steam = steam,
+        steamWebApiKey = steamWebApiKey,
+        steamAutoSync = settings.steamAutoSync,
+        retro = retro,
+        steamGridDb = steamGridDb,
+        pc = pc,
+        moonlight = GameSource.MOONLIGHT in deps.sourceApps.installedSources(),
+    )
+}
+
+@Composable
+internal fun rememberConnections(controller: ShellController): List<Connection> = connections(
+    connectionsState(controller),
+    open = { controller.navigate(it) },
+    disconnectRomM = { controller.deps.scope.launch { controller.deps.romm.disconnect() } },
+    removeArtServer = { controller.setArtServer(null) },
+    reloadSteam = controller::reloadSteamGames,
+    setSteamAutoSync = { on -> controller.updateSettings { it.copy(steamAutoSync = on) } },
+    signOutOfSteam = controller::signOutOfSteam,
+    signOutOfRetro = controller::signOutOfRetroAchievements,
+    removeSteamGridDbKey = { controller.setSteamGridDbKey(null) },
+)
+
+/** The panel itself: servers, accounts, streaming. */
+@Composable
+fun ConnectionsScreen(controller: ShellController, entry: BackStackEntry, start: String?) {
+    val list = rememberConnections(controller)
+    val byKey = list.associateBy { it.item.key }
+    val groups = listOf(
+        "Servers" to listOf(ConnectionKeys.ROMM, ConnectionKeys.ART_SERVER),
+        "Accounts" to listOf(ConnectionKeys.STEAM, ConnectionKeys.RETROACHIEVEMENTS, ConnectionKeys.STEAMGRIDDB),
+        "Streaming" to listOf(ConnectionKeys.PC),
+    ).map { (title, keys) -> title to keys.mapNotNull { byKey[it]?.item } }
+    SourcesPanel(controller, entry, "Connections", groups, list.associate { it.item.key to it.facts }, startKey = start) { card ->
+        byKey.getValue(card.key).buttons to null
+    }
+}
