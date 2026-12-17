@@ -879,7 +879,9 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         }
         val key = focus.focusedKey
         when {
-            // LumenDo (user 2026-12-13): on the Shelf R3 shows or hides the games not installed; X did the filters, gone
+            // LumenDo (user 2026-12-13): on the Shelf R3 shows or hides the games not installed. X opened the filters, which
+            // are gone (user 2026-12-17): it does nothing (A opens the game's page)
+            mode == HomeMode.SHELF && action == InputAction.INFO -> true
             mode == HomeMode.SHELF && action == InputAction.STICK_PRESS -> {
                 if (!isRepeat) {
                     val hide = !hideNotInstalled
