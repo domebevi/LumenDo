@@ -32,7 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * LumenDo (user 2026-12-13): a game in "More like this" opens its own page; on the Shelf X opens the filters and R3 shows
+ * LumenDo (user 2026-12-13): a game in "More like this" opens its own page; on the Shelf R3 shows
  * or hides the games not installed.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -91,25 +91,17 @@ class LumenDoHomeButtonsTest {
     }
 
     @Test
-    fun xHoldsTheFiltersOpenUntilItIsClosed() {
+    fun theFiltersAreGoneXAndL2R2LeaveTheRowAsItIs() {
+        // LumenDo (user 2026-12-17): no filters any more; X and L2 / R2 open nothing and change nothing
         compose.onNodeWithTag("cover:g1").assertIsFocused()
-        press(KeyEvent.KEYCODE_BUTTON_X)
-        compose.mainClock.advanceTimeBy(5_000)
-        compose.waitForIdle()
-        assertEquals("X opens the filters and they stay", 1, strip())
-        assertEquals("X no longer opens the game's page", Destination.Home, controller.navigator.current.destination)
-
-        // All games -> Favourites: none, so the row empties
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.waitForIdle()
-        compose.onNodeWithTag("cover:g1").assertDoesNotExist()
-
-        press(KeyEvent.KEYCODE_BUTTON_B)
-        compose.mainClock.advanceTimeBy(5_000)
-        compose.waitForIdle()
-        assertEquals("B closes them", 0, strip())
-        assertEquals(Destination.Home, controller.navigator.current.destination)
+        for (code in listOf(KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2)) {
+            press(code)
+            compose.mainClock.advanceTimeBy(1_000)
+            compose.waitForIdle()
+            assertEquals(0, strip())
+            compose.onNodeWithTag("cover:g1").assertExists()
+            assertEquals(Destination.Home, controller.navigator.current.destination)
+        }
     }
 
     @Test
@@ -120,15 +112,5 @@ class LumenDoHomeButtonsTest {
         assertTrue(shell.settings.state.value.hideNotInstalled)
         press(KeyEvent.KEYCODE_BUTTON_THUMBR)
         assertFalse(shell.settings.state.value.hideNotInstalled)
-    }
-
-    @Test
-    fun whileTheFiltersAreOpenOnlyPickingAndClosingCount() {
-        assertEquals(FilterPick.PREVIOUS, homeFilterPick(InputAction.LEFT))
-        assertEquals(FilterPick.NEXT, homeFilterPick(InputAction.NEXT_FILTER))
-        assertEquals(FilterPick.CLOSE, homeFilterPick(InputAction.CONFIRM))
-        assertEquals(FilterPick.CLOSE, homeFilterPick(InputAction.BACK))
-        assertEquals(FilterPick.CLOSE, homeFilterPick(InputAction.INFO))
-        assertEquals(FilterPick.NOTHING, homeFilterPick(InputAction.NEXT_TAB))
     }
 }

@@ -699,12 +699,13 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             trailingText = if (tabOrder.isEmpty() && deps.preferences.hiddenTabs.value.isEmpty()) null else "Custom",
             trailingColor = Lumen.colors.ink70,
         ),
+        // LumenDo: no Opens on (the first tab) nor Starting filter (no filters), user 2026-12-17
         *startUpItems(
             homeStartTab, homeStartFilter, startUpAnimation,
             setTab = deps.preferences::setHomeStartTab,
             setFilter = deps.preferences::setHomeStartFilter,
             setAnimation = deps.preferences::setStartUpAnimation,
-        ).toTypedArray(),
+        ).filter { it.key != SettingsKeys.HOME_START_TAB && it.key != SettingsKeys.HOME_START_FILTER }.toTypedArray(),
         // LumenDo: the Shelf's figures are off the home (user, 2026-12-12), so no Stats row; its Trailers row is one with
         // Look > Game page > Trailers, which switches both (user, 2026-12-13)
         *libraryItems(settings.library) { transform -> controller.updateSettings { it.copy(library = transform(it.library)) } }
@@ -969,12 +970,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             trailingText = (hiddenGames.size + removedGames.size).let { if (it == 0) "None" else it.toString() },
             trailingColor = Lumen.colors.ink70,
         ),
-        SettingsItem.Action(
-            key = SettingsKeys.IMPORT_ES_DE,
-            label = "Import from ES-DE",
-            about = "Adds its favourites and hidden games to your ROMs.",
-            onActivate = controller::importFromEsDe,
-        ),
         // LumenDo: Settings > Folders (user, 2026-12-13)
         *folderItems(
             FolderState(
@@ -1005,13 +1000,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             label = "Collections",
             onActivate = { controller.navigate(Destination.Collections) },
             trailingText = if (collections.isEmpty()) "None" else collections.size.toString(),
-            trailingColor = Lumen.colors.ink70,
-        ),
-        SettingsItem.Action(
-            key = SettingsKeys.PLATFORMS,
-            label = "Platforms",
-            onActivate = { controller.navigate(Destination.Platforms) },
-            trailingText = if (platforms.isEmpty()) "None" else platforms.size.toString(),
             trailingColor = Lumen.colors.ink70,
         ),
         SettingsItem.Action(

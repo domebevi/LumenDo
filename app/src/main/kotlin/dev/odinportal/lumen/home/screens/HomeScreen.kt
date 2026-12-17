@@ -442,7 +442,8 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     val views = remember(visibleLibrary, metadata) { viewCache.build(visibleLibrary, metadata) }
     val platforms by controller.platforms.all.collectAsStateWithLifecycle()
     val tabOrder by deps.preferences.tabOrder.collectAsStateWithLifecycle()
-    val autoPlatforms = deps.uiSettings.collectAsStateWithLifecycle().value.autoPlatforms
+    // LumenDo: platforms always sort themselves, no switch (user, 2026-12-17)
+    val autoPlatforms = true
     // apps pinned to Home (Apps > Pin to home): tiles in All, but not games
     val pinnedAppList by deps.preferences.pinnedApps.collectAsStateWithLifecycle()
     val pinnedApps = remember(pinnedAppList) { pinnedAppList.toSet() }
@@ -450,18 +451,16 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     val tabs: List<HomeTab> = remember(library, installed, platforms, tabOrder, autoPlatforms, pinnedApps, hiddenTabs) {
         withoutHiddenTabs(orderedTabs(homeTabs(library, installed, platforms, autoPlatforms, pinnedApps), tabOrder), hiddenTabs)
     }
-    // Settings > Start-up > Opens on: the chosen source, or the last one (a source not shown falls back to All)
-    var tabName by rememberSaveable { mutableStateOf(startTabName(deps.preferences.homeStartTab.value, deps.preferences.lastHomeTab.value)) }
+    // LumenDo: the home opens on the first tab (Settings > Home > Tabs orders them; no Opens on, user 2026-12-17)
+    var tabName by rememberSaveable { mutableStateOf(tabs.firstOrNull()?.name ?: SourceTab.ALL.name) }
     // (LumenDo: a hidden tab falls back to the first one shown)
     val tab: HomeTab = tabs.firstOrNull { it.name == tabName } ?: tabs.firstOrNull() ?: SourceTab.ALL
     val collections by controller.collections.all.collectAsStateWithLifecycle()
-    // the Emulators tab adds a filter per console after the built-in ones, before the collections
-    fun filtersFor(t: HomeTab) = homeFilters(collections).let { base ->
-        if (t == SourceTab.EMULATION) base.take(HomeFilter.entries.size) + systemFilters(library) + base.drop(HomeFilter.entries.size) else base
-    }
-    val filters = remember(collections, tab, library) { filtersFor(tab) }
-    // Settings > Start-up > Starting filter
-    var filterKey by rememberSaveable { mutableStateOf(startFilterKey(deps.preferences.homeStartFilter.value)) }
+    // LumenDo: no filters any more, every row is All games (user, 2026-12-17); Hide not installed (R3) stays
+    @Suppress("UNUSED_PARAMETER")
+    fun filtersFor(t: HomeTab): List<RowFilter> = listOf(HomeFilter.ALL)
+    val filters = remember { filtersFor(tab) }
+    var filterKey by rememberSaveable { mutableStateOf(HomeFilter.ALL.key) }
     // a collection removed while it was the filter: All games
     val filter = filters.firstOrNull { it.key == filterKey } ?: HomeFilter.ALL
     val filterIndex = filters.indexOf(filter)
@@ -874,36 +873,13 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
             }
             return@ScreenInput true
         }
-        if (pickingFilter) {
-            when (val pick = homeFilterPick(action)) {
-                FilterPick.PREVIOUS, FilterPick.NEXT -> {
-                    val step = if (pick == FilterPick.NEXT) 1 else -1
-                    changeFilter(filters[Math.floorMod(currentFilterIndex() + step, filters.size)], step)
-                }
-                FilterPick.CLOSE -> if (!isRepeat) {
-                    pickingFilter = false
-                    controller.sounds.play(UiSound.BACK)
-                }
-                FilterPick.NOTHING -> Unit
-            }
-            return@ScreenInput true
-        }
         if (contentFocusPending && action.isMove) {
             heldMoves += action
             return@ScreenInput true
         }
         val key = focus.focusedKey
         when {
-            // LumenDo (user 2026-12-13): on the Shelf X opens the filters (a running game closes from its Close pill,
-            // above the row) and R3 shows or hides the games not installed (Settings > Games > Hide games not installed)
-            mode == HomeMode.SHELF && action == InputAction.INFO -> {
-                if (!isRepeat) {
-                    pickingFilter = true
-                    filterFlash++
-                    controller.sounds.play(UiSound.MOVE)
-                }
-                true
-            }
+            // LumenDo (user 2026-12-13): on the Shelf R3 shows or hides the games not installed; X did the filters, gone
             mode == HomeMode.SHELF && action == InputAction.STICK_PRESS -> {
                 if (!isRepeat) {
                     val hide = !hideNotInstalled
@@ -918,11 +894,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
             // View opens Search; held, Surprise me (user, 2026-12-07: the layout lives in Settings, not on a button)
             action == InputAction.OPTIONS -> { if (!isRepeat) controller.navigate(Destination.Search); true }
             action == InputAction.SEARCH -> { if (!isRepeat) controller.navigate(Destination.Surprise); true }
-            action == InputAction.PREV_FILTER || action == InputAction.NEXT_FILTER -> {
-                val step = if (action == InputAction.NEXT_FILTER) 1 else -1
-                changeFilter(filters[Math.floorMod(currentFilterIndex() + step, filters.size)], step)
-                true
-            }
             action == InputAction.PREV_TAB || action == InputAction.NEXT_TAB -> {
                 if (!isRepeat) {
                     stepTab(if (action == InputAction.NEXT_TAB) 1 else -1, keepTopFocus = key?.startsWith("tab:") == true)
@@ -1143,8 +1114,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         }
         Box(Modifier.lumenFocusable(focus, HomeKeys.HOLD))
         TopBar(
-            // touch: a swipe across the top bar is L2 / R2 (one filter a swipe); the clock and battery do nothing
-            modifier = Modifier.testTag(HOME_TOP_BAR_TAG).swipeSteps(horizontal = true, stepPx = Lumen.scale.px(FILTER_SWIPE_SU), fling = false, onStep = ::filterStep),
+            modifier = Modifier.testTag(HOME_TOP_BAR_TAG),
             center = center@{
                 val stripShown = remember { Animatable(0f) }
                 var lastStripTab by remember { mutableStateOf(tab.name) }
@@ -1175,8 +1145,8 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
                             logoPackage = { shown -> (shown as? SourceTab)?.source?.takeIf { it in installed }?.let(deps.sourceApps::packageName) },
                             // (only a tap picks here: A on a source goes back down to the row) the new row takes the focus
                             onPick = { switchTab(it, keepTopFocus = false) },
-                            onFilterTap = { filterStep(1) },
-                            filterLabel = filter.takeIf { it != HomeFilter.ALL }?.label,
+                            onFilterTap = {},
+                            filterLabel = null,
                             logos = uiSettings.sourceLogos,
                         )
                     }
@@ -1259,7 +1229,6 @@ private fun HomeHints(
                 left = listOfNotNull(
                     Hint(InputAction.OPTIONS, "Search", hold = "Hold: Surprise me"),
                     Hint(InputAction.MENU, "Menu", hold = "Hold: Settings"),
-                    if (shelf) Hint(InputAction.INFO, "Filters") else null,
                     if (shelf) Hint(InputAction.STICK_PRESS, if (hideNotInstalled) "Show not installed" else "Hide not installed") else null,
                 ),
                 right = right,

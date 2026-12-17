@@ -30,7 +30,7 @@ class LumenDoFoldersTest {
     fun theRowsComeInOrderAndOnlyForAppsThatAreThere() {
         val keys = folderItems(state(), none) { "" }.map { it.key }
         assertEquals(
-            listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.MORE_ROMS, FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA),
+            listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA),
             keys,
         )
         val withoutDroidDeck = folderItems(state(droidDeck = false, gameNative = true), none) { "" }.map { it.key }

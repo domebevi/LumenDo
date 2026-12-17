@@ -64,12 +64,6 @@ internal fun folderItems(state: FolderState, actions: FolderActions, formatBytes
         trailingText = state.steam?.let(::treeFolderLabel) ?: "Not set",
     ).takeIf { state.droidDeckInstalled || state.steam != null },
     SettingsItem.Action(
-        key = FolderSettingsKeys.MORE_ROMS,
-        label = "More ROM folders",
-        onActivate = actions.moreRoms,
-        trailingText = if (state.extraRoms == 0) "None" else state.extraRoms.toString(),
-    ),
-    SettingsItem.Action(
         key = FolderSettingsKeys.GAMENATIVE,
         label = "GameNative folder",
         about = GAMENATIVE_SYNC_OPTIONAL,

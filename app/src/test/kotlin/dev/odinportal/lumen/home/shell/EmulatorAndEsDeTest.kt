@@ -67,8 +67,6 @@ class EmulatorAndEsDeTest {
     fun theRowsLiveInGamesUnderEmulatorsAndImportUnderGameSources() {
         assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.emulator("psx")))
         assertEquals(null, settingsSectionOf(SettingsKeys.emulator("psx")))
-        // LumenDo: Import from ES-DE sits in Folders, beside Game sources (user, 2026-12-13)
-        assertEquals(SettingsGroup.FOLDERS, settingsGroupOf(SettingsKeys.IMPORT_ES_DE))
     }
 
     @Test

@@ -57,13 +57,13 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.START_UP to listOf(
         SettingsSection(
             "Home",
-            listOf("use_as_home", SettingsKeys.HOME_START_TAB, SettingsKeys.HOME_START_FILTER, SettingsKeys.TAB_ORDER, SettingsKeys.COLLECTION_ORDER),
+            listOf("use_as_home", SettingsKeys.TAB_ORDER, SettingsKeys.COLLECTION_ORDER),
         ),
         // what the home shows and what the top bar holds live here, where they're looked for (user, 2026-12-10: "I expect a
         // setting in Home Screen but it's not there")
         SettingsSection(
             "Games shown",
-            listOf(SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.PLATFORMS, SettingsKeys.COLLECTIONS),
+            listOf(SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.COLLECTIONS),
         ),
         SettingsSection(
             "Top bar",
@@ -75,7 +75,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.FOLDERS to listOf(
         SettingsSection(
             null,
-            listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.MORE_ROMS, FolderSettingsKeys.GAMENATIVE, SettingsKeys.IMPORT_ES_DE),
+            listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.GAMENATIVE),
         ),
         SettingsSection("Library", listOf(SettingsKeys.GAME_SOURCES, FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA)),
         SettingsSection("Backups", listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore")),
