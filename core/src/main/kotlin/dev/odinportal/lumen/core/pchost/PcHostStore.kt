@@ -29,6 +29,10 @@ data class PcHostConfig(
     val playniteLinked: Boolean = false,
     /** The [HostAppRules.VERSION] whose newly named utilities were hidden among apps already imported. */
     val utilityRules: Int = 0,
+    /** LumenDo: the PC's MAC address for Wake-on-LAN, typed by the player ([WakeOnLan]). */
+    val wakeMac: String? = null,
+    /** LumenDo: a PC game started while the PC is off wakes it first (user, 2026-12-17). */
+    val wakeWhenOff: Boolean = false,
 ) {
     override fun toString(): String = "PcHostConfig(host=${address.text}, autoAddSteam=$autoAddSteam, added=${addedSteamIds.size})"
 }
@@ -62,6 +66,8 @@ class PcHostStore(private val cipher: SecretCipher, private val storage: SealedS
             addedFolderPaths = json.optJSONArray("folders")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotBlank) }.toSet() }.orEmpty(),
             playniteLinked = json.optBoolean("playnite", false),
             utilityRules = json.optInt("rules", 0),
+            wakeMac = json.optString("mac").let(WakeOnLan::normalize),
+            wakeWhenOff = json.optBoolean("wake", false),
         )
     }
 
@@ -79,6 +85,8 @@ class PcHostStore(private val cipher: SecretCipher, private val storage: SealedS
             .put("folders", JSONArray(config.addedFolderPaths.sorted()))
             .put("playnite", config.playniteLinked)
             .put("rules", config.utilityRules)
+            .put("mac", config.wakeMac ?: "")
+            .put("wake", config.wakeWhenOff)
         storage.write(NAME, cipher.encrypt(json.toString().toByteArray(Charsets.UTF_8)))
     }
 

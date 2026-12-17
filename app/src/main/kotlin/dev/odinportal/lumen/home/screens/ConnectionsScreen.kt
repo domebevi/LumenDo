@@ -84,6 +84,7 @@ internal fun connections(
     signOutOfSteam: () -> Unit,
     signOutOfRetro: () -> Unit,
     removeSteamGridDbKey: () -> Unit,
+    setPcWake: (Boolean) -> Unit = {},
 ): List<Connection> = buildList {
     val romm = state.romm
     val rommOn = romm.address != null
@@ -195,8 +196,21 @@ internal fun connections(
             host?.address ?: "Your PC's games through Moonlight (Sunshine or Apollo on the PC).",
             connected = host != null && state.pc.reachable != false,
             status = streamingStatus(state.pc),
-            facts = pcFacts(state.pc, state.moonlight),
-            buttons = listOf(PaneButton("open", if (host == null) "Connect" else "Open", { open(Destination.PcStreaming) })),
+            facts = pcFacts(state.pc, state.moonlight) + listOfNotNull(host?.let { "Wake PC" to wakeLabel(it.wakeMac, it.wakeWhenOff) }),
+            buttons = if (host == null) {
+                listOf(PaneButton("open", "Connect", { open(Destination.PcStreaming) }))
+            } else {
+                listOf(
+                    PaneButton("open", "Open", { open(Destination.PcStreaming) }),
+                    // without the MAC address the switch first asks for it (user, 2026-12-17)
+                    PaneButton(
+                        "wake",
+                        if (host.wakeWhenOff) "Wake PC when off: On" else "Wake PC when off: Off",
+                        { if (host.wakeMac == null) open(Destination.PcWake) else setPcWake(!host.wakeWhenOff) },
+                    ),
+                    PaneButton("mac", "PC's MAC address", { open(Destination.PcWake) }),
+                )
+            },
             icon = SetupIcon.PC,
         ),
     )
@@ -249,7 +263,15 @@ internal fun rememberConnections(controller: ShellController): List<Connection> 
     signOutOfSteam = controller::signOutOfSteam,
     signOutOfRetro = controller::signOutOfRetroAchievements,
     removeSteamGridDbKey = { controller.setSteamGridDbKey(null) },
+    setPcWake = { on -> controller.deps.pcHosts.setWake(controller.deps.pcHosts.state.value.host?.wakeMac, on) },
 )
+
+/** What the PC's panel says of Wake PC: Off, On, or that the MAC address is still missing. */
+internal fun wakeLabel(mac: String?, on: Boolean): String = when {
+    mac == null -> "No MAC address"
+    on -> "On"
+    else -> "Off"
+}
 
 /** The panel itself: servers, accounts, streaming. */
 @Composable

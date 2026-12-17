@@ -1095,10 +1095,24 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         handlePin(pad, pad.tap(index, deps.processes.now()))
     }
 
+    /** LumenDo: the PC being woken for a game ([startLaunch]). */
+    private var waking: kotlinx.coroutines.Job? = null
+
     private fun startLaunch(game: GameEntry) {
         if (game.hostOffline) {
             // Moonlight would only show a connection error: the player hears it from Lumen instead
             val host = game.launchExtras[dev.odinportal.lumen.core.library.Integrations.MOONLIGHT_EXTRA_NAME]?.takeIf { it.isNotBlank() } ?: "the PC"
+            // LumenDo: Wake PC, then the game once the PC answers (user, 2026-12-17)
+            val pc = deps.pcHosts.state.value.host
+            if (pc != null && pc.wakeWhenOff && pc.wakeMac != null) {
+                if (waking?.isActive == true) return
+                showNotice("Waking $host", "The game starts when the PC answers.", NoticeKind.INFO)
+                waking = deps.scope.launch {
+                    if (deps.pcHosts.wakeAndWait()) startLaunch(game.copy(hostOffline = false))
+                    else showNotice(PC_OFFLINE, "$host didn't wake up. Check Wake-on-LAN on the PC.")
+                }
+                return
+            }
             showNotice(PC_OFFLINE, "Turn on $host")
             return
         }

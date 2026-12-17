@@ -67,6 +67,32 @@ class LumenDoSettingsGroupsTest {
     }
 
     @Test
+    fun thePcPanelOffersWakePcAndAsksForTheMacFirst() {
+        var woke: Boolean? = null
+        fun pc(mac: String?, on: Boolean) = connections(
+            ConnectionsState(
+                romm = dev.odinportal.lumen.core.romm.RomMState(), artServer = null, artServerDefault = null, steam = null,
+                steamWebApiKey = null, steamAutoSync = true, retro = null, steamGridDb = null,
+                pc = dev.odinportal.lumen.core.pchost.PcHostState(
+                    host = dev.odinportal.lumen.core.pchost.PcHostSummary("Gaming PC", "192.168.1.20", "u", true, mac, on),
+                    reachable = false,
+                ),
+                moonlight = true,
+            ),
+            {}, {}, {}, {}, {}, {}, {}, {}, setPcWake = { woke = it },
+        ).single { it.item.key == ConnectionKeys.PC }
+        val noMac = pc(null, false)
+        assertEquals("No MAC address", noMac.facts.toMap()["Wake PC"])
+        noMac.buttons.single { it.id == "wake" }.run()
+        assertEquals(null, woke)
+        val off = pc("AA:BB:CC:DD:EE:FF", false)
+        assertEquals("Wake PC when off: Off", off.buttons.single { it.id == "wake" }.label)
+        off.buttons.single { it.id == "wake" }.run()
+        assertEquals(true, woke)
+        assertEquals("On", pc("AA:BB:CC:DD:EE:FF", true).facts.toMap()["Wake PC"])
+    }
+
+    @Test
     fun eachRowIsWhereItIsLookedFor() {
         assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.PC)))
         assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.emulator("gc")))

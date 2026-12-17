@@ -332,6 +332,56 @@ class PcHostManagerTest {
         assertEquals(listOf("Portal"), http.calls.filter { it.method == "POST" && it.path == "/api/apps" }.map { JSONObject(it.body!!).getString("name") })
     }
 
+    // --- LumenDo: Wake-on-LAN (user, 2026-12-17) ---
+
+    @Test
+    fun aPcThatIsOffIsWokenAndWaitedFor() = runBlocking {
+        val http = FakeHttp()
+        val woken = CopyOnWriteArrayList<String>()
+        val manager = PcHostManager(
+            MemoryConfigStore(), http, FakeLibrary(), { PcSteamApps.Found("gaming-pc", emptyList()) }, scope,
+            clock = { now }, sleep = { now += it },
+            waker = { mac, host -> woken += "$mac@$host"; http.down = false },
+        )
+        manager.connect(address, "player", "s3cret")
+        assertFalse(manager.wakeAndWait())
+        manager.setWake("aa-bb-cc-dd-ee-ff", wakeWhenOff = true)
+        withTimeout(5_000) { manager.state.first { it.host?.wakeWhenOff == true } }
+        assertEquals("AA:BB:CC:DD:EE:FF", manager.state.value.host?.wakeMac)
+        http.down = true
+        assertTrue(manager.wakeAndWait())
+        assertEquals(listOf("AA:BB:CC:DD:EE:FF@192.168.1.20"), woken)
+        assertEquals(true, manager.state.value.reachable)
+    }
+
+    @Test
+    fun aPcThatNeverAnswersIsGivenUpOn() = runBlocking {
+        val http = FakeHttp()
+        val woken = CopyOnWriteArrayList<String>()
+        val manager = PcHostManager(
+            MemoryConfigStore(), http, FakeLibrary(), { PcSteamApps.Found("gaming-pc", emptyList()) }, scope,
+            clock = { now }, sleep = { now += it }, waker = { mac, _ -> woken += mac },
+        )
+        manager.connect(address, "player", "s3cret")
+        manager.setWake("AABBCCDDEEFF", wakeWhenOff = true)
+        withTimeout(5_000) { manager.state.first { it.host?.wakeMac != null } }
+        http.down = true
+        assertFalse(manager.wakeAndWait())
+        // sent again while waiting, the first may be lost
+        assertTrue(woken.size > 1)
+    }
+
+    @Test
+    fun aWrongMacTurnsWakingOff() = runBlocking {
+        val (manager, _, _) = manager()
+        manager.connect(address, "player", "s3cret")
+        manager.setWake("AABBCCDDEEFF", wakeWhenOff = true)
+        withTimeout(5_000) { manager.state.first { it.host?.wakeWhenOff == true } }
+        manager.setWake("not a mac", wakeWhenOff = true)
+        withTimeout(5_000) { manager.state.first { it.host?.wakeWhenOff == false } }
+        assertNull(manager.state.value.host?.wakeMac)
+    }
+
     // --- fakes ---
 
     @Volatile private var steam: PcSteamApps = PcSteamApps.Found("gaming-pc", emptyList())

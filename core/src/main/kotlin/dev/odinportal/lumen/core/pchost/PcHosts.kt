@@ -21,7 +21,15 @@ import java.io.IOException
 /** A Sunshine or Apollo host found on the network (mDNS `_nvstream._tcp`). */
 data class FoundHost(val name: String, val address: HostAddress)
 
-data class PcHostSummary(val name: String, val address: String, val uuid: String, val autoAddSteam: Boolean)
+data class PcHostSummary(
+    val name: String,
+    val address: String,
+    val uuid: String,
+    val autoAddSteam: Boolean,
+    /** LumenDo: Wake-on-LAN ([WakeOnLan]). */
+    val wakeMac: String? = null,
+    val wakeWhenOff: Boolean = false,
+)
 
 /** Adding Steam games to the host: [done] of [total] tried, [added] of them added. */
 data class SteamAddState(val done: Int, val total: Int, val added: Int, val running: Boolean, val error: String? = null)
@@ -63,6 +71,12 @@ interface PcHosts {
      * emulator's launcher) keeps running on the PC, so nothing unsaved is lost.
      */
     fun closeApp(appName: String) = Unit
+
+    /** LumenDo: the PC's MAC address (null clears it) and whether a PC game started while the PC is off wakes it. */
+    fun setWake(mac: String?, wakeWhenOff: Boolean) = Unit
+
+    /** LumenDo: wakes the PC and waits for it to answer; true once it does. */
+    suspend fun wakeAndWait(): Boolean = false
 }
 
 object NoPcHosts : PcHosts {
@@ -121,6 +135,8 @@ class PcHostManager(
     private val clock: () -> Long = System::currentTimeMillis,
     /** The pause between two adds ([ADD_PAUSE_MS]). */
     private val sleep: suspend (Long) -> Unit = { delay(it) },
+    /** LumenDo: sends the Wake-on-LAN packet ([WakeOnLan.send]). */
+    private val waker: (mac: String, host: String) -> Unit = { mac, host -> WakeOnLan.send(mac, host) },
 ) : PcHosts {
     private val mutable = MutableStateFlow(PcHostState())
     override val state: StateFlow<PcHostState> = mutable.asStateFlow()
@@ -162,7 +178,7 @@ class PcHostManager(
         mutable.update {
             it.copy(
                 loaded = true,
-                host = cfg?.let { c -> PcHostSummary(c.hostName, c.address.text, c.hostUuid, c.autoAddSteam) },
+                host = cfg?.let { c -> PcHostSummary(c.hostName, c.address.text, c.hostUuid, c.autoAddSteam, c.wakeMac, c.wakeWhenOff) },
             )
         }
     }
@@ -236,6 +252,34 @@ class PcHostManager(
             library.locked { library.forgetHost(cfg.hostUuid) }
             mutable.value = PcHostState(loaded = true)
         }
+    }
+
+    override fun setWake(mac: String?, wakeWhenOff: Boolean) {
+        scope.launch {
+            val cfg = current() ?: return@launch
+            val normalized = mac?.let(WakeOnLan::normalize)
+            saveConfig(cfg.copy(wakeMac = normalized, wakeWhenOff = wakeWhenOff && normalized != null))
+        }
+    }
+
+    override suspend fun wakeAndWait(): Boolean {
+        val cfg = current() ?: return false
+        val mac = cfg.wakeMac ?: return false
+        val start = clock()
+        var next = start
+        while (clock() - start < WAKE_WAIT_MS) {
+            // the packet again every few seconds: the first can be lost while the network card wakes
+            if (clock() >= next) {
+                withContext(Dispatchers.IO) { waker(mac, cfg.address.host) }
+                next = clock() + WAKE_RESEND_MS
+            }
+            if (isUp(cfg)) {
+                library.locked { syncLocked(force = true) }
+                return true
+            }
+            sleep(WAKE_POLL_MS)
+        }
+        return false
     }
 
     override fun closeApp(appName: String) {
@@ -489,5 +533,10 @@ class PcHostManager(
 
         /** Each add rewrites the host's app file: one every [ADD_PAUSE_MS]. */
         const val ADD_PAUSE_MS = 400L
+
+        /** LumenDo: how long a woken PC has to answer (a PC from sleep takes seconds, from off up to a minute or so). */
+        const val WAKE_WAIT_MS = 120_000L
+        const val WAKE_RESEND_MS = 10_000L
+        const val WAKE_POLL_MS = 3_000L
     }
 }

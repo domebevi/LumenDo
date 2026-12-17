@@ -121,6 +121,9 @@ sealed interface Destination {
     /** LumenDo: the accounts and servers in the Game sources panel, opened on [start] (Settings > Connections). */
     data class Connections(val start: String? = null) : Destination
 
+    /** LumenDo: the streaming PC's MAC address for Wake PC (Settings > Connections > PC streaming). */
+    data object PcWake : Destination
+
     /** The player's own collections, renamed and removed (Settings > Games > Collections). */
     data object Collections : Destination
 
