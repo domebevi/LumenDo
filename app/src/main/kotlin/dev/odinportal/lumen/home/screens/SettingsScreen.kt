@@ -569,7 +569,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         ),
         SettingsItem.Toggle(
             key = "play_trailers",
-            label = "Trailers",
+            label = "Play trailers",
             about = "Play the game's trailer on its page. Off keeps the art still.",
             checked = trailersOn(settings),
             onToggle = { on -> controller.updateSettings { withTrailers(it, on) } },
@@ -646,24 +646,13 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             checked = backgroundMusic,
             onToggle = { on -> deps.preferences.setBackgroundMusic(on) },
         ),
-        SettingsItem.Choice(
-            key = SettingsKeys.TRAILER_SOUND,
-            label = "Trailer audio",
-            about = "Game music is streamed from YouTube, never saved.",
-            options = TrailerAudio.entries.map { it.label },
-            selected = TrailerAudio.of(trailerSound, gameSongs).ordinal,
-            onSelect = { i ->
-                val audio = TrailerAudio.entries[i]
-                deps.preferences.setTrailerSound(audio.trailerSound)
-                deps.preferences.setGameSongs(audio.gameSongs)
-            },
-        ),
-        SettingsItem.Toggle(
-            key = "songs_without_trailers",
-            label = "Game music without trailers",
-            checked = songsWithoutTrailers,
-            onToggle = { on -> deps.preferences.setSongsWithoutTrailers(on) },
-        ),
+        // LumenDo: Play music and Play trailers, one beside the other (user, 2026-12-17): with music on it plays over the
+        // game's page and the trailer is muted; off, the trailer keeps its own sound. Music alone: trailers off.
+        playMusicItem(gameSongs) { on ->
+            deps.preferences.setGameSongs(on)
+            deps.preferences.setTrailerSound(!on)
+            if (on) deps.preferences.setSongsWithoutTrailers(true)
+        },
         SettingsItem.Choice(
             key = "music_volume",
             label = "Music volume",
@@ -1768,3 +1757,12 @@ internal fun trailersOn(settings: UiSettings): Boolean = settings.playTrailers &
 /** LumenDo: Look > Game page > Trailers switches both of Lumen's trailer switches together. */
 internal fun withTrailers(settings: UiSettings, on: Boolean): UiSettings =
     settings.copy(playTrailers = on, library = settings.library.copy(trailers = on))
+
+/** LumenDo: Sound > Play music: the game's music on its page (the trailer then muted). */
+internal fun playMusicItem(on: Boolean, set: (Boolean) -> Unit): SettingsItem = SettingsItem.Toggle(
+    key = SettingsKeys.TRAILER_SOUND,
+    label = "Play music",
+    about = "The game's music on its page, streamed from YouTube. The trailer plays muted.",
+    checked = on,
+    onToggle = set,
+)

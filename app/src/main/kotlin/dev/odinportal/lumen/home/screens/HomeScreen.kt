@@ -233,10 +233,28 @@ fun HomeTab.shows(game: GameEntry, pinnedApps: Set<String>): Boolean =
     matches(game) && (this !is SourceTab || this == SourceTab.ALL || game.id !in pinnedApps)
 
 /** The home's tabs before the player's order: the sources and platforms of the games, pinned apps left out. */
-fun homeTabs(library: List<GameEntry>, installed: Set<GameSource>, platforms: List<GameCollection>, autoPlatforms: Boolean, pinnedApps: Collection<String>): List<HomeTab> {
+fun homeTabs(
+    library: List<GameEntry>,
+    installed: Set<GameSource>,
+    platforms: List<GameCollection>,
+    autoPlatforms: Boolean,
+    pinnedApps: Collection<String>,
+    collections: List<GameCollection> = emptyList(),
+): List<HomeTab> {
     val games = withoutPinnedApps(library, pinnedApps)
-    return visibleSourceTabs(games, installed) + platformTabs(withAutoPlatforms(platforms, games, autoPlatforms), library)
+    return visibleSourceTabs(games, installed) + platformTabs(withAutoPlatforms(platforms, games, autoPlatforms), library) +
+        collectionTabs(collections, library)
 }
+
+/** LumenDo: a collection's tab id starts with this, apart from the platforms' (user, 2026-12-17: collections as tabs). */
+internal const val COLLECTION_TAB = "collection-"
+
+/**
+ * LumenDo: the player's collections as tabs after the platforms, in the order they were made; one with no game in the
+ * library has none. They were filters, which are gone (user, 2026-12-17).
+ */
+fun collectionTabs(collections: List<GameCollection>, games: List<GameEntry>): List<PlatformTab> =
+    collections.filter { c -> games.any { c.holds(it.id) } }.map { PlatformTab(it.copy(id = COLLECTION_TAB + it.id)) }
 
 /** All, then each source whose app is installed or that has games, in [SourceTab] order. */
 fun visibleSourceTabs(games: List<GameEntry>, installed: Set<GameSource>): List<SourceTab> {
@@ -393,8 +411,9 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     val pinnedAppList by deps.preferences.pinnedApps.collectAsStateWithLifecycle()
     val pinnedApps = remember(pinnedAppList) { pinnedAppList.toSet() }
     val hiddenTabs by deps.preferences.hiddenTabs.collectAsStateWithLifecycle()
-    val tabs: List<HomeTab> = remember(library, installed, platforms, tabOrder, autoPlatforms, pinnedApps, hiddenTabs) {
-        withoutHiddenTabs(orderedTabs(homeTabs(library, installed, platforms, autoPlatforms, pinnedApps), tabOrder), hiddenTabs)
+    val homeCollections by controller.collections.all.collectAsStateWithLifecycle()
+    val tabs: List<HomeTab> = remember(library, installed, platforms, tabOrder, autoPlatforms, pinnedApps, hiddenTabs, homeCollections) {
+        withoutHiddenTabs(orderedTabs(homeTabs(library, installed, platforms, autoPlatforms, pinnedApps, homeCollections), tabOrder), hiddenTabs)
     }
     // LumenDo: the home opens on the first tab (Settings > Home > Tabs orders them; no Opens on, user 2026-12-17)
     var tabName by rememberSaveable { mutableStateOf(tabs.firstOrNull()?.name ?: SourceTab.ALL.name) }

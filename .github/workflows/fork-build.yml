@@ -46,7 +46,7 @@ jobs:
       - name: Core unit tests
         id: tests
         continue-on-error: true
-        run: ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest --tests '*ShelfFrameTest' --tests '*ShelfDetailsTrailerTest' --tests '*HomeLayoutPreferenceTest' --tests '*LumenDoTabsAndTrophiesTest' --tests '*LumenDoSettingsGroupsTest' --tests '*LumenDoFoldersTest' --tests '*LumenDoAutoBackupTest' --tests '*LumenDoHomeButtonsTest' --tests '*LumenDoSmoothTabsTest' --tests '*ArtPrefetchTest' --tests '*EmulatorAndEsDeTest' --tests '*LaunchRecoveryTest' --tests '*LumenDoUpdatesTest' --tests '*LumenUpdatesTest' --continue --console=plain
+        run: ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest --tests '*ShelfFrameTest' --tests '*ShelfDetailsTrailerTest' --tests '*HomeLayoutPreferenceTest' --tests '*LumenDoTabsAndTrophiesTest' --tests '*LumenDoSettingsGroupsTest' --tests '*LumenDoCollectionTabsTest' --tests '*LumenDoFoldersTest' --tests '*LumenDoAutoBackupTest' --tests '*LumenDoHomeButtonsTest' --tests '*LumenDoSmoothTabsTest' --tests '*ArtPrefetchTest' --tests '*EmulatorAndEsDeTest' --tests '*LaunchRecoveryTest' --tests '*LumenDoUpdatesTest' --tests '*LumenUpdatesTest' --continue --console=plain
 
       # each failed test as an annotation on the run, readable without opening the log
       - name: Report failed tests

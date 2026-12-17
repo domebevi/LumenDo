@@ -66,7 +66,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Shelf", listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS)),
     ),
     SettingsGroup.SOUND to listOf(
-        SettingsSection("Music", listOf(SettingsKeys.TRAILER_SOUND, "songs_without_trailers", "music_volume", SettingsKeys.BACKGROUND_MUSIC)),
+        SettingsSection("Music", listOf(SettingsKeys.TRAILER_SOUND, "music_volume", SettingsKeys.BACKGROUND_MUSIC)),
         SettingsSection("Sound effects", listOf(SettingsKeys.INTERFACE_SOUNDS, SettingsKeys.SOUND_VOLUME)),
     ),
     SettingsGroup.GAMES to listOf(

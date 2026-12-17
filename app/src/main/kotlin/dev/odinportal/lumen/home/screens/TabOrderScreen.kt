@@ -48,9 +48,11 @@ fun TabOrderScreen(controller: ShellController, entry: BackStackEntry) {
     val saved by deps.preferences.tabOrder.collectAsStateWithLifecycle()
     val hidden by deps.preferences.hiddenTabs.collectAsStateWithLifecycle()
     val installed = remember { deps.sourceApps.installedSources() }
-    val auto = deps.uiSettings.collectAsStateWithLifecycle().value.autoPlatforms
+    // LumenDo: platforms always sort themselves; collections are tabs too (user, 2026-12-17)
+    val auto = true
     val pinnedApps by deps.preferences.pinnedApps.collectAsStateWithLifecycle()
-    val shown = orderedTabs(homeTabs(library, installed, platforms, auto, pinnedApps), saved)
+    val collections by controller.collections.all.collectAsStateWithLifecycle()
+    val shown = orderedTabs(homeTabs(library, installed, platforms, auto, pinnedApps, collections), saved)
     val names = shown.map { it.name }
     val focus = rememberScreenFocus(entry)
     var moving by remember { mutableStateOf<String?>(null) }

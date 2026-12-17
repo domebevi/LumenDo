@@ -44,6 +44,17 @@ class LumenDoSettingsGroupsTest {
     }
 
     @Test
+    fun playMusicIsOneSwitchBesidePlayTrailers() {
+        var set: Boolean? = null
+        val row = playMusicItem(true) { set = it } as dev.odinportal.lumen.home.ui.SettingsItem.Toggle
+        assertEquals("Play music", row.label)
+        assertTrue(row.checked)
+        row.onToggle(false)
+        assertEquals(false, set)
+        assertEquals(listOf(SettingsKeys.TRAILER_SOUND, "music_volume", SettingsKeys.BACKGROUND_MUSIC), SETTINGS_LAYOUT.getValue(SettingsGroup.SOUND).first().keys)
+    }
+
+    @Test
     fun theServerRowsSayWhereTheyStand() {
         assertEquals("Not set", rommStatus(dev.odinportal.lumen.core.romm.RomMState()))
         assertEquals("Not answering", rommStatus(dev.odinportal.lumen.core.romm.RomMState(address = "http://nas", error = "x")))
@@ -62,5 +73,25 @@ class LumenDoSettingsGroupsTest {
         assertTrue(trailersOn(on))
         // either switch off (an older setting) shows the row off, as the trailer doesn't play then
         assertFalse(trailersOn(on.copy(playTrailers = false)))
+    }
+}
+
+/** LumenDo (user, 2026-12-17): the collections, once filters, are tabs after the platforms. */
+class LumenDoCollectionTabsTest {
+    @Test
+    fun aCollectionWithGamesIsATabWithItsOwnName() {
+        val games = listOf(
+            dev.odinportal.lumen.home.fakes.fakeGame(1, dev.odinportal.lumen.core.library.GameSource.ANDROID_NATIVE),
+            dev.odinportal.lumen.home.fakes.fakeGame(2, dev.odinportal.lumen.core.library.GameSource.ANDROID_NATIVE),
+        )
+        val couch = dev.odinportal.lumen.home.shell.GameCollection("a", "Couch co-op", listOf(games[0].id))
+        val empty = dev.odinportal.lumen.home.shell.GameCollection("b", "Empty")
+        val tabs = collectionTabs(listOf(couch, empty), games)
+        assertEquals(listOf("Couch co-op"), tabs.map { it.label })
+        assertEquals(PlatformTab.PREFIX + COLLECTION_TAB + "a", tabs.single().name)
+        assertTrue(tabs.single().matches(games[0]))
+        assertTrue(!tabs.single().matches(games[1]))
+        val all = homeTabs(games, emptySet(), emptyList(), autoPlatforms = true, pinnedApps = emptyList(), collections = listOf(couch))
+        assertEquals("after the sources and platforms", "Couch co-op", all.last().label)
     }
 }
