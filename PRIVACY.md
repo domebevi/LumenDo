@@ -33,7 +33,8 @@ downloads altogether, in Settings > Art and Downloads.
   removing the profile or signing it out of Steam deletes them.
 - **Your SteamGridDB key**, if you add one: stored encrypted the same way.
 - **Your PC's web-page login** (PC streaming), if you set it up: stored encrypted the same way, sent only to that PC on
-  your network, and left out of backups and problem reports.
+  your network, and left out of backups and problem reports. Its MAC address, if you add it for Wake PC, is kept with
+  it; the wake-up packet is broadcast on your local network only.
 - **Your RetroAchievements username and Web API key**, if you sign in: stored encrypted the same way. Backups hold
   the username, never the key.
 - **Usage access** (play time and recently played): read on the device, never uploaded.
