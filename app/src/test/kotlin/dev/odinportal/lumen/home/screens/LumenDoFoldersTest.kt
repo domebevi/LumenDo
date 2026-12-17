@@ -68,7 +68,7 @@ class LumenDoAutoBackupTest {
     @Test
     fun theBackupsSectionHoldsTheSwitchAndTheManualBackup() {
         for (key in listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore")) {
-            assertEquals(key, SettingsGroup.FOLDERS, settingsGroupOf(key))
+            assertEquals(key, SettingsGroup.ADVANCED, settingsGroupOf(key))
             assertEquals(key, "Backups", settingsSectionOf(key))
         }
     }

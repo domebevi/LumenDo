@@ -328,7 +328,7 @@ private fun SignedInSide(account: SteamAccountState.SignedIn?) {
     Rising(delayMillis = 135, fromSu = 18f, millis = 320) {
         val (line, color) = when {
             account == null -> "Saving the sign-in" to colors.ink70
-            account.syncError != null -> "${account.syncError} A in Settings > Accounts tries again." to colors.warning
+            account.syncError != null -> "${account.syncError} A in Settings > Connections tries again." to colors.warning
             account.syncing || account.gameCount == null -> "Finding your games…" to colors.ink70
             else -> "${account.gameCount} games added to your library" to colors.success
         }

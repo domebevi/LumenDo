@@ -412,6 +412,9 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
 
     val romsFolder by deps.libraryActions.romsFolder.collectAsStateWithLifecycle()
     val extraRomsFolders = emptyList<String>()
+    // LumenDo: RomM and the streaming PC have their own rows (Connections, Platforms), user 2026-12-17
+    val rommState by deps.romm.state.collectAsStateWithLifecycle()
+    val pcHostState by deps.pcHosts.state.collectAsStateWithLifecycle()
     val libraryGames by deps.library.games.collectAsStateWithLifecycle()
     var installedSources by remember { mutableStateOf(deps.sourceApps.installedSources()) }
     var sourceChecks by remember { mutableIntStateOf(0) }
@@ -546,7 +549,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         ),
         SettingsItem.Choice(
             key = SettingsKeys.SOURCE_LOGOS,
-            label = "Source logos",
+            label = "Tab logos",
             options = listOf("Always", "With the name", "Hidden"),
             selected = settings.sourceLogos.ordinal,
             onSelect = { i -> controller.updateSettings { it.copy(sourceLogos = dev.odinportal.lumen.core.settings.SourceLogos.entries[i]) } },
@@ -587,8 +590,9 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         ),
         SettingsItem.Choice(
             key = SettingsKeys.HINTS_AUTO_HIDE,
-            label = "Button guide",
-            options = listOf("Always on", "Hide after 2.5 seconds", "Off"),
+            // LumenDo: named for what it does (user, 2026-12-17)
+            label = "Hide buttons after",
+            options = listOf("Never", "2.5 seconds", "Always hidden"),
             selected = ButtonGuide.entries.indexOf(settings.buttonGuide),
             onSelect = { i -> controller.updateSettings { it.copy(buttonGuide = ButtonGuide.entries[i]) } },
         ),
@@ -988,6 +992,8 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             ),
             ::formatBytes,
         ).toTypedArray(),
+        rommItem(rommState) { controller.navigate(Destination.RomMLogin) },
+        streamingItem(pcHostState) { controller.navigate(Destination.PcStreaming) },
         autoBackupItem(settings.autoBackup, settings.autoBackupDay) { on ->
             controller.updateSettings { it.copy(autoBackup = on) }
             if (on) controller.autoBackupIfDue(now = true)
@@ -1030,8 +1036,9 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         },
         SettingsItem.Action(
             key = SettingsKeys.ART_SERVER,
-            label = "Artwork server",
-            about = ART_SERVER_ABOUT,
+            // LumenDo: the fallback when RomM has no art for a game (user, 2026-12-17)
+            label = "LumenGridDB Server",
+            about = "Art for games RomM has none for.",
             onActivate = { controller.navigate(Destination.ArtworkServer) },
             trailingText = artServerLabel(artServer, deps.artworkKeys.artServerDefault),
             trailingColor = if (artServer != null || deps.artworkKeys.artServerDefault != null) Lumen.colors.ink85 else Lumen.colors.ink60,

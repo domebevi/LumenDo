@@ -10,34 +10,45 @@ import org.junit.Test
 class LumenDoSettingsGroupsTest {
     @Test
     fun theCategoriesComeInTheAgreedOrder() {
+        // user, 2026-12-17
         val labels = SettingsGroup.entries.filter { it.holdsSettings }.map { it.label }
         assertEquals(
-            listOf("Home", "Look", "Folders", "Emulators", "Media", "Accounts", "Sound", "Notifications", "Accessibility", "System", "Store"),
+            listOf("Home", "Look", "Sound", "Platforms", "Paths", "Connections", "Media", "Notifications", "Accessibility", "Store", "System"),
             labels,
         )
         for (label in labels) assertTrue(label, label.split(' ').size <= 2)
     }
 
     @Test
-    fun theGamePageRowsLiveInLook() {
-        for (key in listOf("play_trailers", SpotlightSettingsKeys.TRAILER_DELAY, SettingsKeys.TRAILER_SOUND, "songs_without_trailers")) {
-            assertEquals(key, SettingsGroup.LOOK, settingsGroupOf(key))
-            assertEquals(key, "Game page", settingsSectionOf(key))
-        }
-        for (key in listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS, SpotlightSettingsKeys.BACKGROUND_SHADE)) {
-            assertEquals(key, SettingsGroup.LOOK, settingsGroupOf(key))
+    fun theBackgroundRowsAreTogetherWithTheShadeAndTrailersLast() {
+        val background = SETTINGS_LAYOUT.getValue(SettingsGroup.LOOK).single { it.title == "Background" }.keys
+        assertEquals(listOf(SpotlightSettingsKeys.BACKGROUND_SHADE, "play_trailers", SpotlightSettingsKeys.TRAILER_DELAY), background.takeLast(3))
+        for (key in listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS)) {
             assertEquals(key, "Shelf", settingsSectionOf(key))
         }
+        assertEquals(SettingsGroup.SOUND, settingsGroupOf(SettingsKeys.TRAILER_SOUND))
     }
 
     @Test
-    fun foldersEmulatorsAndMediaHoldTheirRows() {
-        assertEquals(SettingsGroup.FOLDERS, settingsGroupOf(SettingsKeys.GAME_SOURCES))
+    fun eachRowIsWhereItIsLookedFor() {
+        assertEquals(SettingsGroup.GAMES, settingsGroupOf(ConnectionSettingsKeys.STREAMING))
         assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.emulator("gc")))
         assertEquals(SettingsGroup.GAMES, settingsGroupOf("launch_cover"))
+        assertEquals(SettingsGroup.FOLDERS, settingsGroupOf("wallpapers_folder"))
+        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionSettingsKeys.ROMM))
+        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(SettingsKeys.STEAMGRIDDB_KEY))
         assertEquals(SettingsGroup.DOWNLOADS, settingsGroupOf(SettingsKeys.ART_SERVER))
-        assertEquals("Sources", settingsSectionOf(SettingsKeys.ART_SERVER))
-        assertEquals(SettingsGroup.SOUND, settingsGroupOf(SettingsKeys.BACKGROUND_MUSIC))
+        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.PROFILES))
+        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.SOURCE_LOGOS))
+        assertEquals(SettingsGroup.ADVANCED, settingsGroupOf("back_up"))
+    }
+
+    @Test
+    fun theServerRowsSayWhereTheyStand() {
+        assertEquals("Not set", rommStatus(dev.odinportal.lumen.core.romm.RomMState()))
+        assertEquals("Not answering", rommStatus(dev.odinportal.lumen.core.romm.RomMState(address = "http://nas", error = "x")))
+        assertEquals("3 games", rommStatus(dev.odinportal.lumen.core.romm.RomMState(address = "http://nas", games = 3)))
+        assertEquals("Not set", streamingStatus(dev.odinportal.lumen.core.pchost.PcHostState()))
     }
 
     @Test

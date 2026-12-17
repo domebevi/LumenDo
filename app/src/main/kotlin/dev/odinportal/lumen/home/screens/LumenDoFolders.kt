@@ -12,10 +12,10 @@ object FolderSettingsKeys {
     const val AUTO_BACKUP = "folders:auto_backup"
 }
 
-internal const val GAMES_FOLDER_ABOUT = "One folder per system inside, and steam for DroidDeck."
-internal const val STEAM_FOLDER_READY = "In DroidDeck, export Frontend files to this folder."
-internal const val STEAM_FOLDER_USE = "Uses the steam folder in your games folder, made if missing."
-internal const val AUTO_BACKUP_ABOUT = "Once a day, to the lumendo folder in your games folder."
+internal const val GAMES_FOLDER_ABOUT = "One folder per system inside, and steam for the PC games."
+internal const val STEAM_FOLDER_READY = "DroidDeck exports its Frontend files here."
+internal const val STEAM_FOLDER_USE = "Uses the steam folder in your Roms folder, made if missing."
+internal const val AUTO_BACKUP_ABOUT = "Once a day, to the lumendo folder in your Roms folder."
 internal const val APP_DATA_ABOUT = "Settings, art and trailers stay inside the app: fast, and private to it."
 
 /** Where the folders stand, as Settings reads them. */
@@ -48,14 +48,14 @@ internal fun steamIsInGamesFolder(games: String?, steam: String?): Boolean {
 internal fun folderItems(state: FolderState, actions: FolderActions, formatBytes: (Long) -> String): List<SettingsItem> = listOfNotNull(
     SettingsItem.Action(
         key = FolderSettingsKeys.GAMES,
-        label = "Games folder",
+        label = "Roms folder",
         about = GAMES_FOLDER_ABOUT,
         onActivate = actions.chooseGames,
         trailingText = state.games?.let(::treeFolderLabel) ?: "Not set",
     ),
     SettingsItem.Action(
         key = FolderSettingsKeys.STEAM,
-        label = "Steam (DroidDeck)",
+        label = "Pc folder",
         about = if (steamIsInGamesFolder(state.games, state.steam)) STEAM_FOLDER_READY else STEAM_FOLDER_USE,
         onActivate = actions.useSteam,
         trailingText = state.steam?.let(::treeFolderLabel) ?: "Not set",

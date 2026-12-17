@@ -413,7 +413,7 @@ fun AchievementsScreen(controller: ShellController, entry: BackStackEntry, gameI
                             val text = when (val state = load) {
                                 AchievementsLoad.Loading -> "Loading achievements…"
                                 AchievementsLoad.NotSteam -> "Only Steam games and ROMs have achievements."
-                                AchievementsLoad.RaSignedOut -> "Sign in to RetroAchievements in Settings > Accounts to see them."
+                                AchievementsLoad.RaSignedOut -> "Sign in to RetroAchievements in Settings > Connections to see them."
                                 AchievementsLoad.RaNoMatch -> "RetroAchievements has no achievements for this game."
                                 is AchievementsLoad.Failed -> if (rom != null) state.reason else "Steam couldn't be reached: ${state.reason}"
                                 is AchievementsLoad.Loaded -> "No achievements for this game."

@@ -9,19 +9,19 @@ import dev.odinportal.lumen.home.ui.SettingsItem
  * first, then Recently Changed and Search.
  */
 enum class SettingsGroup(val label: String, val icon: LumenIcon) {
-    // LumenDo: categories of one or two words, in the order the user agreed (2026-12-13): Home, Look, Folders, Emulators,
-    // Media, Accounts, Sound, Notifications, Accessibility, System, Store. Names kept for saved places and tests.
+    // LumenDo: the categories the user agreed (2026-12-17): Home, Look, Sound, Platforms, Paths, Connections, Media,
+    // Notifications, Accessibility, Store, System. Names kept for saved places and tests.
     START_UP("Home", LumenIcon.HOME),
     LOOK("Look", LumenIcon.THEME),
-    FOLDERS("Folders", LumenIcon.FOLDER),
-    GAMES("Emulators", LumenIcon.EMULATION),
-    DOWNLOADS("Media", LumenIcon.DOWNLOADING),
-    ACCOUNTS("Accounts", LumenIcon.ACCOUNT),
     SOUND("Sound", LumenIcon.SOUND),
+    GAMES("Platforms", LumenIcon.EMULATION),
+    FOLDERS("Paths", LumenIcon.FOLDER),
+    ACCOUNTS("Connections", LumenIcon.ACCOUNT),
+    DOWNLOADS("Media", LumenIcon.DOWNLOADING),
     NOTIFICATIONS("Notifications", LumenIcon.NOTIFICATIONS),
     ACCESSIBILITY("Accessibility", LumenIcon.ACCESSIBILITY),
-    ADVANCED("System", LumenIcon.SETTINGS),
     STORE("Store", LumenIcon.STORE),
+    ADVANCED("System", LumenIcon.SETTINGS),
     CHANGED("Recently Changed", LumenIcon.HISTORY),
     SEARCH("Search", LumenIcon.SEARCH),
     ;
@@ -45,73 +45,46 @@ class SettingsSection(val title: String?, val keys: List<String>)
 
 /** Where every Lumen setting lives: its group, and the section within it. A row not listed here goes under Advanced > More. */
 val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
-    SettingsGroup.ACCESSIBILITY to listOf(
-        SettingsSection("Display", listOf("text_size", SettingsKeys.HIGH_CONTRAST, "reduced_motion")),
-        SettingsSection("Controller", listOf("swap_ab")),
-    ),
-    SettingsGroup.ACCOUNTS to listOf(
-        SettingsSection("Steam", listOf(SettingsKeys.STEAM_ACCOUNT, SettingsKeys.STEAM_PROFILE_ACCOUNT, SettingsKeys.STEAM_FAMILY, SettingsKeys.STEAM_WEB_API_KEY, SettingsKeys.STEAM_WEB_API_KEY_REMOVE, SettingsKeys.STEAM_AUTO_SYNC, SettingsKeys.STEAM_SIGN_OUT)),
-        SettingsSection("RetroAchievements", listOf(SettingsKeys.RA_ACCOUNT, SettingsKeys.RA_SIGN_OUT)),
-        SettingsSection("Profiles", listOf(SettingsKeys.PROFILES, SettingsKeys.PROFILE_EDIT, SettingsKeys.WHO_AT_START)),
-    ),
     SettingsGroup.START_UP to listOf(
-        SettingsSection(
-            "Home",
-            listOf("use_as_home", SettingsKeys.TAB_ORDER, SettingsKeys.COLLECTION_ORDER),
-        ),
-        // what the home shows and what the top bar holds live here, where they're looked for (user, 2026-12-10: "I expect a
-        // setting in Home Screen but it's not there")
-        SettingsSection(
-            "Games shown",
-            listOf(SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.COLLECTIONS),
-        ),
-        SettingsSection(
-            "Top bar",
-            listOf(SettingsKeys.TOP_BAR_CLOCK, SettingsKeys.CLOCK_24_HOUR, SettingsKeys.TOP_BAR_BATTERY, "battery_percent", SettingsKeys.SOURCE_LOGOS),
-        ),
+        SettingsSection("Home", listOf("use_as_home", SettingsKeys.TAB_ORDER, SettingsKeys.SOURCE_LOGOS, SettingsKeys.COLLECTION_ORDER)),
+        SettingsSection("Games shown", listOf(SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.COLLECTIONS)),
+        SettingsSection("Top bar", listOf(SettingsKeys.TOP_BAR_CLOCK, SettingsKeys.CLOCK_24_HOUR, SettingsKeys.TOP_BAR_BATTERY, "battery_percent")),
+        SettingsSection("Profiles", listOf(SettingsKeys.PROFILES, SettingsKeys.PROFILE_EDIT, SettingsKeys.WHO_AT_START)),
         SettingsSection("Start-up", listOf(SettingsKeys.START_UP_ANIMATION, SettingsKeys.START_UP_SOUND)),
     ),
-    // LumenDo: every folder Lumen reads; Game sources keeps the apps, RomM and PC until Server has them
-    SettingsGroup.FOLDERS to listOf(
+    SettingsGroup.LOOK to listOf(
         SettingsSection(
-            null,
-            listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.GAMENATIVE),
+            "Theme",
+            listOf("theme", "oled_black", "ui_size", "refresh_rate", SettingsKeys.SECOND_SCREEN, SettingsKeys.PARALLAX, SettingsKeys.PARALLAX_STRENGTH, SettingsKeys.HINTS_AUTO_HIDE),
         ),
-        SettingsSection("Library", listOf(SettingsKeys.GAME_SOURCES, FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA)),
-        SettingsSection("Backups", listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore")),
-    ),
-    SettingsGroup.GAMES to listOf(
-        // LumenDo: a row for each system with an emulator installed (Custom emulators removed, user 2026-12-15)
-        SettingsSection(null, Emulation.systems.map { SettingsKeys.emulator(it.id) }),
-        SettingsSection("Launching", listOf("launch_cover")),
-    ),
-    SettingsGroup.STORE to listOf(
-        SettingsSection(null, listOf(SettingsKeys.STORE_START_TAB, "store_trailers", SettingsKeys.STORE_HIDE_OWNED, SettingsKeys.STORE_ART_BACKGROUND, "store_currency")),
-    ),
-    SettingsGroup.NOTIFICATIONS to listOf(
+        // LumenDo: the background's rows together, the shade and the trailers last (user, 2026-12-17)
         SettingsSection(
-            null,
-            listOf(
-                NotificationSettingsKeys.SESSION_CARD, NotificationSettingsKeys.PROGRESS_CARDS, "gamenative_downloads",
-                NotificationSettingsKeys.UPDATE_CHECKS, NotificationSettingsKeys.SOUND, NotificationSettingsKeys.TIME,
-            ),
+            "Background",
+            listOf("wallpaper_picture", "wallpapers_clear", "shuffle_wallpapers", SpotlightSettingsKeys.BACKGROUND_SHADE, "play_trailers", SpotlightSettingsKeys.TRAILER_DELAY),
         ),
+        // LumenDo: the Shelf is the only home (user, 2026-12-12)
+        SettingsSection("Shelf", listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS)),
     ),
     SettingsGroup.SOUND to listOf(
-        SettingsSection("Music", listOf("music_volume", SettingsKeys.BACKGROUND_MUSIC)),
-        SettingsSection(
-            "Sound effects",
-            listOf(SettingsKeys.INTERFACE_SOUNDS, SettingsKeys.SOUND_VOLUME),
-        ),
+        SettingsSection("Music", listOf(SettingsKeys.TRAILER_SOUND, "songs_without_trailers", "music_volume", SettingsKeys.BACKGROUND_MUSIC)),
+        SettingsSection("Sound effects", listOf(SettingsKeys.INTERFACE_SOUNDS, SettingsKeys.SOUND_VOLUME)),
     ),
-    SettingsGroup.LOOK to listOf(
-        SettingsSection("Theme and wallpaper", listOf("theme", "wallpaper_picture", "wallpapers_folder", "wallpapers_clear", "shuffle_wallpapers", "oled_black")),
-        SettingsSection("Display", listOf("ui_size", "refresh_rate", SettingsKeys.SECOND_SCREEN, SettingsKeys.PARALLAX, SettingsKeys.PARALLAX_STRENGTH)),
-        SettingsSection("Controls", listOf(SettingsKeys.HINTS_AUTO_HIDE)),
-        // LumenDo: the Shelf is the only home (user, 2026-12-12)
-        SettingsSection("Shelf", listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS, SpotlightSettingsKeys.BACKGROUND_SHADE)),
-        // LumenDo: the game's page, where trailers and music play; once spread over three groups (user, 2026-12-13)
-        SettingsSection("Game page", listOf("play_trailers", SpotlightSettingsKeys.TRAILER_DELAY, SettingsKeys.TRAILER_SOUND, "songs_without_trailers")),
+    SettingsGroup.GAMES to listOf(
+        SettingsSection(null, listOf(ConnectionSettingsKeys.STREAMING)),
+        // LumenDo: a row for each system with an emulator installed (Custom emulators removed, user 2026-12-15)
+        SettingsSection("Emulators", Emulation.systems.map { SettingsKeys.emulator(it.id) }),
+        SettingsSection("Launching", listOf("launch_cover")),
+    ),
+    // LumenDo: every folder Lumen reads; Game sources keeps the rest until Connections has it all
+    SettingsGroup.FOLDERS to listOf(
+        SettingsSection(null, listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.GAMENATIVE, "wallpapers_folder")),
+        SettingsSection("Library", listOf(SettingsKeys.GAME_SOURCES, FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA)),
+    ),
+    SettingsGroup.ACCOUNTS to listOf(
+        SettingsSection("RomM", listOf(ConnectionSettingsKeys.ROMM)),
+        SettingsSection("Steam", listOf(SettingsKeys.STEAM_ACCOUNT, SettingsKeys.STEAM_PROFILE_ACCOUNT, SettingsKeys.STEAM_FAMILY, SettingsKeys.STEAM_WEB_API_KEY, SettingsKeys.STEAM_WEB_API_KEY_REMOVE, SettingsKeys.STEAM_AUTO_SYNC, SettingsKeys.STEAM_SIGN_OUT)),
+        SettingsSection("RetroAchievements", listOf(SettingsKeys.RA_ACCOUNT, SettingsKeys.RA_SIGN_OUT)),
+        SettingsSection("SteamGridDB", listOf(SettingsKeys.STEAMGRIDDB_KEY, SettingsKeys.STEAMGRIDDB_REMOVE)),
     ),
     SettingsGroup.DOWNLOADS to listOf(
         SettingsSection(
@@ -122,9 +95,26 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
                 DownloadSettingsKeys.TRAILER_CACHE, DownloadSettingsKeys.CLEAR,
             ),
         ),
-        SettingsSection("Sources", listOf(SettingsKeys.STEAMGRIDDB_KEY, SettingsKeys.STEAMGRIDDB_REMOVE, SettingsKeys.ART_SERVER)),
+        SettingsSection("Sources", listOf(SettingsKeys.ART_SERVER)),
+    ),
+    SettingsGroup.NOTIFICATIONS to listOf(
+        SettingsSection(
+            null,
+            listOf(
+                NotificationSettingsKeys.SESSION_CARD, NotificationSettingsKeys.PROGRESS_CARDS, "gamenative_downloads",
+                NotificationSettingsKeys.UPDATE_CHECKS, NotificationSettingsKeys.SOUND, NotificationSettingsKeys.TIME,
+            ),
+        ),
+    ),
+    SettingsGroup.ACCESSIBILITY to listOf(
+        SettingsSection("Display", listOf("text_size", SettingsKeys.HIGH_CONTRAST, "reduced_motion")),
+        SettingsSection("Controller", listOf("swap_ab")),
+    ),
+    SettingsGroup.STORE to listOf(
+        SettingsSection(null, listOf(SettingsKeys.STORE_START_TAB, "store_trailers", SettingsKeys.STORE_HIDE_OWNED, SettingsKeys.STORE_ART_BACKGROUND, "store_currency")),
     ),
     SettingsGroup.ADVANCED to listOf(
+        SettingsSection("Backups", listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore")),
         SettingsSection("System software", listOf("check_updates", "about")),
         SettingsSection("Setup", listOf("setup_check", "usage_access", SettingsKeys.SYSTEM_STATUS)),
         SettingsSection("Power saving", listOf("battery_saver")),
