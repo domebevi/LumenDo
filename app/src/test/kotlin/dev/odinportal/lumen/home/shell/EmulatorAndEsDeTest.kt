@@ -65,7 +65,7 @@ class EmulatorAndEsDeTest {
     @Test
     fun theRowsLiveInGamesUnderEmulatorsAndImportUnderGameSources() {
         assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.emulator("psx")))
-        assertEquals(null, settingsSectionOf(SettingsKeys.emulator("psx")))
+        assertEquals("Emulators", settingsSectionOf(SettingsKeys.emulator("psx")))
     }
 
     @Test
