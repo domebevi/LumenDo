@@ -33,7 +33,7 @@ class InputRouterTest {
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2,
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_BUTTON_THUMBL,
         )
-        val held = setOf(InputAction.SEARCH, InputAction.SETTINGS)
+        val held = setOf(InputAction.SEARCH, InputAction.SETTINGS, InputAction.REFRESH_METADATA)
         val reached = standard.mapNotNull { ControllerMap.keyToAction(it, swapConfirmBack = false) }.toSet()
         assertEquals(InputAction.entries.toSet() - held, reached)
         assertEquals(null, ControllerMap.keyToAction(KeyEvent.KEYCODE_BUTTON_MODE, swapConfirmBack = false))

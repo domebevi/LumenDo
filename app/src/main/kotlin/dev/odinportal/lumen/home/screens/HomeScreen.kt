@@ -825,6 +825,11 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
                 }
                 true
             }
+            // LumenDo (user 2026-12-19): R3 held fetches the focused game's metadata again (the whole library rescanned)
+            action == InputAction.REFRESH_METADATA -> {
+                if (!isRepeat) controller.refreshMetadata(key?.takeIf { HomeKeys.isGame(it) }?.substringAfter(':')?.let { id -> controller.deps.library.game(id) })
+                true
+            }
             action == InputAction.MENU -> { menu.show(); true }
             action == InputAction.SETTINGS -> { controller.navigate(Destination.Settings); true }
             // View opens Search; held, Surprise me (user, 2026-12-07: the layout lives in Settings, not on a button)
@@ -1135,7 +1140,7 @@ private fun HomeHints(
                 left = listOfNotNull(
                     Hint(InputAction.OPTIONS, "Search", hold = "Hold: Surprise me"),
                     Hint(InputAction.MENU, "Menu", hold = "Hold: Settings"),
-                    if (shelf) Hint(InputAction.STICK_PRESS, if (hideNotInstalled) "Show not installed" else "Hide not installed") else null,
+                    if (shelf) Hint(InputAction.STICK_PRESS, if (hideNotInstalled) "Show not installed" else "Hide not installed", hold = "Hold: Refresh metadata") else null,
                 ),
                 right = right,
             )

@@ -5,7 +5,9 @@ import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import dev.odinportal.lumen.home.fakes.FakeShell
@@ -109,5 +111,59 @@ class LumenDoHomeButtonsTest {
         assertTrue(shell.settings.state.value.hideNotInstalled)
         press(KeyEvent.KEYCODE_BUTTON_THUMBR)
         assertFalse(shell.settings.state.value.hideNotInstalled)
+    }
+
+    @Test
+    fun r3HeldFetchesTheFocusedGamesMetadataAgain() {
+        // LumenDo (user 2026-12-19): held, R3 is Refresh metadata; a short press stays the not-installed switch
+        assertEquals(InputAction.REFRESH_METADATA, dev.odinportal.lumen.home.input.ControllerMap.heldAction(InputAction.STICK_PRESS))
+        compose.onNodeWithTag("cover:g1").assertIsFocused()
+        shell.metadata.ingestRequests.clear()
+        compose.runOnUiThread { controller.onAction(InputAction.REFRESH_METADATA, false) }
+        compose.waitForIdle()
+        assertEquals(listOf("g1"), shell.metadata.ingestRequests.last().toList())
+        assertFalse("holding R3 doesn't hide the games not installed", shell.settings.state.value.hideNotInstalled)
+        assertEquals(Destination.Home, controller.navigator.current.destination)
+    }
+
+    @Test
+    fun aGameDownloadedFromRomMKeepsItsPageUnderItsNewId() {
+        // LumenDo (user 2026-12-19): once downloaded the RomM entry goes and the ROMs folder's takes its place; its page
+        // follows it instead of saying the game is no longer in the library
+        val system = dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM
+        val romm = fakeGame(9, dev.odinportal.lumen.core.library.GameSource.EMULATION).copy(
+            id = "romm:s:9",
+            installState = dev.odinportal.lumen.core.library.InstallState.NOT_INSTALLED,
+            launchExtras = mapOf(
+                system to "ps2",
+                dev.odinportal.lumen.core.romm.RomMApi.EXTRA_ROM_ID to "9",
+                dev.odinportal.lumen.core.romm.RomMApi.EXTRA_FILE to "Game 9 (USA).chd",
+            ),
+        )
+        val others = shell.library.all()
+        compose.runOnUiThread { shell.library.replaceAll(others + romm) }
+        compose.waitForIdle()
+        compose.runOnUiThread { controller.navigate(Destination.Details(romm.id)) }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+
+        val local = fakeGame(9, dev.odinportal.lumen.core.library.GameSource.EMULATION).copy(
+            id = "rom:ps2:primary:Roms/ps2/Game 9 (USA).chd",
+            launchExtras = mapOf(system to "ps2", dev.odinportal.lumen.core.library.Emulation.EXTRA_DOCUMENT_ID to "primary:Roms/ps2/Game 9 (USA).chd"),
+        )
+        // the scan may drop the server's entry before the folder's shows up: the page stays on the game meanwhile
+        compose.runOnUiThread { shell.library.replaceAll(others) }
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        assertEquals(Destination.Details(romm.id), controller.navigator.current.destination)
+        compose.onAllNodesWithText("This game is no longer in your library").assertCountEquals(0)
+
+        compose.runOnUiThread { shell.library.replaceAll(others + local) }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        assertEquals(Destination.Details(local.id), controller.navigator.current.destination)
+        compose.runOnUiThread { controller.back() }
+        compose.waitForIdle()
+        assertEquals("B still goes home", Destination.Home, controller.navigator.current.destination)
     }
 }

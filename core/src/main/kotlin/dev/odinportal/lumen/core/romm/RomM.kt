@@ -102,6 +102,20 @@ class RomMException(message: String) : IOException(message)
 
 /** RomM's API (backend/endpoints: `GET /api/platforms`, `GET /api/roms`, `GET /api/roms/{id}/content/{file}`). */
 object RomMApi {
+    /**
+     * LumenDo: the ROMs folder's entry for the RomM game [romm] once its file is downloaded (same system, same file name):
+     * the game changes id then, and its page follows it. Null while the file isn't in the library.
+     */
+    fun localCopy(romm: dev.odinportal.lumen.core.library.GameEntry, games: List<dev.odinportal.lumen.core.library.GameEntry>): dev.odinportal.lumen.core.library.GameEntry? {
+        if (!isRomM(romm.launchExtras)) return null
+        val file = romm.launchExtras[EXTRA_FILE]?.takeIf { it.isNotBlank() } ?: return null
+        val system = romm.launchExtras[Emulation.EXTRA_SYSTEM] ?: return null
+        return games.firstOrNull { game ->
+            !isRomM(game.launchExtras) && game.launchExtras[Emulation.EXTRA_SYSTEM] == system &&
+                Emulation.fileNameOf(game.launchExtras[Emulation.EXTRA_DOCUMENT_ID]).equals(file, ignoreCase = true)
+        }
+    }
+
     fun parsePlatforms(json: String): List<RomMPlatform> = try {
         val array = JSONArray(json)
         (0 until array.length()).mapNotNull { i ->

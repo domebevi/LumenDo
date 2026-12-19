@@ -2512,7 +2512,15 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             if (failure == null) {
                 sounds.play(UiSound.SUCCESS)
                 showNotice(game.title, "Downloaded", NoticeKind.DONE, art = tileArtOf(game))
-                refreshLibrary()
+                // LumenDo: a scan of its own, after any already running (that one may have listed the folder before the
+                // file was there, and refreshLibrary would only have waited on it)
+                try {
+                    deps.library.refresh()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    refreshLibrary()
+                }
             } else {
                 showNotice(game.title, "Couldn't download", art = tileArtOf(game))
             }
@@ -2649,6 +2657,26 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 showNotice("Library refresh failed", "")
             }
         }
+    }
+
+    /**
+     * LumenDo: R3 held (user, 2026-12-19). The library is looked at again (new ROMs, games changed on RomM), and [game]'s
+     * metadata, art and trailer are fetched again. Lumen fetches a game's metadata once, when it first shows up, and never
+     * again on its own unless the fetch failed or the game changed on RomM: this is the way to ask for it.
+     */
+    fun refreshMetadata(game: GameEntry?) {
+        sounds.play(UiSound.CONFIRM)
+        refreshLibrary()
+        if (game == null) {
+            showNotice("Library", "Refreshing", NoticeKind.INFO)
+            return
+        }
+        if (deps.mediaStorage.downloads.value?.allowed != true) {
+            showNotice(game.title, "Media downloads are off", NoticeKind.INFO, art = tileArtOf(game))
+            return
+        }
+        deps.metadata.requestIngest(listOf(game.id), force = true)
+        showNotice(game.title, "Refreshing metadata", NoticeKind.INFO, art = tileArtOf(game))
     }
 
     /** [sound] null: the caller played its own (a switch in Game options plays Selene's Key). */

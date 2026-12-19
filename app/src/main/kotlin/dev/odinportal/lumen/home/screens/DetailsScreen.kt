@@ -153,11 +153,23 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
     val games by deps.library.games.collectAsStateWithLifecycle()
     val hiddenGames by deps.libraryActions.hiddenGames.collectAsStateWithLifecycle()
     val metadata by deps.metadata.all.collectAsStateWithLifecycle()
+    // LumenDo: a RomM game changes id once downloaded (the ROMs folder's entry stands for it). Its page keeps showing it
+    // meanwhile, then follows it to the new id (user, 2026-12-19: no more "no longer in your library" after a download)
+    var lastRomM by remember(gameId) { mutableStateOf<GameView?>(null) }
     val game by remember(gameId) {
         derivedStateOf {
             val found = games.firstOrNull { it.id == gameId } ?: hiddenGames.firstOrNull { it.id == gameId }
-            found?.let { GameView(it, metadata[gameId]) }
+            found?.let { GameView(it, metadata[gameId]) } ?: lastRomM
         }
+    }
+    LaunchedEffect(game) {
+        val shown = game ?: return@LaunchedEffect
+        if (dev.odinportal.lumen.core.romm.RomMApi.isRomM(shown.entry.launchExtras)) lastRomM = shown
+    }
+    LaunchedEffect(gameId, games, lastRomM) {
+        val romm = lastRomM ?: return@LaunchedEffect
+        val local = dev.odinportal.lumen.core.romm.RomMApi.localCopy(romm.entry, games) ?: return@LaunchedEffect
+        if (controller.navigator.current === entry) controller.navigator.replace(Destination.Details(local.id))
     }
     val focus = rememberScreenFocus(entry)
     val focusManager = LocalFocusManager.current
@@ -185,6 +197,8 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
             InputAction.CONFIRM -> focus.activateFocused() || run { game?.let { controller.launch(it.entry) }; true }
             // Selene's Y: the game's achievements, when there are some to show (the hint says so)
             InputAction.ALT -> achievements != null && game != null && run { controller.navigate(Destination.Achievements(gameId)); true }
+            // LumenDo (user 2026-12-19): R3 held fetches this game's metadata again, as on the home
+            InputAction.REFRESH_METADATA -> { game?.let { controller.refreshMetadata(it.entry) }; true }
             InputAction.UP, InputAction.DOWN, InputAction.LEFT, InputAction.RIGHT ->
                 focusManager.moveOrEnsure(action, focus, listOf(DetailsKeys.PLAY))
             else -> false

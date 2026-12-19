@@ -55,4 +55,20 @@ class RomMMatchTest {
         val (roms, _) = RomMApi.parseRoms("""[{"id":7,"fs_name":"Game.chd","platform_id":1,"updated_at":"2026-12-11T20:00:00Z"}]""")
         assertEquals("2026-12-11T20:00:00Z", roms.single().updatedAt)
     }
+
+    @Test
+    fun aDownloadedGameIsFoundInTheRomsFolderBySystemAndFileName() {
+        fun entry(id: String, extras: Map<String, String>) = dev.odinportal.lumen.core.library.GameEntry(
+            id, "Okami", "", null, dev.odinportal.lumen.core.library.GameSource.EMULATION, null, 0L, launchExtras = extras,
+        )
+        val romm = entry(
+            "romm:s:7",
+            mapOf(dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM to "ps2", RomMApi.EXTRA_ROM_ID to "7", RomMApi.EXTRA_FILE to "Okami (USA).chd"),
+        )
+        val other = entry("rom:gc:1", mapOf(dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM to "gc", dev.odinportal.lumen.core.library.Emulation.EXTRA_DOCUMENT_ID to "primary:Roms/gc/Okami (USA).chd"))
+        assertEquals("not downloaded yet", null, RomMApi.localCopy(romm, listOf(romm, other)))
+        val local = entry("rom:ps2:2", mapOf(dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM to "ps2", dev.odinportal.lumen.core.library.Emulation.EXTRA_DOCUMENT_ID to "primary:Roms/ps2/okami (usa).chd"))
+        assertEquals(local, RomMApi.localCopy(romm, listOf(romm, other, local)))
+        assertEquals("a game not from RomM follows nothing", null, RomMApi.localCopy(local, listOf(local)))
+    }
 }

@@ -30,7 +30,10 @@ enum class InputAction {
     SEARCH,
 
     /** Start held (Selene's "Hold: Settings"): straight to Settings. A short press of Start stays [MENU]. */
-    SETTINGS;
+    SETTINGS,
+
+    /** LumenDo: R3 held (user, 2026-12-19): the focused game's metadata fetched again. A short press stays [STICK_PRESS]. */
+    REFRESH_METADATA;
 
     val isMove: Boolean get() = this == UP || this == DOWN || this == LEFT || this == RIGHT
 }
@@ -84,7 +87,7 @@ object ControllerMap {
 
     fun backButton(swapConfirmBack: Boolean): FaceButton = if (swapConfirmBack) FaceButton.A else FaceButton.B
 
-    /** What holding [action]'s button does (View: Search, Start: Settings), or null when holding it means nothing more. */
+    /** What holding [action]'s button does (View: Search, Start: Settings, R3: Refresh metadata), or null when holding it means nothing more. */
     fun heldAction(action: InputAction): InputAction? = HELD[action]
 }
 
@@ -331,5 +334,9 @@ private const val TRIGGER_PRESS = 0.6f
 private const val VIEW_HOLD_MILLIS = 500L
 
 /** The buttons with a held meaning, and what holding them does. */
-private val HELD = mapOf(InputAction.OPTIONS to InputAction.SEARCH, InputAction.MENU to InputAction.SETTINGS)
+private val HELD = mapOf(
+    InputAction.OPTIONS to InputAction.SEARCH,
+    InputAction.MENU to InputAction.SETTINGS,
+    InputAction.STICK_PRESS to InputAction.REFRESH_METADATA,
+)
 private const val TRIGGER_RELEASE = 0.3f
