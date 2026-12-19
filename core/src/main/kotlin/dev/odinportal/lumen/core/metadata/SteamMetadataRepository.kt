@@ -403,7 +403,10 @@ class SteamMetadataRepository(
      * a failure's backoff ending while Lumen stays open); nothing is fetched while ingest is paused.
      */
     override fun checkServerChanges() {
-        if (!autoIngest || serverArt == null) return
+        if (serverArt == null) return
+        // LumenDo: covers that couldn't be sent go again after a refresh too (the server may be back)
+        scope.launch(Dispatchers.IO) { sendChosenCovers(now = false) }
+        if (!autoIngest) return
         scope.launch(ingestDispatcher) { if (wanted() != null) enqueueDue(library.games.value) }
     }
 

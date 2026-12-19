@@ -87,7 +87,7 @@ class CoverSyncState(private val file: File) {
 
     /** A cover chosen in Lumen at [at]: it waits to be sent. */
     @Synchronized
-    fun chosen(gameId: String, at: Long) = put(gameId, (map[gameId] ?: CoverSyncEntry()).copy(pendingSince = at))
+    fun chosen(gameId: String, at: Long) = store(gameId, (map[gameId] ?: CoverSyncEntry()).copy(pendingSince = at))
 
     /**
      * The cover chosen at [at] is on the server, which keeps it as [baseline] (null: not read back). A cover chosen again
@@ -96,7 +96,7 @@ class CoverSyncState(private val file: File) {
     @Synchronized
     fun sent(gameId: String, at: Long, baseline: String?) {
         val e = map[gameId] ?: CoverSyncEntry()
-        put(gameId, CoverSyncEntry(pendingSince = e.pendingSince?.takeIf { it != at }, baseline = baseline))
+        store(gameId, CoverSyncEntry(pendingSince = e.pendingSince?.takeIf { it != at }, baseline = baseline))
     }
 
     /** The cover chosen at [at] (any when null) won't be sent: it was taken back, or the game isn't on the server. */
@@ -104,17 +104,18 @@ class CoverSyncState(private val file: File) {
     fun dropPending(gameId: String, at: Long? = null) {
         val e = map[gameId] ?: return
         if (at != null && e.pendingSince != at) return
-        put(gameId, e.copy(pendingSince = null))
+        store(gameId, e.copy(pendingSince = null))
     }
 
     /** The server's cover, now as [baseline], is the one in step; nothing waits. */
     @Synchronized
-    fun inStep(gameId: String, baseline: String) = put(gameId, CoverSyncEntry(pendingSince = null, baseline = baseline))
+    fun inStep(gameId: String, baseline: String) = store(gameId, CoverSyncEntry(pendingSince = null, baseline = baseline))
 
-    private fun put(gameId: String, entry: CoverSyncEntry) {
+    private fun store(gameId: String, entry: CoverSyncEntry) {
         if (map[gameId] == entry) return
         if (entry.pendingSince == null && entry.baseline == null) map.remove(gameId) else map[gameId] = entry
-        runCatching {
+        // kept in memory if the file can't be written: the next change writes it again
+        try {
             val o = org.json.JSONObject()
             for ((id, e) in map) {
                 o.put(id, org.json.JSONObject().apply {
@@ -126,6 +127,8 @@ class CoverSyncState(private val file: File) {
             val tmp = File(file.parentFile, file.name + ".tmp")
             tmp.writeText(o.toString())
             tmp.renameTo(file)
+        } catch (_: java.io.IOException) {
+        } catch (_: org.json.JSONException) {
         }
     }
 
