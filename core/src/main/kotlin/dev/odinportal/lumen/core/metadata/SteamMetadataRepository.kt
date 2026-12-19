@@ -389,6 +389,11 @@ class SteamMetadataRepository(
      * Queues every game that is due now and restarts a queue that stopped offline. Event-driven (Lumen back in front,
      * a failure's backoff ending while Lumen stays open); nothing is fetched while ingest is paused.
      */
+    override fun checkServerChanges() {
+        if (!autoIngest || serverArt == null) return
+        scope.launch(ingestDispatcher) { if (wanted() != null) enqueueDue(library.games.value) }
+    }
+
     override fun retryDue() {
         if (!autoIngest) return
         offline = false

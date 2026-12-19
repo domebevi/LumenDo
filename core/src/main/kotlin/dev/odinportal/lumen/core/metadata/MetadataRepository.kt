@@ -87,6 +87,12 @@ interface MetadataRepository {
     /** Looks for games that are due again (a failure past its backoff, art waiting after a clear) and fetches them. */
     fun retryDue() = Unit
 
+    /**
+     * LumenDo: after a library refresh (which reads RomM's `updated_at` again), the games whose art changed on the server
+     * are queued at once, not only when the game list itself changes (user, 2026-12-19).
+     */
+    fun checkServerChanges() = Unit
+
     /** The embed refused to play [youtubeId] (removed, or embedding disabled): drop it from the game's trailers. */
     fun markTrailerUnplayable(gameId: String, youtubeId: String)
 

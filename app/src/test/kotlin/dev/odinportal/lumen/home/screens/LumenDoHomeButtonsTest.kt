@@ -166,4 +166,13 @@ class LumenDoHomeButtonsTest {
         compose.waitForIdle()
         assertEquals("B still goes home", Destination.Home, controller.navigator.current.destination)
     }
+
+    @Test
+    fun aLibraryRefreshLooksForGamesChangedOnRomM() {
+        // LumenDo (user 2026-12-19): RomM's updated_at is compared on every refresh, not only at start
+        val before = shell.metadata.serverChecks
+        compose.runOnUiThread { controller.refreshLibrary() }
+        compose.waitForIdle()
+        assertTrue(shell.metadata.serverChecks > before)
+    }
 }

@@ -2650,6 +2650,8 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         refreshJob = deps.scope.launch {
             try {
                 deps.library.refresh()
+                // LumenDo: a ROM changed on RomM gets its art again now, not at the next start
+                deps.metadata.checkServerChanges()
                 deps.metadata.recoverMissingArt()
             } catch (cancelled: CancellationException) {
                 throw cancelled

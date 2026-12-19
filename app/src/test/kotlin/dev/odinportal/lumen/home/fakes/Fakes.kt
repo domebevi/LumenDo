@@ -449,6 +449,11 @@ class FakeMetadataRepository(initial: Map<String, GameMetadata> = emptyMap()) : 
     override fun requestIngest(gameIds: Collection<String>, force: Boolean) {
         ingestRequests += gameIds
     }
+    var serverChecks = 0
+        private set
+    override fun checkServerChanges() {
+        serverChecks++
+    }
     override fun setPaused(paused: Boolean, reason: String) {
         pausedChanges += paused
     }
