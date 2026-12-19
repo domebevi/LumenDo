@@ -37,11 +37,54 @@ class RomMMatchTest {
     }
 
     @Test
-    fun discsAndRegionalCopiesNeverPairByGuess() {
-        val discs = RomMMatch.match(listOf(rom(1, "Final Fantasy X (Disc 1).chd")), listOf("final fantasy x (disc 1) (eu).chd", "final fantasy x (disc 2) (eu).chd"))
-        assertTrue("two files on the device have its name", discs.isEmpty())
+    fun regionalCopiesNeverPairByGuess() {
         val copies = RomMMatch.match(listOf(rom(1, "Okami (USA).iso"), rom(2, "Okami (Europe).iso")), listOf("okami.chd"))
         assertTrue("two ROMs on the server have its name", copies.isEmpty())
+    }
+
+    @Test
+    fun discsPairByTheirNumber() {
+        val discs = RomMMatch.match(
+            listOf(rom(1, "Final Fantasy X (USA) (Disc 1).chd"), rom(2, "Final Fantasy X (USA) (Disc 2).chd")),
+            listOf("final fantasy x (europe) (disc 1).chd", "final fantasy x (europe) (disc 2).chd"),
+        )
+        assertEquals(mapOf(1 to "final fantasy x (europe) (disc 1).chd", 2 to "final fantasy x (europe) (disc 2).chd"), discs)
+        assertEquals("2", RomMMatch.disc("Game (CD 02 of 3).chd"))
+        assertEquals(null, RomMMatch.disc("Game (USA).chd"))
+    }
+
+    @Test
+    fun theSameNameWithAnotherExtensionPairsBeforeTheTags() {
+        // the USA copy, converted to chd: Europe stays apart, though both are "okami" without tags
+        val matched = RomMMatch.match(listOf(rom(1, "Okami (USA).iso"), rom(2, "Okami (Europe).iso")), listOf("okami (usa).chd"))
+        assertEquals(mapOf(1 to "okami (usa).chd"), matched)
+    }
+
+    @Test
+    fun accentsArticlesAndAmpersandsDoNotSplitAName() {
+        assertEquals(RomMMatch.loose("Pokemon Stadium (USA).z64"), RomMMatch.loose("Pokémon Stadium (Europe).n64"))
+        assertEquals(RomMMatch.loose("Legend of Zelda, The - Wind Waker.rvz"), RomMMatch.loose("The Legend of Zelda - Wind Waker (USA).iso"))
+        assertEquals(RomMMatch.loose("Ratchet and Clank.iso"), RomMMatch.loose("Ratchet & Clank (USA).chd"))
+        assertEquals("metroid prime", RomMMatch.loose("Metroid Prime (USA).nkit.iso"))
+    }
+
+    @Test
+    fun anotherCopyOfAnInstalledGameIsNotOfferedToDownload() {
+        val roms = listOf(
+            rom(1, "Okami (USA).iso"), rom(2, "Okami (Europe).iso"),
+            rom(3, "Final Fantasy VII (USA) (Disc 1).chd"), rom(4, "Final Fantasy VII (USA) (Disc 2).chd"),
+            rom(5, "Xenogears (USA) (Disc 1).chd"), rom(6, "Xenogears (USA) (Disc 2).chd"),
+            rom(7, "Ico (USA).iso"),
+        )
+        // a playlist stands for every disc; one disc on the device leaves the others to download
+        val local = listOf("okami.chd", "final fantasy vii.m3u", "xenogears (japan) (disc 1).chd")
+        assertEquals(setOf(1, 2, 3, 4, 5), RomMMatch.onDevice(roms, local))
+    }
+
+    @Test
+    fun aServerGameOfSeveralFilesIsOnTheDeviceWhenItsDiscsAre() {
+        val folder = RomMRom(9, "Parasite Eve", "Parasite Eve (USA)", 0, 1, multipleFiles = true, coverPath = null)
+        assertEquals(setOf(9), RomMMatch.onDevice(listOf(folder), listOf("parasite eve (usa) (disc 1).chd", "parasite eve (usa) (disc 2).chd")))
     }
 
     @Test

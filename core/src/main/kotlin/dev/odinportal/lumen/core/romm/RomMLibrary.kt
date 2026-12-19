@@ -104,8 +104,8 @@ class RomMLibrary(
                 if (platform.romCount == 0) return@flatMap emptyList()
                 val roms = client.roms(platform.id)
                 seen.add(system.id, roms)
-                // on the device already, by file name or (one each side) by name without tags (LumenDo)
-                val local = RomMMatch.match(roms, localFiles[system.id].orEmpty()).keys
+                // on the device already, the same file or another copy of the same game (LumenDo)
+                val local = RomMMatch.onDevice(roms, localFiles[system.id].orEmpty())
                 roms
                     .filter { it.id !in local }
                     // a game of several files comes as RomM's zip, which only some emulators open: those that list zip

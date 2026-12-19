@@ -47,35 +47,77 @@ data class RomMRom(
 )
 
 /**
- * Which of the server's ROMs are the files already on the device (LumenDo). The same file name (any case) first; then
- * the same name without its tags and extension ([loose]: `Game (USA) (En,Fr).chd` and `Game (Europe).iso` are both
- * `game`), only when one file on each side has it, so discs of one game or regional copies never pair by guess.
+ * Which of the server's ROMs are the files already on the device (LumenDo). Pairs, each step only among what is left,
+ * and by a name only when one file on each side has it: the same file name (any case); the same name with another
+ * extension (`Game (USA).iso` and `Game (USA).chd`); the same name and disc without tags (`Game (USA) (Disc 1).chd` and
+ * `Game (Europe) (Disc 1).chd`); the same name without tags and extension ([loose]). [onDevice] then also counts as on
+ * the device the server's other copies of a game that is there (another region, the discs behind a `.m3u`), so a game
+ * never shows both installed and to download.
  */
 object RomMMatch {
-    fun loose(fileName: String): String {
-        var name = fileName.trim()
+    private val EXTENSION = Regex("""\.[\p{L}\p{N}]{1,5}$""")
+    private val NKIT = Regex("""\.nkit$""", RegexOption.IGNORE_CASE)
+    private val TAGS = Regex("""\([^)]*\)|\[[^\]]*\]|\{[^}]*\}""")
+    private val DISC = Regex("""[(\[]\s*(?:disc|disk|cd|dvd)\s*([0-9]+|[a-z])(?:\s*of\s*[0-9]+)?\s*[)\]]""", RegexOption.IGNORE_CASE)
+    private val MARKS = Regex("""\p{M}+""")
+    private val NOT_WORD = Regex("""[^\p{L}\p{N}]+""")
+    private val FILLER = setOf("the", "and")
+
+    private fun stripExtension(fileName: String): String {
+        val name = fileName.trim()
         val dot = name.lastIndexOf('.')
-        if (dot > 0 && name.length - dot in 2..6 && name.substring(dot + 1).all { it.isLetterOrDigit() }) name = name.substring(0, dot)
-        return name
-            .replace(Regex("""\([^)]*\)|\[[^\]]*\]|\{[^}]*\}"""), " ")
-            .lowercase()
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
-            .trim()
+        val base = if (dot > 0 && EXTENSION.containsMatchIn(name.substring(dot))) name.substring(0, dot) else name
+        return base.replace(NKIT, "")
     }
+
+    // lower case, no accents, words only, without "the" and "and" ("The Legend of Zelda, The" and "Ratchet & Clank")
+    private fun words(text: String): String =
+        java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD).replace(MARKS, "")
+            .lowercase()
+            .split(NOT_WORD)
+            .filter { it.isNotEmpty() && it !in FILLER }
+            .joinToString(" ")
+
+    /** A file's name without its tags and extension: `Ratchet & Clank (USA) [!].chd` is `ratchet clank`. */
+    fun loose(fileName: String): String = words(stripExtension(fileName).replace(TAGS, " "))
+
+    /** The file's disc (`(Disc 2)`, `(CD 2)`, `(Disc 2 of 3)` are `2`), null when it names none. */
+    fun disc(fileName: String): String? =
+        DISC.find(fileName)?.groupValues?.get(1)?.lowercase()?.let { it.trimStart('0').ifEmpty { "0" } }
+
+    private fun stem(fileName: String): String = words(stripExtension(fileName))
+    private fun looseDisc(fileName: String): String = loose(fileName).takeIf { it.isNotEmpty() }?.let { "$it#${disc(fileName)}" } ?: ""
 
     /** The ROMs of one system that are on the device: ROM id to the local file name ([local], as on the device). */
     fun match(roms: List<RomMRom>, local: Collection<String>): Map<Int, String> {
-        val exact = local.associateBy { it.lowercase() }
         val matched = HashMap<Int, String>()
-        val left = roms.filter { rom -> exact[rom.fileName.lowercase()]?.also { matched[rom.id] = it } == null }
-        val usedLocal = matched.values.toSet()
-        val localByLoose = local.filter { it !in usedLocal }.groupBy(::loose).filterKeys { it.isNotEmpty() }
-        val romsByLoose = left.groupBy { loose(it.fileName) }
-        for ((key, romsHere) in romsByLoose) {
-            val files = localByLoose[key] ?: continue
-            if (romsHere.size == 1 && files.size == 1) matched[romsHere[0].id] = files[0]
+        val exact = local.associateBy { it.lowercase() }
+        roms.forEach { rom -> exact[rom.fileName.lowercase()]?.let { matched[rom.id] = it } }
+        for (key in listOf(::stem, ::looseDisc, ::loose)) {
+            val used = matched.values.toSet()
+            val localByKey = local.filter { it !in used }.groupBy(key).filterKeys { it.isNotEmpty() }
+            val romsByKey = roms.filter { it.id !in matched }.groupBy { key(it.fileName) }
+            for ((name, romsHere) in romsByKey) {
+                val files = localByKey[name] ?: continue
+                if (romsHere.size == 1 && files.size == 1) matched[romsHere[0].id] = files[0]
+            }
         }
         return matched
+    }
+
+    /**
+     * The ids of the ROMs of one system that the device has ([match]) or has another copy of: a local file with the same
+     * name without tags, unless both name a disc and it's another disc (disc 1 on the device leaves disc 2 to download).
+     */
+    fun onDevice(roms: List<RomMRom>, local: Collection<String>): Set<Int> {
+        val paired = match(roms, local).keys
+        val discsByName = local.groupBy(::loose, ::disc).filterKeys { it.isNotEmpty() }
+        return roms.filter { rom ->
+            rom.id in paired || discsByName[loose(rom.fileName)]?.let { discs ->
+                val disc = disc(rom.fileName)
+                disc == null || discs.any { it == null || it == disc }
+            } == true
+        }.mapTo(HashSet()) { it.id }
     }
 }
 
