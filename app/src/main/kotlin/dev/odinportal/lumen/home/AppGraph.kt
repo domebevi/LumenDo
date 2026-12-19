@@ -335,6 +335,7 @@ class AppGraph(private val app: Application) {
                     romm.disconnect()
                     libraryRepository.refresh()
                 }
+                override fun setSendCovers(on: Boolean) = romm.setSendCovers(on)
                 override suspend fun download(game: dev.odinportal.lumen.core.library.GameEntry): String? {
                     val extras = game.launchExtras
                     val id = extras[dev.odinportal.lumen.core.romm.RomMApi.EXTRA_ROM_ID]?.toIntOrNull() ?: return "This game isn't on your RomM server."

@@ -9,6 +9,7 @@ import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.library.SafLocation
 import dev.odinportal.lumen.core.db.GameEntity
+import dev.odinportal.lumen.core.metadata.CoverSend
 import dev.odinportal.lumen.core.metadata.ServerArt
 import dev.odinportal.lumen.core.metadata.ServerArtSource
 import java.io.File
@@ -32,6 +33,10 @@ data class RomMState(
     /** The game being downloaded and how far, 0..1 (null: none). */
     val downloading: String? = null,
     val progress: Float = 0f,
+    /** LumenDo: the covers chosen in Lumen go to the server too (Connections > RomM Server). */
+    val sendCovers: Boolean = true,
+    /** LumenDo: why the last cover couldn't be sent, for the RomM panel; null when it went or none was sent. */
+    val coverProblem: String? = null,
 )
 
 /**
@@ -44,8 +49,15 @@ class RomMLibrary(
     private val store: RomMStore,
     private val clientFor: (RomMConfig) -> RomMClient = ::RomMClient,
 ) : ServerArtSource {
-    private val mutable = MutableStateFlow(RomMState())
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val mutable = MutableStateFlow(RomMState(sendCovers = prefs.getBoolean(SEND_COVERS, true)))
     val state: StateFlow<RomMState> = mutable.asStateFlow()
+
+    /** LumenDo: whether the covers chosen in Lumen go to the server too. */
+    fun setSendCovers(on: Boolean) {
+        prefs.edit().putBoolean(SEND_COVERS, on).apply()
+        mutable.update { it.copy(sendCovers = on, coverProblem = null) }
+    }
     private val lock = Mutex()
     private var config: RomMConfig? = null
     private var loaded = false
@@ -75,7 +87,7 @@ class RomMLibrary(
             loaded = true
         }
         val playable = platforms.filter { RomMApi.systemFor(it) != null }.sumOf { it.romCount }
-        mutable.update { it.copy(loaded = true, address = candidate.address, games = playable, error = null) }
+        mutable.update { it.copy(loaded = true, address = candidate.address, games = playable, error = null, coverProblem = null) }
         null
     }
 
@@ -85,7 +97,7 @@ class RomMLibrary(
             config = null
             loaded = true
         }
-        mutable.update { RomMState(loaded = true) }
+        mutable.update { RomMState(loaded = true, sendCovers = it.sendCovers) }
     }
 
     /**
@@ -229,6 +241,11 @@ class RomMLibrary(
             exact["$systemId/${fileName.lowercase()}"] ?: loose["$systemId/${RomMMatch.loose(fileName)}"]
 
         fun updatedAt(romId: Int): String? = updated[romId]
+
+        /** LumenDo: what the server said after Lumen changed the ROM, so the change isn't taken for the server's own. */
+        fun setUpdatedAt(romId: Int, at: String) {
+            updated[romId] = at
+        }
     }
 
     private suspend fun romIdFor(cfg: RomMConfig, systemId: String, fileName: String): Int? = indexLock.withLock {
@@ -267,14 +284,7 @@ class RomMLibrary(
         if (game.source != GameSource.EMULATION.name) return@withContext null
         val cfg = current() ?: return@withContext null
         try {
-            val extras = game.launchExtras
-            val romId = extras[RomMApi.EXTRA_ROM_ID]?.toIntOrNull()
-                ?: run {
-                    val system = extras[Emulation.EXTRA_SYSTEM] ?: return@withContext null
-                    val file = RomMApi.fileNameOf(extras) ?: return@withContext null
-                    romIdFor(cfg, system, file)
-                }
-                ?: return@withContext null
+            val romId = romIdOf(cfg, game.launchExtras) ?: return@withContext null
             clientFor(cfg).art(romId).takeUnless { it.isEmpty }?.let { art ->
                 fun url(path: String) = ServerArt.URL_PREFIX + path
                 ServerArt(
@@ -290,6 +300,40 @@ class RomMLibrary(
         } catch (e: IOException) {
             LumenLog.w(TAG, "RomM art unavailable", e.message)
             null
+        }
+    }
+
+    /** A RomM entry's ROM by its id, a game in the ROMs folder's by its system and file name; null when not on the server. */
+    private suspend fun romIdOf(cfg: RomMConfig, extras: Map<String, String>): Int? =
+        extras[RomMApi.EXTRA_ROM_ID]?.toIntOrNull() ?: run {
+            val system = extras[Emulation.EXTRA_SYSTEM] ?: return null
+            val file = RomMApi.fileNameOf(extras) ?: return null
+            romIdFor(cfg, system, file)
+        }
+
+    /**
+     * LumenDo: [webp] as [game]'s cover on the server (user, 2026-12-19). What the server says it changed at is kept as
+     * the ROM's version, so Lumen doesn't fetch its own cover back as a change made on the server.
+     */
+    override suspend fun sendCover(game: GameEntity, webp: ByteArray): CoverSend = withContext(Dispatchers.IO) {
+        if (!state.value.sendCovers) return@withContext CoverSend.Off
+        if (game.source != GameSource.EMULATION.name) return@withContext CoverSend.NotOnServer
+        val cfg = current() ?: return@withContext CoverSend.NotOnServer
+        try {
+            val romId = romIdOf(cfg, game.launchExtras) ?: return@withContext CoverSend.NotOnServer
+            val updated = clientFor(cfg).uploadCover(romId, webp)
+            indexLock.withLock { if (indexFor == cfg.address) updated.updatedAt?.let { index.setUpdatedAt(romId, it) } }
+            mutable.update { it.copy(coverProblem = null) }
+            CoverSend.Sent(version = updated.updatedAt, coverUrl = updated.coverPath?.let { ServerArt.URL_PREFIX + it })
+        } catch (e: RomMReadOnlyException) {
+            mutable.update { it.copy(coverProblem = e.message) }
+            CoverSend.Refused
+        } catch (_: dev.odinportal.lumen.core.metadata.HttpNotFoundException) {
+            CoverSend.NotOnServer
+        } catch (e: IOException) {
+            LumenLog.w(TAG, "RomM cover not sent", e.message)
+            mutable.update { it.copy(coverProblem = "Covers wait until the server answers.") }
+            CoverSend.Failed
         }
     }
 
@@ -318,5 +362,7 @@ class RomMLibrary(
 
     private companion object {
         const val TAG = "LumenRomM"
+        const val PREFS = "lumendo_romm"
+        const val SEND_COVERS = "send_covers"
     }
 }

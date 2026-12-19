@@ -18,6 +18,7 @@ downloads altogether, in Settings > Art and Downloads.
 | More artwork for games Steam doesn't cover | Lumen's artwork server (a Cloudflare Worker that forwards to SteamGridDB, `lumen-art.mattxslv.workers.dev`), or SteamGridDB directly with your own key | A game's name or SteamGridDB / Steam ID. The server stores nothing about you; it only caches SteamGridDB's answers |
 | Trailers | Steam's CDN, YouTube (`youtube-nocookie.com`) | The video being played |
 | ROM artwork, details and videos (LumenDo, only with a RomM server set up) | Your own RomM server | Your RomM login, and which of its ROMs to show. A video is saved with the game's art on the device |
+| A cover you choose for a ROM (LumenDo, only with a RomM server set up and Send covers to RomM on, the default; turn it off in Settings > Connections > RomM Server) | Your own RomM server | Your RomM login, the ROM, and the picture, which becomes its cover on the server |
 | Store (free games, sales, top sellers) | Steam, Epic Games, GOG, Microsoft Store, CheapShark | Nothing about you; the lists are the same for everyone (plus your chosen currency's country) |
 | News | PC Gamer, Rock Paper Shotgun, PCGamesN and any feed you add | Nothing about you |
 | Achievements (only if you sign in) | Steam (`api.steampowered.com`, `steamcommunity.com`) | Your Steam sign-in, to read your achievements |

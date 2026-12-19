@@ -110,6 +110,14 @@ class SteamMetadataRepository(
 
     private val userFiles = UserArtFiles(File(context.filesDir, "user_art"))
 
+    /** LumenDo: the chosen covers kept in step with the player's server (RomM), both ways ([CoverSync]). */
+    private val coverSync = CoverSyncState(File(File(context.filesDir, "user_art"), "cover-sync.json"))
+    private val coverLock = Mutex()
+
+    /** When covers that couldn't be sent are tried again by themselves, and the wait before the next try. */
+    @Volatile private var nextCoverTryAt = 0L
+    @Volatile private var coverRetryMillis = COVER_RETRY_FIRST_MS
+
     /** The pictures the player chose, by game and kind, as file URIs: laid over the downloaded art in [all]. */
     private val userUris = MutableStateFlow<Map<String, Map<ArtKind, String>>>(emptyMap())
 
@@ -209,6 +217,7 @@ class SteamMetadataRepository(
         scope.launch(ingestDispatcher) {
             runCatching { refreshArtForNewRules() }.onFailure { if (it is CancellationException) throw it else LumenLog.w(TAG, "Art rules refresh failed", it.message) }
             runCatching { refreshForServerArt() }.onFailure { if (it is CancellationException) throw it else LumenLog.w(TAG, "Server art refresh failed", it.message) }
+            scope.launch(Dispatchers.IO) { sendChosenCovers(now = true) }
             for (signal in wake) if (!offline) drain()
         }
         if (autoIngest) {
@@ -220,6 +229,10 @@ class SteamMetadataRepository(
         }
         scope.launch {
             mediaDownloads.collect { if (it?.allowed != true) dropQueue() }
+        }
+        // LumenDo: covers that couldn't be sent go again when the library is read again (the server may be back)
+        if (serverArt != null) {
+            scope.launch(Dispatchers.IO) { library.games.collect { sendChosenCovers(now = false) } }
         }
         // the player's Pause in Settings > Downloads: the queue holds where it is and carries on from there
         scope.launch {
@@ -638,7 +651,90 @@ class SteamMetadataRepository(
             ArtProcessor.writeWebp(blur, File(userFiles.dir(gameId), UserArtFiles.BLUR))
         }
         publishUserArt(gameId)
+        // LumenDo: a cover goes to the player's server too (the background stays on the device: RomM has no field for it)
+        if (kind == ArtKind.COVER && serverArt != null) {
+            coverSync.chosen(gameId, clock())
+            scope.launch(Dispatchers.IO) { sendChosenCovers(now = true) }
+        }
         return true
+    }
+
+    /**
+     * LumenDo: the covers chosen in Lumen that the server doesn't have yet, sent one by one. [now] for a cover just
+     * chosen (or at start); otherwise only once the wait after a failure is over, doubling up to an hour.
+     */
+    private suspend fun sendChosenCovers(now: Boolean) {
+        val source = serverArt ?: return
+        if (coverSync.pending().isEmpty()) return
+        if (!now && clock() < nextCoverTryAt) return
+        coverLock.withLock {
+            for ((gameId, at) in coverSync.pending()) {
+                val game = gameDao.get(gameId)
+                val file = userFiles.file(gameId, ArtKind.COVER)
+                if (game == null || !file.isFile) {
+                    coverSync.dropPending(gameId, at)
+                    continue
+                }
+                val bytes = try {
+                    file.readBytes()
+                } catch (_: IOException) {
+                    continue
+                }
+                when (val sent = source.sendCover(game, bytes)) {
+                    is CoverSend.Sent -> {
+                        sent.version?.let { serverVersions.put(gameId, it) }
+                        val baseline = sent.coverUrl?.let { url ->
+                            try {
+                                source.bytes(url, MetadataHttp.MAX_IMAGE_BYTES)?.let(CoverSync::hash)
+                            } catch (_: IOException) {
+                                null
+                            }
+                        }
+                        coverSync.sent(gameId, at, baseline)
+                        coverRetryMillis = COVER_RETRY_FIRST_MS
+                        nextCoverTryAt = 0L
+                    }
+                    CoverSend.NotOnServer, CoverSend.Off -> coverSync.dropPending(gameId, at)
+                    CoverSend.Refused -> {
+                        nextCoverTryAt = clock() + COVER_RETRY_MAX_MS
+                        return
+                    }
+                    CoverSend.Failed -> {
+                        nextCoverTryAt = clock() + coverRetryMillis
+                        coverRetryMillis = (coverRetryMillis * 2).coerceAtMost(COVER_RETRY_MAX_MS)
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * LumenDo: [gameId]'s cover on the server read again ([server]'s first, changed there at [version]) against the one
+     * the player chose in Lumen ([CoverSync.decide]): a cover changed on the server after the choice replaces it.
+     */
+    private suspend fun syncCoverFromServer(gameId: String, server: ServerArt, version: String?) {
+        val source = serverArt ?: return
+        val url = server.coverUrls.firstOrNull() ?: return
+        if (!userFiles.file(gameId, ArtKind.COVER).isFile) return
+        val bytes = try {
+            source.bytes(url, MetadataHttp.MAX_IMAGE_BYTES)
+        } catch (_: IOException) {
+            null
+        } ?: return
+        val hash = CoverSync.hash(bytes)
+        coverLock.withLock {
+            val hasLocal = userFiles.file(gameId, ArtKind.COVER).isFile
+            when (CoverSync.decide(coverSync.get(gameId), hasLocal, hash, CoverSync.parseTime(version))) {
+                CoverOutcome.NOTHING, CoverOutcome.KEEP_LOCAL -> Unit
+                CoverOutcome.ADOPT -> coverSync.inStep(gameId, hash)
+                CoverOutcome.TAKE_SERVER -> {
+                    userFiles.clear(gameId, ArtKind.COVER)
+                    coverSync.inStep(gameId, hash)
+                    publishUserArt(gameId)
+                }
+            }
+        }
     }
 
     /** One Next art at a time: two presses close together both went on from the same pick, landing on the same picture. */
@@ -733,6 +829,8 @@ class SteamMetadataRepository(
     override suspend fun clearUserArt(gameId: String, kind: ArtKind?) {
         withContext(Dispatchers.IO) {
             userFiles.clear(gameId, kind)
+            // LumenDo: a cover taken back isn't sent; the server keeps the one it has
+            if (kind == null || kind == ArtKind.COVER) coverSync.dropPending(gameId)
             if (kind == null) {
                 val picks = runCatching { org.json.JSONObject(userPicksFile.readText()) }.getOrNull()
                 if (picks != null) {
@@ -1084,7 +1182,9 @@ class SteamMetadataRepository(
         }
         // the player's server's art and trailers for a ROM go first, Lumen's own sources fill what it lacks (LumenDo)
         val fromServer = if (wanted.gameArt || wanted.trailers) serverArt?.art(game) else null
-        serverArt?.version(game.source, game.launchExtras)?.let { serverVersions.put(game.id, it) }
+        val serverVersion = serverArt?.version(game.source, game.launchExtras)
+        if (fromServer != null && wanted.gameArt) syncCoverFromServer(gameId, fromServer, serverVersion)
+        serverVersion?.let { serverVersions.put(game.id, it) }
         if (fromServer != null) collected = withServerArt(collected, fromServer, title, wanted.trailers)
         if (!wanted.gameArt) collected = collected?.withoutImages()
         var trailerCheckedAt = if (wanted.trailers && fromServer?.trailers(title)?.isNotEmpty() == true) clock() else 0L
@@ -1817,6 +1917,8 @@ class SteamMetadataRepository(
 
         /** SteamGridDB's pictures of a kind that Next art goes through (and Choose shows), best first. */
         private const val MAX_ART_CHOICES = 50
+        private const val COVER_RETRY_FIRST_MS = 60_000L
+        private const val COVER_RETRY_MAX_MS = 60 * 60_000L
         private const val MAX_IGDB_HEROES = 4
         private const val TAG = "LumenMetadata"
         private const val HERO_BLUR_RADIUS = 6

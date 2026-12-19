@@ -85,6 +85,7 @@ internal fun connections(
     signOutOfRetro: () -> Unit,
     removeSteamGridDbKey: () -> Unit,
     setPcWake: (Boolean) -> Unit = {},
+    setSendCovers: (Boolean) -> Unit = {},
 ): List<Connection> = buildList {
     val romm = state.romm
     val rommOn = romm.address != null
@@ -95,9 +96,18 @@ internal fun connections(
             romm.address ?: "Your RomM library: games, art and the ROMs to download.",
             connected = rommOn && romm.error == null,
             status = rommStatus(romm),
-            facts = rommFacts(romm),
+            facts = rommFacts(romm) + listOfNotNull(if (rommOn) "Covers" to coversLabel(romm) else null),
             buttons = if (rommOn) {
-                listOf(PaneButton("change", "Change", { open(Destination.RomMLogin) }), PaneButton("disconnect", "Disconnect", disconnectRomM))
+                listOf(
+                    PaneButton("change", "Change", { open(Destination.RomMLogin) }),
+                    // LumenDo: a cover chosen in Lumen goes to RomM too, and one changed on RomM comes back (user, 2026-12-19)
+                    PaneButton(
+                        "covers",
+                        if (romm.sendCovers) "Send covers to RomM: On" else "Send covers to RomM: Off",
+                        { setSendCovers(!romm.sendCovers) },
+                    ),
+                    PaneButton("disconnect", "Disconnect", disconnectRomM),
+                )
             } else {
                 listOf(PaneButton("connect", "Connect", { open(Destination.RomMLogin) }))
             },
@@ -264,7 +274,12 @@ internal fun rememberConnections(controller: ShellController): List<Connection> 
     signOutOfRetro = controller::signOutOfRetroAchievements,
     removeSteamGridDbKey = { controller.setSteamGridDbKey(null) },
     setPcWake = { on -> controller.deps.pcHosts.setWake(controller.deps.pcHosts.state.value.host?.wakeMac, on) },
+    setSendCovers = controller.deps.romm::setSendCovers,
 )
+
+/** What the RomM panel says of the covers chosen in Lumen: sent to RomM, kept on the device, or why they wait. */
+internal fun coversLabel(romm: RomMState): String =
+    if (!romm.sendCovers) "Kept on this device" else romm.coverProblem ?: "Sent to RomM"
 
 /** What the PC's panel says of Wake PC: Off, On, or that the MAC address is still missing. */
 internal fun wakeLabel(mac: String?, on: Boolean): String = when {

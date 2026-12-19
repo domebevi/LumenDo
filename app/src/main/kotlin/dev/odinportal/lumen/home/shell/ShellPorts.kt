@@ -791,6 +791,9 @@ interface RomMPort {
 
     /** Downloads a RomM game into the ROMs folder; null when it's there, else why not. */
     suspend fun download(game: dev.odinportal.lumen.core.library.GameEntry): String?
+
+    /** LumenDo: whether the covers chosen in Lumen go to the server too. */
+    fun setSendCovers(on: Boolean) = Unit
 }
 
 object NoRomM : RomMPort {

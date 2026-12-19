@@ -140,7 +140,13 @@ data class RomMArt(
 }
 
 /** Why the server couldn't be used, for the player. */
-class RomMException(message: String) : IOException(message)
+open class RomMException(message: String) : IOException(message)
+
+/** LumenDo: the server took the login but won't let it change a game (RomM's `roms.write`: the Editor or Admin role). */
+class RomMReadOnlyException : RomMException("Your RomM account can't change covers: it needs the Editor or Admin role.")
+
+/** LumenDo: what the server says of a ROM after a change (`PUT /api/roms/{id}`): when it changed, and its cover's path. */
+data class RomMUpdated(val updatedAt: String?, val coverPath: String?)
 
 /** RomM's API (backend/endpoints: `GET /api/platforms`, `GET /api/roms`, `GET /api/roms/{id}/content/{file}`). */
 object RomMApi {
@@ -219,6 +225,29 @@ object RomMApi {
         )
     } catch (e: JSONException) {
         throw RomMException("The server's game details couldn't be read.")
+    }
+
+    /** LumenDo: the ROM the server sends back after a change (`DetailedRomSchema`): its `updated_at` and cover. */
+    fun parseUpdated(json: String): RomMUpdated = try {
+        val o = JSONObject(json)
+        fun text(key: String): String? = o.optString(key).takeIf { it.isNotBlank() && it != "null" }
+        RomMUpdated(updatedAt = text("updated_at"), coverPath = text("path_cover_large")?.let(::resourcePath))
+    } catch (e: JSONException) {
+        throw RomMException("The server's answer couldn't be read.")
+    }
+
+    /**
+     * LumenDo: a `multipart/form-data` body holding one file, [bytes] as [field] named [fileName] ([mime]), between
+     * [boundary]s (RFC 7578), as RomM's edit (`PUT /api/roms/{id}`, field `artwork`) takes a cover.
+     */
+    fun multipartFile(boundary: String, field: String, fileName: String, mime: String, bytes: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        val head = "--$boundary\r\nContent-Disposition: form-data; name=\"$field\"; filename=\"$fileName\"\r\n" +
+            "Content-Type: $mime\r\n\r\n"
+        out.write(head.toByteArray(Charsets.UTF_8))
+        out.write(bytes)
+        out.write("\r\n--$boundary--\r\n".toByteArray(Charsets.UTF_8))
+        return out.toByteArray()
     }
 
     /**
@@ -315,6 +344,22 @@ class RomMClient(private val config: RomMConfig) {
     /** A ROM's art ([RomMArt]). */
     fun art(romId: Int): RomMArt = RomMApi.parseArt(getText("/api/roms/$romId"))
 
+    /**
+     * LumenDo: [webp] as ROM [romId]'s cover (`PUT /api/roms/{id}`, the file in `artwork`, as RomM's own Edit sends it):
+     * RomM keeps it and locks it, so a later scan leaves it. [RomMReadOnlyException] when the account can't change games.
+     */
+    fun uploadCover(romId: Int, webp: ByteArray): RomMUpdated {
+        val boundary = "LumenDo" + java.util.UUID.randomUUID().toString().replace("-", "")
+        val body = RomMApi.multipartFile(boundary, "artwork", "cover.webp", "image/webp", webp)
+        val path = "/api/roms/$romId"
+        return request(path, "PUT", "multipart/form-data; boundary=$boundary", body) { status, _, input ->
+            if (status == 403) throw RomMReadOnlyException()
+            if (status == 404) throw HttpNotFoundException(path, status)
+            check(status, path)
+            RomMApi.parseUpdated(String(readAll(input), Charsets.UTF_8))
+        }
+    }
+
     /** A file on the server ([RomMApi.resourcePath]) of at most [maxBytes]; a missing one is [HttpNotFoundException]. */
     fun bytes(path: String, maxBytes: Int): ByteArray = request(path) { status, length, body ->
         if (status == 404 || status == 403) throw HttpNotFoundException(path, status)
@@ -371,18 +416,35 @@ class RomMClient(private val config: RomMConfig) {
         }
     }
 
-    private fun <T> request(path: String, read: (Int, Long, InputStream) -> T): T {
+    /** A GET, or (LumenDo) another [method] sending [body] as [contentType]. */
+    private fun <T> request(
+        path: String,
+        method: String = "GET",
+        contentType: String? = null,
+        body: ByteArray? = null,
+        read: (Int, Long, InputStream) -> T,
+    ): T {
         val url = base.resolve(base.path.trimEnd('/') + path)
-        return if (base.scheme == "https") httpsRequest(url, read) else plainRequest(url, read)
+        val send = Outgoing(method, contentType, body)
+        return if (base.scheme == "https") httpsRequest(url, send, read) else plainRequest(url, send, read)
     }
 
-    private fun <T> httpsRequest(url: URI, read: (Int, Long, InputStream) -> T): T {
+    private class Outgoing(val method: String, val contentType: String?, val body: ByteArray?)
+
+    private fun <T> httpsRequest(url: URI, send: Outgoing, read: (Int, Long, InputStream) -> T): T {
         val connection = url.toURL().openConnection() as HttpURLConnection
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = READ_TIMEOUT_MS
         connection.setRequestProperty("Authorization", authorization)
         connection.setRequestProperty("Accept", "application/json, */*")
         try {
+            if (send.body != null) {
+                connection.requestMethod = send.method
+                connection.doOutput = true
+                send.contentType?.let { connection.setRequestProperty("Content-Type", it) }
+                connection.setFixedLengthStreamingMode(send.body.size)
+                connection.outputStream.use { it.write(send.body) }
+            }
             val status = connection.responseCode
             val body = if (status in 200..299) connection.inputStream else (connection.errorStream ?: InputStream.nullInputStream())
             return body.use { read(status, connection.contentLengthLong, it) }
@@ -395,7 +457,7 @@ class RomMClient(private val config: RomMConfig) {
     }
 
     /** HTTP/1.1 over a socket for a local server ([isLocal]), with redirects to the same kind of address followed. */
-    private fun <T> plainRequest(url: URI, read: (Int, Long, InputStream) -> T, redirects: Int = 0): T {
+    private fun <T> plainRequest(url: URI, send: Outgoing, read: (Int, Long, InputStream) -> T, redirects: Int = 0): T {
         val host = url.host ?: throw RomMException("Enter the server's address, such as http://192.168.1.50:8080.")
         if (!isLocal(host)) throw RomMException("Use https:// for a server outside your home network.")
         val port = if (url.port > 0) url.port else 80
@@ -404,9 +466,12 @@ class RomMClient(private val config: RomMConfig) {
             Socket().use { socket ->
                 socket.connect(InetSocketAddress(host, port), TIMEOUT_MS)
                 socket.soTimeout = READ_TIMEOUT_MS
-                val head = "GET $target HTTP/1.1\r\nHost: $host:$port\r\nAuthorization: $authorization\r\n" +
-                    "Accept: application/json, */*\r\nUser-Agent: Lumen\r\nConnection: close\r\n\r\n"
-                socket.getOutputStream().apply { write(head.toByteArray(Charsets.ISO_8859_1)); flush() }
+                val head = plainHead(send, target, "$host:$port", authorization)
+                socket.getOutputStream().apply {
+                    write(head.toByteArray(Charsets.ISO_8859_1))
+                    send.body?.let { write(it) }
+                    flush()
+                }
                 val input = BufferedInputStream(socket.getInputStream())
                 val statusLine = readLine(input) ?: throw RomMException("The server didn't answer at ${config.address}.")
                 val status = statusLine.split(' ').getOrNull(1)?.toIntOrNull() ?: throw RomMException("That address isn't a RomM server.")
@@ -417,9 +482,10 @@ class RomMClient(private val config: RomMConfig) {
                     val colon = line.indexOf(':')
                     if (colon > 0) headers[line.substring(0, colon).trim().lowercase()] = line.substring(colon + 1).trim()
                 }
-                if (status in 300..399 && redirects < 3) {
+                // only a GET follows a redirect: a change isn't sent twice (LumenDo)
+                if (status in 300..399 && redirects < 3 && send.body == null) {
                     val location = headers["location"] ?: throw RomMException("The server answered $status.")
-                    return plainRequest(url.resolve(location), read, redirects + 1)
+                    return plainRequest(url.resolve(location), send, read, redirects + 1)
                 }
                 val length = headers["content-length"]?.toLongOrNull() ?: -1L
                 val body: InputStream = when {
@@ -474,6 +540,17 @@ class RomMClient(private val config: RomMConfig) {
         private const val MAX_ROMS = 20_000
         private const val TIMEOUT_MS = 8_000
         private const val READ_TIMEOUT_MS = 60_000
+
+        /** The request line and headers sent to a local server; a body's type and length with it (LumenDo). */
+        private fun plainHead(send: Outgoing, target: String, hostPort: String, authorization: String): String = buildString {
+            append("${send.method} $target HTTP/1.1\r\nHost: $hostPort\r\nAuthorization: $authorization\r\n")
+            append("Accept: application/json, */*\r\nUser-Agent: Lumen\r\nConnection: close\r\n")
+            if (send.body != null) {
+                send.contentType?.let { append("Content-Type: $it\r\n") }
+                append("Content-Length: ${send.body.size}\r\n")
+            }
+            append("\r\n")
+        }
 
         /** `192.168.1.50:8080` or `http://...`; a scheme is added when it has none (http, as servers at home are). */
         fun parseAddress(text: String): URI? {

@@ -55,4 +55,66 @@ class RomMTest {
         assertEquals("http://192.168.1.50:8080", RomMClient.parseAddress("192.168.1.50:8080/").toString())
         assertNull(RomMClient.parseAddress("  "))
     }
+
+    @Test
+    fun aCoverGoesAsOneFileInAMultipartBody() {
+        val body = String(RomMApi.multipartFile("B", "artwork", "cover.webp", "image/webp", "RIFF".toByteArray()), Charsets.UTF_8)
+        assertEquals(
+            "--B\r\nContent-Disposition: form-data; name=\"artwork\"; filename=\"cover.webp\"\r\nContent-Type: image/webp\r\n\r\nRIFF\r\n--B--\r\n",
+            body,
+        )
+        val updated = RomMApi.parseUpdated("""{"id":5,"updated_at":"2026-12-19T21:00:00+00:00","path_cover_large":"/assets/romm/resources/roms/1/5/cover/big.png?ts=x"}""")
+        assertEquals("2026-12-19T21:00:00+00:00", updated.updatedAt)
+        assertEquals("/assets/romm/resources/roms/1/5/cover/big.png?ts=x", updated.coverPath)
+    }
+
+    @Test
+    fun theCoverIsPutToTheRomWithTheLoginAndARefusalIsToldApart() {
+        val server = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+        val seen = java.util.concurrent.ArrayBlockingQueue<String>(2)
+        val json = """{"updated_at":"2026-12-19T21:00:00+00:00"}"""
+        val answers = listOf(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${json.length}\r\n\r\n$json",
+            "HTTP/1.1 403 Forbidden\r\nContent-Length: 2\r\n\r\n{}",
+        )
+        val thread = Thread {
+            for (answer in answers) {
+                server.accept().use { socket ->
+                    val input = java.io.BufferedInputStream(socket.getInputStream())
+                    val head = StringBuilder()
+                    var length = 0
+                    while (true) {
+                        val line = RomMClient.readLine(input) ?: break
+                        if (line.isEmpty()) break
+                        head.append(line).append('\n')
+                        if (line.startsWith("Content-Length:", ignoreCase = true)) length = line.substringAfter(':').trim().toInt()
+                    }
+                    val body = ByteArray(length)
+                    var read = 0
+                    while (read < length) read += input.read(body, read, length - read).takeIf { it > 0 } ?: break
+                    seen.put(head.toString() + String(body, Charsets.ISO_8859_1))
+                    socket.getOutputStream().apply { write(answer.toByteArray(Charsets.ISO_8859_1)); flush() }
+                }
+            }
+        }.apply { isDaemon = true; start() }
+        try {
+            val client = RomMClient(RomMConfig("http://127.0.0.1:${server.localPort}", "dome", "pw"))
+            val updated = client.uploadCover(5, "RIFFwebp".toByteArray())
+            assertEquals("2026-12-19T21:00:00+00:00", updated.updatedAt)
+            val request = seen.take()
+            assertTrue(request, request.startsWith("PUT /api/roms/5 HTTP/1.1\n"))
+            assertTrue(request, request.contains("Authorization: Basic "))
+            assertTrue(request, request.contains("Content-Type: multipart/form-data; boundary="))
+            assertTrue(request, request.contains("name=\"artwork\"; filename=\"cover.webp\""))
+            assertTrue(request, request.contains("RIFFwebp"))
+            try {
+                client.uploadCover(5, "RIFFwebp".toByteArray())
+                throw AssertionError("a refusal should throw")
+            } catch (_: RomMReadOnlyException) {
+            }
+        } finally {
+            thread.join(5_000)
+            server.close()
+        }
+    }
 }

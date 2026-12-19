@@ -93,6 +93,34 @@ class LumenDoSettingsGroupsTest {
     }
 
     @Test
+    fun theRomMPanelSwitchesSendingCoversAndSaysWhereTheyAre() {
+        var sent: Boolean? = null
+        fun romm(state: dev.odinportal.lumen.core.romm.RomMState) = connections(
+            ConnectionsState(
+                romm = state, artServer = null, artServerDefault = null, steam = null,
+                steamWebApiKey = null, steamAutoSync = true, retro = null, steamGridDb = null,
+                pc = dev.odinportal.lumen.core.pchost.PcHostState(), moonlight = false,
+            ),
+            {}, {}, {}, {}, {}, {}, {}, {}, setSendCovers = { sent = it },
+        ).single { it.item.key == ConnectionKeys.ROMM }
+        val on = romm(dev.odinportal.lumen.core.romm.RomMState(address = "http://nas", games = 3))
+        assertEquals("Send covers to RomM: On", on.buttons.single { it.id == "covers" }.label)
+        assertEquals("Sent to RomM", on.facts.toMap()["Covers"])
+        assertEquals("Disconnect", on.buttons.last().label)
+        on.buttons.single { it.id == "covers" }.run()
+        assertEquals(false, sent)
+        val off = romm(dev.odinportal.lumen.core.romm.RomMState(address = "http://nas", sendCovers = false))
+        assertEquals("Send covers to RomM: Off", off.buttons.single { it.id == "covers" }.label)
+        assertEquals("Kept on this device", off.facts.toMap()["Covers"])
+        val refused = romm(dev.odinportal.lumen.core.romm.RomMState(address = "http://nas", coverProblem = "No"))
+        assertEquals("No", refused.facts.toMap()["Covers"])
+        // not connected: no covers row or button
+        val none = romm(dev.odinportal.lumen.core.romm.RomMState())
+        assertFalse(none.buttons.any { it.id == "covers" })
+        assertFalse(none.facts.toMap().containsKey("Covers"))
+    }
+
+    @Test
     fun eachRowIsWhereItIsLookedFor() {
         assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.PC)))
         assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.emulator("gc")))

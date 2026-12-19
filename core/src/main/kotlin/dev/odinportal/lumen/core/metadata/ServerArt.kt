@@ -26,6 +26,27 @@ interface ServerArtSource {
 
     /** [url]'s video saved to [file]; false when it isn't this source's or can't be saved. */
     suspend fun saveVideo(url: String, file: File, maxBytes: Long): Boolean
+
+    /** LumenDo: [webp], the cover the player chose, as [game]'s cover on the server ([CoverSync]). */
+    suspend fun sendCover(game: GameEntity, webp: ByteArray): CoverSend = CoverSend.NotOnServer
+}
+
+/** LumenDo: how sending a chosen cover to the server went. */
+sealed interface CoverSend {
+    /** The server has it: when it says it changed the game ([version]), and where its copy of the cover is. */
+    data class Sent(val version: String?, val coverUrl: String?) : CoverSend
+
+    /** Not one of the server's games, or no server: nothing to send. */
+    data object NotOnServer : CoverSend
+
+    /** The player turned sending covers off. */
+    data object Off : CoverSend
+
+    /** The server won't let this account change games. */
+    data object Refused : CoverSend
+
+    /** The server didn't answer: tried again later. */
+    data object Failed : CoverSend
 }
 
 /** A game's art on the player's server, as [URL_PREFIX] URLs, and IGDB's trailer on YouTube. */
