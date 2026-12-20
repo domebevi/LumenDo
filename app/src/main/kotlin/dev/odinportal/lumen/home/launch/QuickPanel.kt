@@ -196,8 +196,6 @@ interface QuickLumen {
     fun themes(): List<Pair<String, String>> = emptyList()
     fun themeId(): String? = null
     fun setTheme(id: String) = Unit
-    fun uiSize(): dev.odinportal.lumen.core.settings.UiSize? = null
-    fun setUiSize(size: dev.odinportal.lumen.core.settings.UiSize) = Unit
     fun reducedMotion(): Boolean? = null
     fun setReducedMotion(on: Boolean) = Unit
 
@@ -277,7 +275,7 @@ enum class QuickItem {
     SCREEN_TIMEOUT, HAPTICS, OPEN_PULSE, AIRPLANE_MODE, BATTERY_SAVER, PERF_OVERLAY, GAME_PROFILE,
 
     // Appearance
-    HOME_LAYOUT, HOME_BACKGROUND, THEME, UI_SIZE, REDUCED_MOTION,
+    HOME_LAYOUT, HOME_BACKGROUND, THEME, REDUCED_MOTION,
 
     // External display, Notifications, Power
     SECOND_SCREEN, NOTIFICATION_ACCESS, CLEAR_NOTIFICATIONS, RESTART, SHUT_DOWN, RETURN_TO_ANDROID, RESTART_LUMEN,
@@ -342,8 +340,6 @@ class QuickPanelState(
     var themeId: String? by mutableStateOf(null)
         private set
     var themes: List<Pair<String, String>> by mutableStateOf(emptyList())
-        private set
-    var uiSize: dev.odinportal.lumen.core.settings.UiSize? by mutableStateOf(null)
         private set
     var reducedMotion: Boolean? by mutableStateOf(null)
         private set
@@ -486,7 +482,6 @@ class QuickPanelState(
         homeBackground = lumen.homeBackground()
         themes = lumen.themes()
         themeId = lumen.themeId()
-        uiSize = lumen.uiSize()
         reducedMotion = lumen.reducedMotion()
         externalDisplay = lumen.externalDisplay()
         secondScreen = lumen.secondScreen()
@@ -550,7 +545,6 @@ class QuickPanelState(
                 if (homeLayout != null) add(QuickItem.HOME_LAYOUT)
                 if (homeBackground != null) add(QuickItem.HOME_BACKGROUND)
                 if (themes.isNotEmpty() && themeId != null) add(QuickItem.THEME)
-                if (uiSize != null) add(QuickItem.UI_SIZE)
                 if (reducedMotion != null) add(QuickItem.REDUCED_MOTION)
             }
             QuickTab.EXTERNAL_DISPLAY -> {
@@ -714,7 +708,6 @@ class QuickPanelState(
             QuickItem.HOME_LAYOUT -> ChoiceRow(HOME_LAYOUTS, homeLayout?.ordinal) { lumen.setHomeLayout(dev.odinportal.lumen.home.shell.HomeMode.entries[it]) }
             QuickItem.HOME_BACKGROUND -> ChoiceRow(HOME_BACKGROUNDS, homeBackground?.ordinal) { lumen.setHomeBackground(dev.odinportal.lumen.core.settings.HomeBackground.entries[it]) }
             QuickItem.PERF_OVERLAY -> ChoiceRow(PERF_OVERLAYS, perfOverlay) { lumen.setPerfOverlay(it) }
-            QuickItem.UI_SIZE -> ChoiceRow(UI_SIZES, uiSize?.ordinal) { lumen.setUiSize(dev.odinportal.lumen.core.settings.UiSize.entries[it]) }
             QuickItem.THEME -> ChoiceRow(themes.mapIndexed { i, (_, name) -> TuningChoice(i, name) }, themes.indexOfFirst { it.first == themeId }.takeIf { it >= 0 }) {
                 themes.getOrNull(it)?.let { (id, _) -> lumen.setTheme(id) }
             }
@@ -817,7 +810,7 @@ class QuickPanelState(
             }
             QuickItem.BYPASS_CHARGING -> flip(DeviceSwitch.BYPASS_CHARGING, tuning?.bypassCharging)
             QuickItem.CHARGE_LIMIT -> flip(DeviceSwitch.CHARGE_LIMIT, tuning?.chargeLimit)
-            QuickItem.SCREEN_TIMEOUT, QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.UI_SIZE, QuickItem.THEME,
+            QuickItem.SCREEN_TIMEOUT, QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.THEME,
             QuickItem.PERF_OVERLAY,
             -> choiceRow(item)?.let { cycle(it.choices, it.current, it.set) }
             QuickItem.GAME_PROFILE -> {
@@ -981,7 +974,7 @@ class QuickPanelState(
         fun tabOf(item: QuickItem): QuickTab = when (item) {
             QuickItem.PERFORMANCE_MODE, QuickItem.FAN, QuickItem.OPEN_PULSE, QuickItem.PERF_OVERLAY, QuickItem.GAME_PROFILE -> QuickTab.PERFORMANCE
             QuickItem.BYPASS_CHARGING, QuickItem.CHARGE_LIMIT, QuickItem.CHARGING_SPEED, QuickItem.BATTERY_SAVER -> QuickTab.BATTERY
-            QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.THEME, QuickItem.UI_SIZE, QuickItem.REDUCED_MOTION,
+            QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.THEME, QuickItem.REDUCED_MOTION,
             -> QuickTab.APPEARANCE
             QuickItem.SECOND_SCREEN -> QuickTab.EXTERNAL_DISPLAY
             QuickItem.DO_NOT_DISTURB, QuickItem.NOTIFICATION_ACCESS, QuickItem.CLEAR_NOTIFICATIONS -> QuickTab.NOTIFICATIONS
@@ -1009,7 +1002,6 @@ val HOME_LAYOUTS = dev.odinportal.lumen.home.shell.HomeMode.entries.map { Tuning
 val HOME_BACKGROUNDS = listOf(TuningChoice(0, "Game art"), TuningChoice(1, "Wallpaper"))
 /** The performance overlay's levels (as Steam's): off, then more figures at each. */
 val PERF_OVERLAYS = listOf(TuningChoice(0, "Off"), TuningChoice(1, "FPS"), TuningChoice(2, "Basic"), TuningChoice(3, "Detailed"), TuningChoice(4, "Full"))
-val UI_SIZES = listOf(TuningChoice(0, "Compact"), TuningChoice(1, "Default"), TuningChoice(2, "Large"))
 
 /** The device's performance modes (`system performance_mode`), as its Game Assistant names them. */
 val PERFORMANCE_MODES = listOf(

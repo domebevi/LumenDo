@@ -789,7 +789,6 @@ private fun ControlRow(state: QuickPanelState, item: QuickItem, modifier: Modifi
         QuickItem.SCREEN_TIMEOUT -> SCREEN_TIMEOUTS to state.screenTimeoutMs?.let(::nearestTimeout)
         QuickItem.HOME_LAYOUT -> HOME_LAYOUTS to state.homeLayout?.ordinal
         QuickItem.HOME_BACKGROUND -> HOME_BACKGROUNDS to state.homeBackground?.ordinal
-        QuickItem.UI_SIZE -> UI_SIZES to state.uiSize?.ordinal
         QuickItem.PERF_OVERLAY -> PERF_OVERLAYS to state.perfOverlay
         else -> null
     }
@@ -1022,7 +1021,6 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
     QuickItem.HOME_LAYOUT -> RowLook(LumenIcon.HOME, "Home layout", state.homeLayout?.label)
     QuickItem.HOME_BACKGROUND -> RowLook(LumenIcon.CAPTURES, "Background", HOME_BACKGROUNDS.labelOf(state.homeBackground?.ordinal))
     QuickItem.THEME -> RowLook(LumenIcon.THEME, "Theme", state.themes.firstOrNull { it.first == state.themeId }?.second)
-    QuickItem.UI_SIZE -> RowLook(LumenIcon.ACCESSIBILITY, "Interface size", UI_SIZES.labelOf(state.uiSize?.ordinal))
     QuickItem.REDUCED_MOTION -> RowLook(LumenIcon.ACCESSIBILITY, "Reduce motion", switchOn = state.reducedMotion == true)
     QuickItem.SECOND_SCREEN -> RowLook(LumenIcon.TV, "Second screen", switchOn = state.secondScreen == true)
     QuickItem.NOTIFICATION_ACCESS -> RowLook(LumenIcon.NOTIFICATIONS, "Notifications", ALLOW, why = "Lets LumenDo show and clear your notifications here.")

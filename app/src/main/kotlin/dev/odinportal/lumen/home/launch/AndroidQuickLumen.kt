@@ -10,7 +10,6 @@ import android.provider.Settings
 import android.view.Display
 import dev.odinportal.lumen.core.settings.HomeBackground
 import dev.odinportal.lumen.core.settings.UiSettings
-import dev.odinportal.lumen.core.settings.UiSize
 import dev.odinportal.lumen.home.display.MainDisplayLaunch
 import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.ShellPreferences
@@ -59,8 +58,6 @@ internal class AndroidQuickLumen(
     override fun themes(): List<Pair<String, String>> = SelenePalettes.all.map { it.id to it.name }
     override fun themeId(): String = settings.themeId
     override fun setTheme(id: String) = update { it.copy(themeId = id) }
-    override fun uiSize(): UiSize = settings.uiSize
-    override fun setUiSize(size: UiSize) = update { it.copy(uiSize = size) }
     override fun reducedMotion(): Boolean = settings.reducedMotion
     override fun setReducedMotion(on: Boolean) = update { it.copy(reducedMotion = on) }
 
