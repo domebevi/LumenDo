@@ -51,9 +51,9 @@ fun CapabilityStatus.color(colors: LumenColors): Color = when (this) {
 private data class GatewayView(val word: String, val about: String, val actionLabel: String?, val good: Boolean)
 
 private fun PrivilegedState.view(): GatewayView = when (this) {
-    PrivilegedState.NotInstalled -> GatewayView("Not installed", "Optional. Lumen works without Shizuku.", null, false)
+    PrivilegedState.NotInstalled -> GatewayView("Not installed", "Optional. LumenDo works without Shizuku.", null, false)
     PrivilegedState.NotRunning -> GatewayView("Not running", "Start Shizuku, then connect.", "Connect Shizuku", false)
-    PrivilegedState.PermissionRequired -> GatewayView("Needs permission", "Allow Lumen in Shizuku.", "Connect Shizuku", false)
+    PrivilegedState.PermissionRequired -> GatewayView("Needs permission", "Allow LumenDo in Shizuku.", "Connect Shizuku", false)
     PrivilegedState.Connecting -> GatewayView("Connecting", "Waiting for Shizuku.", null, false)
     is PrivilegedState.Connected -> GatewayView("Running", "${info.backend}, API ${info.apiVersion}, uid ${info.uid}", null, true)
     is PrivilegedState.Failed -> GatewayView("Failed", reason, "Connect Shizuku", false)

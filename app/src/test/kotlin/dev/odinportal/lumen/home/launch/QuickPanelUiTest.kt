@@ -222,7 +222,7 @@ class QuickPanelUiTest {
         // Do Not Disturb is on Notifications, two pages on
         press(KeyEvent.KEYCODE_BUTTON_R1, times = 2)
         assertFocused(QuickItem.DO_NOT_DISTURB)
-        compose.onNodeWithText("Lets Lumen turn Do Not Disturb on and off.").assertExists()
+        compose.onNodeWithText("Lets LumenDo turn Do Not Disturb on and off.").assertExists()
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(listOf("auto on", "auto off", "dnd access"), controls.calls)
         assertEquals(listOf("close"), actions.calls)
@@ -265,7 +265,7 @@ class QuickPanelUiTest {
         start(initial = QuickItem.BRIGHTNESS)
         assertTrue(compose.onAllNodesWithText("Allow").fetchSemanticsNodes().isNotEmpty())
         // on both rows it holds back, focused or not
-        assertEquals(2, compose.onAllNodesWithText("Lets Lumen change the screen brightness.").fetchSemanticsNodes().size)
+        assertEquals(2, compose.onAllNodesWithText("Lets LumenDo change the screen brightness.").fetchSemanticsNodes().size)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(listOf("access"), controls.calls)
         assertEquals(listOf("close"), actions.calls)

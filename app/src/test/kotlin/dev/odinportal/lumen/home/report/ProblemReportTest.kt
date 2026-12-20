@@ -139,7 +139,7 @@ class ProblemReportTest {
             val controller = ShellController(shell.deps, startWithOnboarding = false)
             controller.reportProblem(setOf("oled_black"))
             val copied = shell.systemActions.clipboard.single()
-            assertTrue(copied.startsWith("Lumen problem report"))
+            assertTrue(copied.startsWith("LumenDo problem report"))
             assertTrue(copied.contains("Changed settings: oled_black"))
             assertTrue(copied.contains("Android 1, GameNative 0, Moonlight 1"))
             assertFalse(copied.contains("Game 1"))

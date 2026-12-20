@@ -50,7 +50,7 @@ class RecoveryActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(su(110f), su(80f), su(110f), su(80f))
         }
-        column.addView(text("Lumen keeps stopping", 40f, regular, 1f))
+        column.addView(text("LumenDo keeps stopping", 40f, regular, 1f))
         column.addView(
             text(
                 "Your games and the system launcher are untouched.",
@@ -62,7 +62,7 @@ class RecoveryActivity : Activity() {
         val first = actionButton("Open system launcher", ::openSystemLauncher)
         column.addView(first)
         column.addView(actionButton("Change default home app") { open(Intent(Settings.ACTION_HOME_SETTINGS)) })
-        column.addView(actionButton("Reset Lumen settings", ::resetSettings))
+        column.addView(actionButton("Reset LumenDo settings", ::resetSettings))
         column.addView(actionButton("Try again", ::tryAgain))
         status = text("", 15f, regular, 0.6f).also { it.setPadding(0, su(18f), 0, 0) }
         column.addView(status)
@@ -152,9 +152,9 @@ class RecoveryActivity : Activity() {
         val dataStoreCleared = !dataStoreDir.exists() || dataStoreDir.deleteRecursively()
         val prefsCleared = deleteSharedPreferences(SharedPrefsShellPreferences.FILE_NAME)
         status.text = if (dataStoreCleared) {
-            "Lumen settings were reset${if (prefsCleared) "" else " (controller preferences were already default)"}."
+            "LumenDo settings were reset${if (prefsCleared) "" else " (controller preferences were already default)"}."
         } else {
-            "Could not delete ${dataStoreDir.absolutePath}. Clear Lumen's storage in Android settings."
+            "Could not delete ${dataStoreDir.absolutePath}. Clear LumenDo's storage in Android settings."
         }
     }
 

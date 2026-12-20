@@ -318,7 +318,7 @@ class SettingsNavigationTest {
         compose.showSettingsRow(SettingsKeys.RESET)
         compose.onNodeWithTag(SettingsKeys.RESET).performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Reset Lumen settings?").assertExists()
+        compose.onNodeWithText("Reset LumenDo settings?").assertExists()
         // the safe answer first
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(0, shell.preferences.musicVolume.value)

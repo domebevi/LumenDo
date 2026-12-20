@@ -90,10 +90,10 @@ fun UpdateScreen(controller: ShellController, entry: BackStackEntry) {
                 progress = 1f
                 if (installer.install(apk)) {
                     state = HANDED_OVER
-                    status = "Android asks you to confirm. Lumen starts again once it's in."
+                    status = "Android asks you to confirm. LumenDo starts again once it's in."
                 } else {
                     state = FAILED
-                    status = "Android didn't take the update. Allow Lumen to install apps, then try again."
+                    status = "Android didn't take the update. Allow LumenDo to install apps, then try again."
                 }
             } catch (e: CancellationException) {
                 throw e

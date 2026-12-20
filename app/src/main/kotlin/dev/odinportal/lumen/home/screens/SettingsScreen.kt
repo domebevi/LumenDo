@@ -627,7 +627,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         SettingsItem.Choice(
             key = "refresh_rate",
             label = "Refresh rate",
-            about = "Dynamic drops to 60 Hz while Lumen is still; games aren't affected.",
+            about = "Dynamic drops to 60 Hz while LumenDo is still; games aren't affected.",
             options = RefreshPolicy.entries.map { it.label() },
             selected = refreshPolicy.ordinal,
             onSelect = { i -> deps.preferences.setRefreshPolicy(RefreshPolicy.entries[i]) },
@@ -742,7 +742,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         ).toTypedArray(),
         SettingsItem.Toggle(
             key = "use_as_home",
-            label = "Use Lumen as home",
+            label = "Use LumenDo as home",
             about = "Off: Home opens the system launcher.",
             checked = homeAliasEnabled,
             onToggle = { on ->
@@ -756,7 +756,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             SettingsItem.Toggle(
                 key = SettingsKeys.WHO_AT_START,
                 label = "Who's playing?",
-                about = "Each time Lumen starts. Off: the last player signs in.",
+                about = "Each time LumenDo starts. Off: the last player signs in.",
                 checked = controller.profiles.book.askAtStart,
                 onToggle = { on -> controller.profiles.setAskAtStart(on) },
             )
@@ -963,7 +963,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         SettingsItem.Action(
             key = "gamenative_downloads",
             label = "GameNative download alerts",
-            about = "Lumen reads only GameNative's notifications.",
+            about = "LumenDo reads only GameNative's notifications.",
             onActivate = { controller.openSystemScreen(deps.gameDownloads::openAccessSettings) },
             trailingText = if (downloadAlertsOn) "On" else "Off",
             trailingColor = if (downloadAlertsOn) Lumen.colors.ink85 else Lumen.colors.ink60,
@@ -1069,7 +1069,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         SettingsItem.Action(
             key = "usage_access",
             label = "Usage access",
-            about = "Counts playtime for games started outside Lumen.",
+            about = "Counts playtime for games started outside LumenDo.",
             onActivate = { controller.openSystemScreen(deps.systemActions::openUsageAccessSettings) },
         ),
         SettingsItem.Action(
@@ -1101,7 +1101,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         ),
         SettingsItem.Action(
             key = SettingsKeys.RESET,
-            label = "Reset Lumen settings",
+            label = "Reset LumenDo settings",
             onActivate = { askResetSettings(controller) },
             chevron = false,
         ),
@@ -1559,7 +1559,7 @@ private fun askResetSettings(controller: ShellController) {
     controller.openDialog(
         ShellDialog(
             icon = LumenIcon.RESTART,
-            title = "Reset Lumen settings?",
+            title = "Reset LumenDo settings?",
             body = "Profiles, sign-ins, theme and library stay.",
             yesLabel = "Reset",
             noLabel = "Keep them",

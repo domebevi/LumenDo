@@ -189,9 +189,9 @@ class AndroidUpdateInstaller(private val context: Context, private val userAgent
                     mutableRefusal.value = when (status) {
                         PackageInstaller.STATUS_FAILURE_ABORTED -> "The install was cancelled."
                         PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                            "It isn't signed like this Lumen, so Android kept the one you have."
+                            "It isn't signed like this LumenDo, so Android kept the one you have."
                         PackageInstaller.STATUS_FAILURE_STORAGE -> "There isn't enough space for it."
-                        PackageInstaller.STATUS_FAILURE_INVALID -> "That download isn't Lumen, so Android kept the one you have."
+                        PackageInstaller.STATUS_FAILURE_INVALID -> "That download isn't LumenDo, so Android kept the one you have."
                         else -> "Android didn't install it."
                     }
                 }
@@ -217,4 +217,4 @@ internal fun readReleaseJson(input: java.io.InputStream): String {
 
 /** The downloaded APK's name: the release tag kept to version characters, so it can never name a path. */
 internal fun apkFileName(version: String): String =
-    "Lumen-${version.filter { it.isLetterOrDigit() || it == '.' || it == '-' || it == '_' }.take(40).ifEmpty { "update" }}.apk"
+    "LumenDo-${version.filter { it.isLetterOrDigit() || it == '.' || it == '-' || it == '_' }.take(40).ifEmpty { "update" }}.apk"

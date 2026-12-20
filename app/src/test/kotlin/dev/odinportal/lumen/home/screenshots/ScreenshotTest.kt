@@ -256,7 +256,7 @@ open class ScreenshotTest {
     @Test
     fun dialogResetSettings() = shoot("dialog-reset") {
         navigate(Destination.Settings)
-        question(LumenIcon.RESTART, "Reset Lumen settings?", "Profiles, sign-ins, theme and library stay.", "Reset", "Keep them")
+        question(LumenIcon.RESTART, "Reset LumenDo settings?", "Profiles, sign-ins, theme and library stay.", "Reset", "Keep them")
     }
 
     @Test
@@ -969,7 +969,7 @@ open class ScreenshotTest {
         private const val BALL_X_PIT = "gamenative:STEAM:2062430"
         private const val REMOVE_GAME_BODY = "The game stays installed."
         private const val UNINSTALL_BODY = "The app and its data are deleted."
-        private const val SERVICE_LOST_TITLE = "Lumen loading screen is off"
+        private const val SERVICE_LOST_TITLE = "LumenDo loading screen is off"
         private const val SERVICE_LOST_BODY = "Double Home needs it too."
         private const val SETTLE_ROUNDS = 25
         private const val SETTLE_SLEEP_MILLIS = 40L

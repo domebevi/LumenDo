@@ -957,7 +957,7 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
     QuickItem.DO_NOT_DISTURB -> if (state.canSetDoNotDisturb) {
         RowLook(LumenIcon.DO_NOT_DISTURB, "Do Not Disturb", switchOn = state.doNotDisturb)
     } else {
-        RowLook(LumenIcon.DO_NOT_DISTURB, "Do Not Disturb", ALLOW, why = "Lets Lumen turn Do Not Disturb on and off.")
+        RowLook(LumenIcon.DO_NOT_DISTURB, "Do Not Disturb", ALLOW, why = "Lets LumenDo turn Do Not Disturb on and off.")
     }
     QuickItem.WIFI -> RowLook(
         if (state.wifi == WifiStatus.CONNECTED) LumenIcon.WIFI else LumenIcon.WIFI_OFF,
@@ -975,7 +975,7 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
     QuickItem.AUTO_ROTATE -> if (state.canSetBrightness) {
         RowLook(LumenIcon.REFRESH, "Auto-rotate", switchOn = state.autoRotate)
     } else {
-        RowLook(LumenIcon.REFRESH, "Auto-rotate", ALLOW, why = "Lets Lumen turn auto-rotate on and off.")
+        RowLook(LumenIcon.REFRESH, "Auto-rotate", ALLOW, why = "Lets LumenDo turn auto-rotate on and off.")
     }
     QuickItem.SLEEP -> RowLook(LumenIcon.SLEEP, "Sleep")
     QuickItem.SWITCH_GAME -> RowLook(LumenIcon.HISTORY, "Switch to", state.switchTargets.getOrNull(state.switchIndex)?.title.orEmpty())
@@ -1026,12 +1026,12 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
     QuickItem.REDUCED_MOTION -> RowLook(LumenIcon.ACCESSIBILITY, "Reduce motion", switchOn = state.reducedMotion == true)
     QuickItem.PARALLAX -> RowLook(LumenIcon.REFRESH, "Tilt parallax", switchOn = state.parallax == true)
     QuickItem.SECOND_SCREEN -> RowLook(LumenIcon.TV, "Second screen", switchOn = state.secondScreen == true)
-    QuickItem.NOTIFICATION_ACCESS -> RowLook(LumenIcon.NOTIFICATIONS, "Notifications", ALLOW, why = "Lets Lumen show and clear your notifications here.")
+    QuickItem.NOTIFICATION_ACCESS -> RowLook(LumenIcon.NOTIFICATIONS, "Notifications", ALLOW, why = "Lets LumenDo show and clear your notifications here.")
     QuickItem.CLEAR_NOTIFICATIONS -> RowLook(LumenIcon.DELETE, "Clear all")
     QuickItem.RESTART -> RowLook(LumenIcon.RESTART, if (state.armed == item) "Press A again to restart" else "Restart")
     QuickItem.SHUT_DOWN -> RowLook(LumenIcon.POWER, if (state.armed == item) "Press A again to shut down" else "Shut down")
     QuickItem.RETURN_TO_ANDROID -> RowLook(LumenIcon.HOME, "Return to Android")
-    QuickItem.RESTART_LUMEN -> RowLook(LumenIcon.REFRESH, if (state.armed == item) "Press A again to restart Lumen" else "Restart Lumen")
+    QuickItem.RESTART_LUMEN -> RowLook(LumenIcon.REFRESH, if (state.armed == item) "Press A again to restart LumenDo" else "Restart LumenDo")
 }
 
 private fun List<TuningChoice>.labelOf(value: Int?): String? = firstOrNull { it.value == value }?.label
@@ -1079,7 +1079,7 @@ internal const val LEFT_TAG = "quick:left"
 internal const val SWITCH_TITLE_TAG = "quick:switch-title"
 
 private const val ALLOW = "Allow"
-private const val WHY_BRIGHTNESS = "Lets Lumen change the screen brightness."
+private const val WHY_BRIGHTNESS = "Lets LumenDo change the screen brightness."
 
 private const val SWITCH_CARD_HEIGHT = 170f
 private const val HEADER_HEIGHT = 150f

@@ -312,9 +312,9 @@ fun CapturesScreen(controller: ShellController, entry: BackStackEntry, openUri: 
         val note = when (val current = state) {
             CaptureState.Loading -> null
             is CaptureState.NoAccess -> if (current.refused) {
-                "Photos and videos access is off. Turn it on in Lumen's app info under Permissions."
+                "Photos and videos access is off. Turn it on in LumenDo's app info under Permissions."
             } else {
-                "Lumen needs access to your photos and videos. Nothing leaves the device."
+                "LumenDo needs access to your photos and videos. Nothing leaves the device."
             }
             is CaptureState.Loaded -> when {
                 items.isNotEmpty() -> null

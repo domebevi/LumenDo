@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 const val PC_OFFLINE = "PC offline"
 const val PC_STREAMING_ABOUT = "Games on your PC through Moonlight, from Sunshine or Apollo."
 const val PC_LOGIN_ABOUT = "The username and password of Sunshine or Apollo's web page."
-const val PLAYNITE_HELP = "With Vibepollo on the PC, Lumen also links its Playnite library and finds games in its folders, " +
+const val PLAYNITE_HELP = "With Vibepollo on the PC, LumenDo also links its Playnite library and finds games in its folders, " +
     "emulators' games included. Keep Playnite running on the PC."
 const val STEAM_TO_PC_ABOUT = "Steam games (Steam must be open on the PC), its Playnite games and games in its folders."
 

@@ -11,7 +11,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** Use Lumen as home reads On only while Android's Home really goes to Lumen (device 2026-12-05). */
+/** Use LumenDo as home reads On only while Android's Home really goes to Lumen (device 2026-12-05). */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [35])
 class HomeAliasControllerTest {

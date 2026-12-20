@@ -35,7 +35,7 @@ internal fun pinKeyTag(index: Int) = "pin:key:$index"
 
 /** One sentence for a forgotten PIN: the only way round it removes everything the PIN protects. */
 internal const val PIN_FORGOT_HELP =
-    "Forgot the PIN? Clearing Lumen's storage in Android Settings > Apps removes it, with Lumen's profiles and settings."
+    "Forgot the PIN? Clearing LumenDo's storage in Android Settings > Apps removes it, with LumenDo's profiles and settings."
 
 /**
  * The parent's PIN pad over the whole shell: what it is for, four dots, a line for a wrong entry, and the 3 by 4 keys

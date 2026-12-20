@@ -15,7 +15,7 @@ class MoonlightPinActivity : ComponentActivity() {
         val graph = LumenApp.graph(this)
         lifecycleScope.launch {
             val message = when (val result = MoonlightPinRequests.accept(this@MoonlightPinActivity, intent, graph.libraryRepository)) {
-                is MoonlightPinResult.Added -> "Added to Lumen"
+                is MoonlightPinResult.Added -> "Added to LumenDo"
                 is MoonlightPinResult.Rejected -> "Not added: ${result.reason}"
             }
             Toast.makeText(this@MoonlightPinActivity, message, Toast.LENGTH_SHORT).show()

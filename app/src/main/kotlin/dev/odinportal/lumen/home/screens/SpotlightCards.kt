@@ -117,9 +117,9 @@ fun cardInfo(
             val installed = games.count { it.entry.installState == InstallState.INSTALLED }
             val fresh = games.count { it.entry.totalPlayMillis == 0L && it.entry.lastPlayedAtMillis == null }
             val about = if (games.isEmpty()) {
-                "Add games and Lumen picks one for you."
+                "Add games and LumenDo picks one for you."
             } else {
-                "Lumen picks from your " + (if (installed > 0) "$installed installed " + (if (installed == 1) "game" else "games") else gamesLabel(games.size)) +
+                "LumenDo picks from your " + (if (installed > 0) "$installed installed " + (if (installed == 1) "game" else "games") else gamesLabel(games.size)) +
                     if (fresh > 0) ", or the $fresh you haven't played yet." else "."
             }
             CardInfo("Not sure what to play?", about, emptyList())
@@ -130,7 +130,7 @@ fun cardInfo(
 /** Selene's Captures card: what's newest and how many, from the same scan as the screen. */
 private fun capturesInfo(state: CaptureState): CardInfo = when (state) {
     CaptureState.Loading -> CardInfo("Captures", "", emptyList())
-    is CaptureState.NoAccess -> CardInfo("Captures", "Lumen needs access to your photos and videos.", emptyList())
+    is CaptureState.NoAccess -> CardInfo("Captures", "LumenDo needs access to your photos and videos.", emptyList())
     is CaptureState.Loaded -> {
         val all = state.captures
         val counts = captureCounts(all)

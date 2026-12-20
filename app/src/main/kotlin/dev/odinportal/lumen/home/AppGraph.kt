@@ -141,7 +141,7 @@ class AppGraph(private val app: Application) {
             tokens = SteamTokenStore(AndroidKeystoreCipher(SteamTokenStore.KEY_ALIAS), storage),
             cache = FileOwnedGamesCache(File(app.noBackupFilesDir, gamesFile)),
             scope = backgroundScope,
-            deviceName = "Lumen (${Build.MODEL})",
+            deviceName = "LumenDo (${Build.MODEL})",
             onLibraryChanged = { libraryRepository.requestRefresh() },
             keys = dev.odinportal.lumen.core.metadata.CredentialStore(AndroidKeystoreCipher(), storage),
         )

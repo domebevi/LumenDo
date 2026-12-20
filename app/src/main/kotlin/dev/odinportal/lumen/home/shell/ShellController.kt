@@ -1341,8 +1341,8 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         openDialog(
             ShellDialog(
                 icon = LumenIcon.ACCESSIBILITY,
-                title = "Lumen loading screen is off",
-                body = if (needsShizuku) "Allow Lumen in Shizuku and it turns on by itself. Double Home needs it too." else "Double Home needs it too.",
+                title = "LumenDo loading screen is off",
+                body = if (needsShizuku) "Allow LumenDo in Shizuku and it turns on by itself. Double Home needs it too." else "Double Home needs it too.",
                 yesLabel = if (needsShizuku) "Allow" else "Turn on",
                 noLabel = "Not now",
                 warning = false,
@@ -2175,7 +2175,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
     /** Settings > Back up settings: a file where the user picks. */
     fun backUpSettings() {
-        val name = "Lumen-backup-${java.time.LocalDate.now()}.json"
+        val name = "LumenDo-backup-${java.time.LocalDate.now()}.json"
         deps.scope.launch {
             val history = runCatching { deps.playHistory.backUp() }.getOrDefault(emptyList())
             val opened = deps.backupFiles.save(name, currentBackup().copy(playHistory = history).toJson()) { written ->
@@ -2210,10 +2210,10 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             val backup = try {
                 SettingsBackup.fromJson(text, currentBackup())
             } catch (e: org.json.JSONException) {
-                showNotice("Not a Lumen backup", "")
+                showNotice("Not a LumenDo backup", "")
                 return@open
             } catch (e: IllegalArgumentException) {
-                showNotice("Not a Lumen backup", "")
+                showNotice("Not a LumenDo backup", "")
                 return@open
             }
             applyBackup(backup)
@@ -2294,7 +2294,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 listOfNotNull(signedIn?.accountName, signedIn?.steamId),
         )
         val report = dev.odinportal.lumen.home.report.ProblemReport.build(source.environment(), state, source.recentLog(), source.lastCrash())
-        deps.systemActions.copyToClipboard("Lumen problem report", report)
+        deps.systemActions.copyToClipboard("LumenDo problem report", report)
         openDialog(
             ShellDialog(
                 icon = LumenIcon.INFO,
@@ -2560,11 +2560,11 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 e.message ?: "Check the username and key."
             } catch (e: java.security.GeneralSecurityException) {
                 dev.odinportal.lumen.core.diagnostics.LumenLog.e("RetroAchievements", "Couldn't keep the key", error = e)
-                "Lumen couldn't keep the key safely on this device."
+                "LumenDo couldn't keep the key safely on this device."
             } catch (e: java.security.ProviderException) {
                 // some firmware's Keystore fails unchecked
                 dev.odinportal.lumen.core.diagnostics.LumenLog.e("RetroAchievements", "Couldn't keep the key", error = e)
-                "Lumen couldn't keep the key safely on this device."
+                "LumenDo couldn't keep the key safely on this device."
             } catch (e: java.io.IOException) {
                 e.message ?: dev.odinportal.lumen.core.retro.RetroAchievementsApi.UNREACHABLE
             }

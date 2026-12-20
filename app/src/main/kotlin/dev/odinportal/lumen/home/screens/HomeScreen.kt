@@ -1278,7 +1278,7 @@ internal fun moonlightSetup(controller: ShellController, pc: PcHostState, found:
         val first = found.firstOrNull()
         if (first == null) {
             return pcHeroAction(
-                "Play your PC games here", "Lumen finds your PC running Sunshine or Apollo and adds its games.",
+                "Play your PC games here", "LumenDo finds your PC running Sunshine or Apollo and adds its games.",
                 "Set up", openPcStreaming, card = PcCardState(null, "Sunshine or Apollo", lit = false),
             )
         }
@@ -1321,7 +1321,7 @@ internal fun moonlightSetup(controller: ShellController, pc: PcHostState, found:
         // Lumen not signed in to Steam (user, 2026-12-06: the button did nothing): A goes to the sign-in, and the games
         // are added once Steam has sent them (AppGraph)
         !steamSignedIn -> pcHeroAction(
-            "No games on ${host.name} yet", "Sign in to Steam and Lumen adds the games installed on ${host.name}.",
+            "No games on ${host.name} yet", "Sign in to Steam and LumenDo adds the games installed on ${host.name}.",
             "Sign in to Steam", {
                 if (!host.autoAddSteam) controller.deps.pcHosts.setAutoAddSteam(true)
                 controller.navigate(Destination.SteamSignIn)
@@ -1331,7 +1331,7 @@ internal fun moonlightSetup(controller: ShellController, pc: PcHostState, found:
         )
         else -> pcHeroAction(
             "No games on ${host.name} yet",
-            steam?.error ?: "Lumen can add the Steam games installed on ${host.name}.",
+            steam?.error ?: "LumenDo can add the Steam games installed on ${host.name}.",
             "Add installed games", { controller.deps.pcHosts.setAutoAddSteam(true) },
             secondaryLabel = "Sync now", secondaryRun = syncNow,
             card = PcCardState(host.name, host.address, lit = true),

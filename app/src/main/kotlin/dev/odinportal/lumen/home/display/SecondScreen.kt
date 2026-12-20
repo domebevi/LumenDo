@@ -158,7 +158,7 @@ class SecondScreen(
      */
     fun refocusLumen(from: Context) {
         runCatching { from.startActivity(refocusIntent(from), ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle()) }
-            .onFailure { Log.w(TAG, "Lumen not brought back to the main display", it) }
+            .onFailure { Log.w(TAG, "LumenDo not brought back to the main display", it) }
     }
 
     /** What [SecondScreenActivity] does on becoming the focused activity: Lumen in front takes focus back; behind a game it closes. */

@@ -1602,7 +1602,7 @@ class QuickPanelStateTest {
         // Restart Lumen closes the panel first
         panel.tap(QuickItem.RESTART_LUMEN)
         assertEquals(emptyList<String>(), actions.calls)
-        assertEquals("Press A again to restart Lumen", rowLook(panel, QuickItem.RESTART_LUMEN).label)
+        assertEquals("Press A again to restart LumenDo", rowLook(panel, QuickItem.RESTART_LUMEN).label)
         panel.tap(QuickItem.RESTART_LUMEN)
         assertEquals(listOf("close"), actions.calls)
         assertEquals(listOf("shutdown", "restart lumen"), lumen.calls)

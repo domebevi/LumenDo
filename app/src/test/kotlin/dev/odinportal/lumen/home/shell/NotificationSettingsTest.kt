@@ -114,7 +114,7 @@ class NotificationSettingsTest {
         assertTrue(shell.takePlayed().isEmpty())
 
         controller.openDialog(ShellDialog(
-                icon = LumenIcon.ERROR, title = "Reset Lumen settings?", body = "", yesLabel = "Reset", noLabel = "Keep them",
+                icon = LumenIcon.ERROR, title = "Reset LumenDo settings?", body = "", yesLabel = "Reset", noLabel = "Keep them",
                 warning = true, widthSu = ShellDialog.WIDTH, onYes = {}, onNo = {},
             ),)
         assertEquals(listOf(UiSound.ALERT), shell.takePlayed())

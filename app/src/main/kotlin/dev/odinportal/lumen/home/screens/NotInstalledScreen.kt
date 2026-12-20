@@ -73,7 +73,7 @@ fun NotInstalledScreen(controller: ShellController, entry: BackStackEntry, gameI
             LText("Not installed", type.title)
             Spacer(Modifier.height(LumenSpacing.S14.su))
             LText(
-                "Lumen copies the title so you can paste it into $app's search.",
+                "LumenDo copies the title so you can paste it into $app's search.",
                 type.label,
                 maxLines = 3,
                 color = colors.ink75,

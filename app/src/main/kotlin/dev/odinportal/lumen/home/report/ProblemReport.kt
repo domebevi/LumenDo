@@ -75,8 +75,8 @@ object ProblemReport {
 
     fun build(env: ReportEnvironment, state: ProblemReportState, log: List<String>, lastCrash: String?): String {
         val head = buildString {
-            appendLine("Lumen problem report")
-            appendLine("Lumen: ${env.versionName} (${env.versionCode}), ${env.buildType}, ${env.packageName}")
+            appendLine("LumenDo problem report")
+            appendLine("LumenDo: ${env.versionName} (${env.versionCode}), ${env.buildType}, ${env.packageName}")
             appendLine("Device: ${env.manufacturer} ${env.model}")
             appendLine("Android: ${env.androidRelease} (SDK ${env.sdk}), ${env.buildDisplay}")
             appendLine("Fingerprint: ${env.fingerprint}")
@@ -96,7 +96,7 @@ object ProblemReport {
                 "Access: Shizuku ${shizukuState(state.shizuku)}, " +
                     "loading screen service ${yesNo(state.loadingScreenService)}, " +
                     "usage access ${yesNo(state.usageAccess)}, " +
-                    "Lumen is home ${yesNo(state.lumenIsHome)}",
+                    "LumenDo is home ${yesNo(state.lumenIsHome)}",
             )
         }
         val scrub = Scrubber(state.privateValues + state.games.map { it.title } + accountValues(state))

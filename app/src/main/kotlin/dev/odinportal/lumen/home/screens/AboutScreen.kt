@@ -53,9 +53,9 @@ fun AboutScreen(controller: ShellController, entry: BackStackEntry) {
     }
 
     val items = buildList {
-        add(SettingsItem.Header("Lumen"))
-        add(SettingsItem.Text("about:version", "Lumen ${controller.deps.versionName}", strong = true))
-        add(SettingsItem.Text("about:summary", "MIT License."))
+        add(SettingsItem.Header("LumenDo"))
+        add(SettingsItem.Text("about:version", "LumenDo ${controller.deps.versionName}", strong = true))
+        add(SettingsItem.Text("about:summary", "A fork of Lumen by Matthew Silva (mattxslv). MIT License."))
         add(SettingsItem.Header("Visual design"))
         add(
             SettingsItem.Text(

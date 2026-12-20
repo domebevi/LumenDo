@@ -74,12 +74,12 @@ class SecurityHardeningTest {
 
     @Test
     fun `a release tag never names a path`() {
-        assertEquals("Lumen-1.0.0.apk", apkFileName("1.0.0"))
-        assertEquals("Lumen-1.1.0-rc1.apk", apkFileName("1.1.0-rc1"))
+        assertEquals("LumenDo-1.0.0.apk", apkFileName("1.0.0"))
+        assertEquals("LumenDo-1.1.0-rc1.apk", apkFileName("1.1.0-rc1"))
         val hostile = apkFileName("../../files/datastore/x")
         assertFalse(hostile.contains('/'))
         assertFalse(hostile.contains('\\'))
-        assertEquals("Lumen-update.apk", apkFileName("///"))
+        assertEquals("LumenDo-update.apk", apkFileName("///"))
     }
 
     @Test

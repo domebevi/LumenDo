@@ -183,7 +183,7 @@ class ControlCenter(
         // one Update only: Lumen's own shows when a newer version is out (Settings > Update checks by hand)
         val newer = controller.deps.updates?.available?.value
         if (newer != null) {
-            add(MenuItem("update", "Update Lumen", "Lumen ${newer.version}", LumenIcon.UPDATE, badge = true) {
+            add(MenuItem("update", "Update LumenDo", "LumenDo ${newer.version}", LumenIcon.UPDATE, badge = true) {
                 close()
                 controller.checkForUpdates()
             })

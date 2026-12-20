@@ -96,7 +96,7 @@ internal class SetupItem(
 )
 
 /**
- * Selene's setup check (`SetupScreen`), "Let's get Lumen ready": a card per thing Lumen checks, rising in one after
+ * Selene's setup check (`SetupScreen`), "Let's get LumenDo ready": a card per thing Lumen checks, rising in one after
  * another; the panel under them explains the focused card and what A does; a card's status pops to a check when it
  * becomes ready (checked again whenever the screen comes back). On first launch it ends on Continue; from Settings on
  * Done. The Steam card shows only when GameNative is installed, and first focus goes to the first card that needs
@@ -207,7 +207,7 @@ fun OnboardingScreen(controller: ShellController, entry: BackStackEntry, firstRu
                 key = "usage",
                 title = "Usage access",
                 icon = SetupIcon.USAGE,
-                about = "Counts playtime for games started outside Lumen. The data stays on this device.",
+                about = "Counts playtime for games started outside LumenDo. The data stays on this device.",
                 ready = usageAccess,
                 optional = true,
                 readyWord = "Allowed",
@@ -224,7 +224,7 @@ fun OnboardingScreen(controller: ShellController, entry: BackStackEntry, firstRu
                 key = "shizuku",
                 title = "Shizuku",
                 icon = SetupIcon.SHIZUKU,
-                about = "Recommended. Lets Lumen pause games fully, notice when one closes and keep its loading screen on.",
+                about = "Recommended. Lets LumenDo pause games fully, notice when one closes and keep its loading screen on.",
                 ready = step == ShizukuStep.READY,
                 iconPackage = SHIZUKU_PACKAGE,
                 optional = true,
@@ -317,7 +317,7 @@ fun OnboardingScreen(controller: ShellController, entry: BackStackEntry, firstRu
     val type = Lumen.typography
     Box(Modifier.fillMaxSize().background(colors.scrimAt(0.62f)), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(bottom = 20.su), horizontalAlignment = Alignment.CenterHorizontally) {
-            LText("Let's get Lumen ready", type.title)
+            LText("Let's get LumenDo ready", type.title)
             LText(
                 "You can come back to this in Settings > System > Setup check.",
                 type.label.copy(fontSize = Lumen.scale.sp(21f)),

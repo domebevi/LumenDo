@@ -62,7 +62,7 @@ class ServiceLostPromptTest {
     fun lumenAsksOnceWhenItComesBackAndTurnOnOpensTheServiceSettings() {
         cover.on = false
         start()
-        assertEquals("Lumen loading screen is off", controller.dialog?.title)
+        assertEquals("LumenDo loading screen is off", controller.dialog?.title)
 
         answer(InputAction.CONFIRM)
         assertNull(controller.dialog)
@@ -77,7 +77,7 @@ class ServiceLostPromptTest {
     fun notNowBeforeALaunchStartsTheGameAndIsNotAskedAgain() {
         cover.on = false
         controller.launch(game)
-        assertEquals("Lumen loading screen is off", controller.dialog?.title)
+        assertEquals("LumenDo loading screen is off", controller.dialog?.title)
         assertTrue(shell.launcher.launched.isEmpty())
 
         answer(InputAction.BACK)
@@ -117,7 +117,7 @@ class ServiceLostPromptTest {
         cover.on = false
         start()
         assertEquals(1, cover.turnOnCalls)
-        assertEquals("Lumen loading screen is off", controller.dialog?.title)
+        assertEquals("LumenDo loading screen is off", controller.dialog?.title)
     }
 
     @Test
@@ -227,7 +227,7 @@ class ServiceLostPromptTest {
         cover.backend = ServiceTurnOn.NEEDS_SHIZUKU_PERMISSION
         start()
         val dialog = controller.dialog
-        assertEquals("Lumen loading screen is off", dialog?.title)
+        assertEquals("LumenDo loading screen is off", dialog?.title)
         assertEquals("Allow", dialog?.yesLabel)
 
         answer(InputAction.CONFIRM)
