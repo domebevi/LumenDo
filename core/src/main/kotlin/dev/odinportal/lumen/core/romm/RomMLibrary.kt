@@ -138,10 +138,19 @@ class RomMLibrary(
      * Downloads [title] (RomM [romId], file [fileName], [systemId]) into the ROMs folder [romsTree]: into its folder for
      * the system (made when there is none), as a partial file renamed when complete. Null when it's there, else why not.
      */
-    suspend fun download(romId: Int, fileName: String, sizeBytes: Long, systemId: String, title: String, romsTree: String?): String? =
+    suspend fun download(
+        romId: Int,
+        fileName: String,
+        sizeBytes: Long,
+        systemId: String,
+        title: String,
+        romsTree: String?,
+        // LumenDo: the platform's own games folder, when one is chosen: the game goes straight into it
+        platformTree: String? = null,
+    ): String? =
         withContext(Dispatchers.IO) {
             val cfg = current() ?: return@withContext "Set up your RomM server in Game sources first."
-            val tree = romsTree?.let(Uri::parse) ?: return@withContext "Choose a ROMs folder in Game sources first: games from RomM are saved there."
+            val tree = (platformTree ?: romsTree)?.let(Uri::parse) ?: return@withContext "Choose a ROMs folder in Game sources first: games from RomM are saved there."
             val system = Emulation.system(systemId) ?: return@withContext "Lumen doesn't play $systemId games."
             val resolver = context.contentResolver
             val treeUri = SafLocation.grantUri(tree)
@@ -150,7 +159,7 @@ class RomMLibrary(
             var partial: Uri? = null
             mutable.update { it.copy(downloading = title, progress = 0f) }
             try {
-                val folderId = childFolder(treeUri, rootId, system.folders.first())
+                val folderId = (if (platformTree != null) rootId else childFolder(treeUri, rootId, system.folders.first()))
                     ?: return@withContext "Lumen can't save in your ROMs folder. Choose it again in Game sources."
                 val folderUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, folderId)
                 // a partial file left by a download that stopped goes first

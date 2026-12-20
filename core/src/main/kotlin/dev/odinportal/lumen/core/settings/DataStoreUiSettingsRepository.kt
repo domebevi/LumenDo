@@ -33,6 +33,8 @@ data class AppPreferences(
     val onboardingDone: Boolean = false,
     /** Folder grants Android still held were matched to the folders once ([dev.odinportal.lumen.core.library.LibraryFolders.adopt]). */
     val heldGrantsAdopted: Boolean = false,
+    /** LumenDo: each platform's games folder, found by name in [romsTreeUri] or chosen (user, 2026-12-20). */
+    val platformFolders: dev.odinportal.lumen.core.library.PlatformFolders = dev.odinportal.lumen.core.library.PlatformFolders(),
 ) {
     /** Every folder read for ROMs: the ROMs folder first, then the others. */
     // LumenDo: one ROMs folder (More ROM folders removed, user 2026-12-17); folders added before are no longer read
@@ -89,6 +91,19 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
     suspend fun setRomsTreeUri(uri: String?) {
         store.edit { prefs ->
             if (uri == null) prefs.remove(Keys.ROMS_TREE_URI) else prefs[Keys.ROMS_TREE_URI] = uri
+        }
+    }
+
+    /** LumenDo: the platforms' games folders (user, 2026-12-20). */
+    suspend fun updatePlatformFolders(transform: (dev.odinportal.lumen.core.library.PlatformFolders) -> dev.odinportal.lumen.core.library.PlatformFolders) {
+        store.edit { prefs ->
+            val now = dev.odinportal.lumen.core.library.PlatformFolders(
+                auto = prefs[Keys.AUTO_PLATFORM_FOLDERS] ?: true,
+                chosen = dev.odinportal.lumen.core.library.PlatformFolders.decode(prefs[Keys.PLATFORM_ROMS_TREE_URIS]),
+            )
+            val next = transform(now)
+            prefs[Keys.AUTO_PLATFORM_FOLDERS] = next.auto
+            if (next.chosen.isEmpty()) prefs.remove(Keys.PLATFORM_ROMS_TREE_URIS) else prefs[Keys.PLATFORM_ROMS_TREE_URIS] = dev.odinportal.lumen.core.library.PlatformFolders.encode(next.chosen)
         }
     }
 
@@ -241,6 +256,10 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         libraryTreeUri = this[Keys.LIBRARY_TREE_URI],
         onboardingDone = this[Keys.ONBOARDING_DONE] ?: false,
         heldGrantsAdopted = this[Keys.HELD_GRANTS_ADOPTED] ?: false,
+        platformFolders = dev.odinportal.lumen.core.library.PlatformFolders(
+            auto = this[Keys.AUTO_PLATFORM_FOLDERS] ?: true,
+            chosen = dev.odinportal.lumen.core.library.PlatformFolders.decode(this[Keys.PLATFORM_ROMS_TREE_URIS]),
+        ),
     )
 
     private fun Preferences.toEmulatorChoices() = EmulatorChoices(
@@ -339,6 +358,8 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         val WALLPAPERS_TREE_URI = stringPreferencesKey("wallpapers_tree_uri")
         val ROMS_TREE_URI = stringPreferencesKey("roms_tree_uri")
         val EXTRA_ROMS_TREE_URIS = stringSetPreferencesKey("extra_roms_tree_uris")
+        val AUTO_PLATFORM_FOLDERS = booleanPreferencesKey("auto_platform_folders")
+        val PLATFORM_ROMS_TREE_URIS = stringSetPreferencesKey("platform_roms_tree_uris")
         val LIBRARY_TREE_URI = stringPreferencesKey("library_tree_uri")
         val HELD_GRANTS_ADOPTED = booleanPreferencesKey("held_grants_adopted")
         val TEXT_SIZE = stringPreferencesKey("text_size")

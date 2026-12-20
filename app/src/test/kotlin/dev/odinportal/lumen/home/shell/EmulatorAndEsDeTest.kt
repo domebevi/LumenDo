@@ -8,7 +8,9 @@ import dev.odinportal.lumen.home.screens.EMULATOR_AUTOMATIC
 import dev.odinportal.lumen.home.screens.SettingsGroup
 import dev.odinportal.lumen.home.screens.SettingsKeys
 import dev.odinportal.lumen.home.screens.changedSettings
-import dev.odinportal.lumen.home.screens.emulatorItems
+import dev.odinportal.lumen.home.screens.emulatorRow
+import dev.odinportal.lumen.home.screens.PlatformKeys
+import dev.odinportal.lumen.home.ui.SettingsItem
 import dev.odinportal.lumen.home.screens.resetLumenSettings
 import dev.odinportal.lumen.home.screens.settingsGroupOf
 import dev.odinportal.lumen.home.screens.settingsSectionOf
@@ -35,48 +37,24 @@ class EmulatorAndEsDeTest {
     }
 
     @Test
-    fun everySystemWithAnEmulatorGetsARowStartingOnAutomatic() {
-        val picked = mutableListOf<Pair<String, String?>>()
+    fun aPlatformsEmulatorRowStartsOnAutomaticAndAGoesToTheNext() {
+        // LumenDo (user, 2026-12-20): the emulator is on the platform's own page
+        val picked = mutableListOf<String?>()
         val swan = "$retro/swanstation"
-        val items = emulatorItems(
-            installed = mapOf("psx" to listOf(duck, swan), "ps2" to listOf("xyz.aethersx2.android"), "nes" to emptyList()),
-            systemChoices = emptyMap(),
-        ) { system, pkg -> picked += system to pkg }
-        // LumenDo: a system with one emulator has its row too; one with none has none
-        assertEquals(listOf(SettingsKeys.emulator("psx"), SettingsKeys.emulator("ps2")), items.map { it.key })
-        val psx = items.first()
-        assertEquals("PlayStation", psx.label)
-        assertEquals(listOf(EMULATOR_AUTOMATIC, "DuckStation", "RetroArch · SwanStation"), psx.options)
-        assertEquals(0, psx.selected)
-        psx.onSelect(2)
-        psx.onSelect(0)
-        assertEquals(listOf("psx" to swan, "psx" to null), picked)
-
-        val chosen = emulatorItems(mapOf("psx" to listOf(duck, swan)), mapOf("psx" to swan)) { _, _ -> }.single()
-        assertEquals(2, chosen.selected)
+        val psx = emulatorRow("psx", listOf(duck, swan), null) { picked += it } as SettingsItem.Action
+        assertEquals(PlatformKeys.EMULATOR, psx.key)
+        assertEquals(EMULATOR_AUTOMATIC, psx.trailingText)
+        psx.onActivate!!()
+        assertEquals(listOf<String?>(duck), picked)
+        assertEquals("RetroArch · SwanStation", (emulatorRow("psx", listOf(duck, swan), swan) {} as SettingsItem.Action).trailingText)
+        // the last one goes back to Automatic
+        emulatorRow("psx", listOf(duck, swan), swan) { picked += it }!!.let { (it as SettingsItem.Action).onActivate!!() }
+        assertEquals(null, picked.last())
         // a choice saved as RetroArch's package alone names its first core
-        val legacy = emulatorItems(mapOf("psx" to listOf(duck, swan)), mapOf("psx" to retro)) { _, _ -> }.single()
-        assertEquals(2, legacy.selected)
-        // a choice no longer installed shows as Automatic
-        val gone = emulatorItems(mapOf("psx" to listOf(duck, swan)), mapOf("psx" to "com.retroarch.ra32")) { _, _ -> }.single()
-        assertEquals(0, gone.selected)
-    }
-
-    @Test
-    fun theRowsLiveInGamesUnderEmulatorsAndImportUnderGameSources() {
-        assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.emulator("psx")))
-        assertEquals("Emulators", settingsSectionOf(SettingsKeys.emulator("psx")))
-    }
-
-    @Test
-    fun aSystemsChoiceCountsAsChanged() {
-        val d = ShellPreferenceDefaults
-        val changed = changedSettings(
-            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, null, d.GAME_SONGS,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
-            systemEmulators = mapOf("psx" to retro),
-        )
-        assertEquals(setOf(SettingsKeys.emulator("psx")), changed)
+        assertEquals("RetroArch · SwanStation", (emulatorRow("psx", listOf(duck, swan), retro) {} as SettingsItem.Action).trailingText)
+        // a choice no longer installed shows as Automatic; no emulator, no row
+        assertEquals(EMULATOR_AUTOMATIC, (emulatorRow("psx", listOf(duck, swan), "com.retroarch.ra32") {} as SettingsItem.Action).trailingText)
+        assertEquals(null, emulatorRow("nes", emptyList(), null) {})
     }
 
     @Test

@@ -2829,6 +2829,23 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         }
     }
 
+    /** LumenDo: picks [system]'s own games folder; the picker opens on the one in use, else the ROMs folder. */
+    fun pickPlatformFolder(system: String) {
+        val start = (deps.libraryActions.platformFolders.value.chosen[system] ?: deps.libraryActions.romsFolder.value)?.let(::pickerStart)
+        pickFolder(start, refresh = false) { treeUri -> deps.libraryActions.setPlatformFolder(system, treeUri) }
+    }
+
+    /** LumenDo: [system]'s games come from the folder named for it in the ROMs folder again. */
+    fun clearPlatformFolder(system: String) {
+        sounds.play(UiSound.CONFIRM)
+        runLibraryAction("Couldn't change the folder") { deps.libraryActions.setPlatformFolder(system, null) }
+    }
+
+    /** LumenDo: whether each platform's folder is found by its name in the ROMs folder. */
+    fun setAutoPlatformFolders(on: Boolean) {
+        runLibraryAction("Couldn't change the folders") { deps.libraryActions.setAutoPlatformFolders(on) }
+    }
+
     /**
      * The picker opens on the source's folder, else the library folder, else the one Lumen suggests (`Documents/Lumen`,
      * holding a folder per source app): Reddit, 2026-12-08, players lost between DroidDeck's folder and Lumen's.

@@ -67,7 +67,7 @@ class AndroidLibraryRepository(
         GameNativeSource(context, { settings.currentAppPreferences().gameNativeTreeUri }, ownedSteamGames, familySteamGames, gameNativeInstalls),
         MoonlightSource(context),
         DroidDeckSource(context, { settings.currentAppPreferences().droidDeckTreeUri }, ownedSteamGames),
-        EmulationSource(context, { settings.currentEmulatorChoices() }, serverGames) { settings.currentAppPreferences().romsTreeUris },
+        EmulationSource(context, { settings.currentEmulatorChoices() }, serverGames) { settings.currentAppPreferences().let { it.platformFolders.trees(it.romsTreeUri) } },
     )
     private val refreshMutex = Mutex()
     private val refreshRequests = Channel<Unit>(Channel.CONFLATED)
@@ -227,6 +227,42 @@ class AndroidLibraryRepository(
     suspend fun setRomsFolder(uri: Uri) = setFolder(uri, { it.romsTreeUri }, settings::setRomsTreeUri)
 
     suspend fun clearRomsFolder() = clearFolder({ it.romsTreeUri }, settings::setRomsTreeUri)
+
+    /** LumenDo: [system]'s own games folder ([treeUri]), or back to the one named for it in the ROMs folder (null). */
+    suspend fun setPlatformFolder(system: String, treeUri: Uri?) {
+        withContext(ioDispatcher) {
+            treeUri?.let { uri ->
+                try {
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                } catch (_: SecurityException) {
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            }
+            val previous = settings.currentAppPreferences().platformFolders.chosen[system]
+            settings.updatePlatformFolders { folders ->
+                folders.copy(chosen = if (treeUri == null) folders.chosen - system else folders.chosen + (system to treeUri.toString()))
+            }
+            if (previous != null && previous != treeUri?.toString()) releaseReadGrantIfUnused(Uri.parse(previous))
+        }
+        refresh()
+    }
+
+    /** LumenDo: whether the ROMs folder's system folders are read (each platform's folder found by its name). */
+    suspend fun setAutoPlatformFolders(on: Boolean) {
+        settings.updatePlatformFolders { it.copy(auto = on) }
+        refresh()
+    }
+
+    /** LumenDo: the ROMs folder's folders that stand for a system, by system id (`gc` to `GC`). */
+    suspend fun systemFolderNames(): Map<String, String> = withContext(ioDispatcher) {
+        val roms = settings.currentAppPreferences().romsTreeUri ?: return@withContext emptyMap()
+        runCatching {
+            val tree = SafTree(context, Uri.parse(roms))
+            tree.children(tree.rootId, "ROMs").filter { it.isDirectory }
+                .mapNotNull { folder -> Emulation.systemForFolder(folder.name)?.let { it.id to folder.name } }
+                .distinctBy { it.first }.toMap()
+        }.getOrDefault(emptyMap())
+    }
 
     private suspend fun setFolder(uri: Uri, current: (AppPreferences) -> String?, save: suspend (String?) -> Unit) {
         withContext(ioDispatcher) {
@@ -591,7 +627,8 @@ class AndroidLibraryRepository(
      */
     private suspend fun releaseReadGrantIfUnused(uri: Uri) {
         val prefs = settings.currentAppPreferences()
-        val locations = listOf(prefs.gameNativeTreeUri, prefs.droidDeckTreeUri, prefs.wallpapersTreeUri, prefs.libraryTreeUri) + prefs.romsTreeUris
+        val locations = listOf(prefs.gameNativeTreeUri, prefs.droidDeckTreeUri, prefs.wallpapersTreeUri, prefs.libraryTreeUri) + prefs.romsTreeUris +
+            prefs.platformFolders.chosen.values
         if (locations.none { SafLocation.sameGrant(it, uri.toString()) }) releaseGrant(SafLocation.grantUri(uri))
     }
 

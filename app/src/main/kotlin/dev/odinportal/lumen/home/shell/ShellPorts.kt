@@ -602,6 +602,19 @@ interface LibraryActions {
     suspend fun setRomsFolder(treeUri: String)
     suspend fun clearRomsFolder()
 
+    /** LumenDo: each platform's games folder, found by name or chosen (user, 2026-12-20). */
+    val platformFolders: StateFlow<dev.odinportal.lumen.core.library.PlatformFolders>
+        get() = NO_PLATFORM_FOLDERS
+
+    /** LumenDo: [system]'s own games folder, or null to find it by name in the ROMs folder again. */
+    suspend fun setPlatformFolder(system: String, treeUri: String?) {}
+
+    /** LumenDo: whether each platform's folder is found by its name in the ROMs folder. */
+    suspend fun setAutoPlatformFolders(on: Boolean) {}
+
+    /** LumenDo: the ROMs folder's folders that stand for a system, by system id. */
+    suspend fun systemFolderNames(): Map<String, String> = emptyMap()
+
     /** Keeps access to the picked library folder and gives every source without a folder its folder in it. */
     suspend fun setLibraryFolder(treeUri: String): LibraryFolderSetup
 
@@ -802,3 +815,7 @@ object NoRomM : RomMPort {
     override suspend fun disconnect() = Unit
     override suspend fun download(game: dev.odinportal.lumen.core.library.GameEntry): String? = "RomM isn't available."
 }
+
+/** LumenDo: no platform folders (tests, a build without a library). */
+val NO_PLATFORM_FOLDERS: StateFlow<dev.odinportal.lumen.core.library.PlatformFolders> =
+    kotlinx.coroutines.flow.MutableStateFlow(dev.odinportal.lumen.core.library.PlatformFolders())

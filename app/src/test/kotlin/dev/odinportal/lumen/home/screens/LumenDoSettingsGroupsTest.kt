@@ -13,7 +13,7 @@ class LumenDoSettingsGroupsTest {
         // user, 2026-12-17
         val labels = SettingsGroup.entries.filter { it.holdsSettings }.map { it.label }
         assertEquals(
-            listOf("Home", "Look", "Sound", "Platforms", "Paths", "Connections", "Media", "Notifications", "Accessibility", "Store", "System"),
+            listOf("Home", "Look", "Sound", "Platforms", "Connections", "Media", "Notifications", "Accessibility", "Store", "System"),
             labels,
         )
         for (label in labels) assertTrue(label, label.split(' ').size <= 2)
@@ -125,9 +125,9 @@ class LumenDoSettingsGroupsTest {
     @Test
     fun eachRowIsWhereItIsLookedFor() {
         assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.PC)))
-        assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.emulator("gc")))
+        assertEquals(SettingsGroup.GAMES, settingsGroupOf(PlatformKeys.row("gc")))
         assertEquals(SettingsGroup.GAMES, settingsGroupOf("launch_cover"))
-        assertEquals(SettingsGroup.FOLDERS, settingsGroupOf("wallpapers_folder"))
+        assertEquals(SettingsGroup.GAMES, settingsGroupOf("wallpapers_folder"))
         assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionSettingsKeys.ROMM))
         assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.STEAMGRIDDB)))
         assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.ART_SERVER)))

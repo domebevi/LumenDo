@@ -11,11 +11,11 @@ import dev.odinportal.lumen.home.ui.SettingsItem
 enum class SettingsGroup(val label: String, val icon: LumenIcon) {
     // LumenDo: the categories the user agreed (2026-12-17): Home, Look, Sound, Platforms, Paths, Connections, Media,
     // Notifications, Accessibility, Store, System. Names kept for saved places and tests.
+    // LumenDo (user, 2026-12-20): Paths went into Platforms
     START_UP("Home", LumenIcon.HOME),
     LOOK("Look", LumenIcon.THEME),
     SOUND("Sound", LumenIcon.SOUND),
     GAMES("Platforms", LumenIcon.EMULATION),
-    FOLDERS("Paths", LumenIcon.FOLDER),
     ACCOUNTS("Connections", LumenIcon.ACCOUNT),
     DOWNLOADS("Media", LumenIcon.DOWNLOADING),
     NOTIFICATIONS("Notifications", LumenIcon.NOTIFICATIONS),
@@ -72,17 +72,14 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Music", listOf(SettingsKeys.TRAILER_SOUND, "music_volume", SettingsKeys.BACKGROUND_MUSIC)),
         SettingsSection("Sound effects", listOf(SettingsKeys.INTERFACE_SOUNDS, SettingsKeys.SOUND_VOLUME)),
     ),
+    // LumenDo (user, 2026-12-20): the folders, then a page per platform (its folder, emulator and games), the collections
+    // under them
     SettingsGroup.GAMES to listOf(
-        // LumenDo: a row for each system with an emulator installed (Custom emulators removed, user 2026-12-15)
-        SettingsSection("Emulators", Emulation.systems.map { SettingsKeys.emulator(it.id) }),
-        // LumenDo: the collections under the platforms (user, 2026-12-20)
+        SettingsSection("Folders", listOf(FolderSettingsKeys.GAMES, PlatformKeys.AUTO, FolderSettingsKeys.STEAM, FolderSettingsKeys.GAMENATIVE, "wallpapers_folder")),
+        SettingsSection("Platforms", Emulation.systems.map { PlatformKeys.row(it.id) }),
         SettingsSection("Collections", listOf(SettingsKeys.COLLECTIONS)),
-        SettingsSection("Launching", listOf("launch_cover")),
-    ),
-    // LumenDo: every folder Lumen reads; Game sources keeps the rest until Connections has it all
-    SettingsGroup.FOLDERS to listOf(
-        SettingsSection(null, listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.GAMENATIVE, "wallpapers_folder")),
         SettingsSection("Library", listOf(FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA)),
+        SettingsSection("Launching", listOf("launch_cover")),
     ),
     // LumenDo: one row per account or server, each opening the Connections panel (user, 2026-12-17)
     SettingsGroup.ACCOUNTS to listOf(

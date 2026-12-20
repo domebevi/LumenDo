@@ -135,28 +135,6 @@ object SettingsKeys {
 /** A system's emulator row's first option: the first installed one plays it. */
 internal const val EMULATOR_AUTOMATIC = "Automatic"
 
-/**
- * Settings > Emulators: a choice for each system with an emulator installed ([installed], emulator ids by system id, best
- * first; RetroArch once per core): Automatic, then each installed one. [select] gets the system and the emulator id (null:
- * Automatic). LumenDo: every such system has its row (one emulator with several RetroArch cores is still a choice).
- */
-internal fun emulatorItems(
-    installed: Map<String, List<String>>,
-    systemChoices: Map<String, String>,
-    select: (String, String?) -> Unit,
-): List<SettingsItem.Choice> = Emulation.systems.mapNotNull { system ->
-    val packages = installed[system.id].orEmpty()
-    if (packages.isEmpty()) return@mapNotNull null
-    SettingsItem.Choice(
-        key = SettingsKeys.emulator(system.id),
-        label = system.name,
-        options = listOf(EMULATOR_AUTOMATIC) + packages.map { Emulation.emulatorLabel(it, packages) },
-        // a choice that's no longer installed shows (and plays) as Automatic
-        selected = packages.indexOf(Emulation.choiceAmong(systemChoices[system.id], packages)) + 1,
-        onSelect = { i -> select(system.id, packages.getOrNull(i - 1)) },
-    )
-}
-
 private const val SOUND_VOLUME_STEP = 10
 private const val MUSIC_VOLUME_STEP = 25
 
@@ -428,6 +406,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     }
     val emulatorChoices by deps.libraryActions.emulatorChoices.collectAsStateWithLifecycle()
     val installedEmulators = remember(sourceChecks) { Emulation.systems.associate { it.id to deps.libraryActions.installedEmulators(it.id) } }
+    val platformFolders by deps.libraryActions.platformFolders.collectAsStateWithLifecycle()
     val wallpapersFolder by deps.ownWallpapers.folder.collectAsStateWithLifecycle()
     val secondDisplay by deps.secondDisplay.collectAsStateWithLifecycle()
     val wallpapersLabel = wallpapersFolder?.let(::treeFolderLabel)
@@ -951,7 +930,17 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             controller.updateSettings { it.copy(autoBackup = on) }
             if (on) controller.autoBackupIfDue(now = true)
         },
-        *emulatorItems(installedEmulators, emulatorChoices.systems, controller::setSystemEmulator).toTypedArray(),
+        // LumenDo: Platforms and Paths are one group; each platform's emulator is on its own page (user, 2026-12-20)
+        SettingsItem.Toggle(
+            key = PlatformKeys.AUTO,
+            label = "Find platform folders",
+            about = "Each platform's games in the folder named for it in your Roms folder (gc, ps2, snes...).",
+            checked = platformFolders.auto,
+            onToggle = controller::setAutoPlatformFolders,
+        ),
+        *platformRows(listedPlatforms(libraryGames, platformFolders, installedEmulators), libraryGames) { system ->
+            controller.navigate(Destination.Platform(system))
+        }.toTypedArray(),
         SettingsItem.Action(
             key = SettingsKeys.COLLECTIONS,
             label = "Collections",

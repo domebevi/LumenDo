@@ -342,6 +342,7 @@ class AppGraph(private val app: Application) {
                         extras[dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM].orEmpty(),
                         game.title,
                         uiSettingsRepository.currentAppPreferences().romsTreeUri,
+                        uiSettingsRepository.currentAppPreferences().platformFolders.chosen[extras[dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM].orEmpty()],
                     )
                 }
             },

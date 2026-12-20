@@ -20,6 +20,38 @@ class LumenDoFoldersTest {
         FolderState(games, steam, gameNative = null, droidDeckInstalled = droidDeck, gameNativeInstalled = gameNative, mediaBytes = null)
 
     @Test
+    fun aPlatformsFolderIsTheChosenOneElseTheOneNamedForItInTheRomsFolder() {
+        // user, 2026-12-20
+        val found = mapOf("gc" to "GC", "ps2" to "ps2")
+        val auto = dev.odinportal.lumen.core.library.PlatformFolders()
+        assertEquals("ROMs/GC", platformFolderLabel("gc", auto, games, found))
+        assertEquals(null, platformFolderLabel("snes", auto, games, found))
+        assertEquals(null, platformFolderLabel("gc", auto.copy(auto = false), games, found))
+        assertEquals(null, platformFolderLabel("gc", auto, null, found))
+        val dolphin = "content://com.android.externalstorage.documents/tree/primary%3ASAVE%2FDolphin%2FGC"
+        assertEquals("SAVE/Dolphin/GC", platformFolderLabel("gc", auto.copy(auto = false, chosen = mapOf("gc" to dolphin)), games, found))
+    }
+
+    @Test
+    fun thePlatformsListedAreThoseWithGamesAFolderOrAnEmulatorEachWithItsCount() {
+        fun rom(id: String, system: String) = dev.odinportal.lumen.home.fakes.fakeGame(1).copy(
+            id = id, launchExtras = mapOf(dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM to system),
+        )
+        val library = listOf(rom("rom:snes:a", "snes"), rom("rom:snes:b", "snes"), rom("romm:s:1", "snes"), rom("romm:s:2", "n64"))
+        val folders = dev.odinportal.lumen.core.library.PlatformFolders(chosen = mapOf("gc" to "content://x"))
+        val listed = listedPlatforms(library, folders, mapOf("psx" to listOf("com.github.stenzek.duckstation"), "nes" to emptyList()))
+        // in Lumen's order
+        assertEquals(listOf("snes", "n64", "gc", "psx"), listed)
+        assertEquals(PlatformGames(local = 2, server = 1), platformGames("snes", library))
+        val rows = platformRows(listed, library) {}
+        assertEquals(PlatformKeys.row("snes"), rows.first().key)
+        assertEquals("2 games", (rows.first() as SettingsItem.Action).trailingText)
+        assertEquals("No games", (rows[1] as SettingsItem.Action).trailingText)
+        assertEquals(SettingsGroup.GAMES, settingsGroupOf(PlatformKeys.row("psx")))
+        assertEquals("Platforms", settingsSectionOf(PlatformKeys.row("psx")))
+    }
+
+    @Test
     fun theSteamFolderIsTheGamesFoldersOwn() {
         assertTrue(steamIsInGamesFolder(games, steam))
         assertFalse(steamIsInGamesFolder(games, oldDroidDeck))
@@ -47,10 +79,12 @@ class LumenDoFoldersTest {
     }
 
     @Test
-    fun theFolderRowsLiveInFolders() {
-        for (key in listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA)) {
-            assertEquals(key, SettingsGroup.FOLDERS, settingsGroupOf(key))
+    fun theFolderRowsLiveInPlatforms() {
+        // LumenDo (user, 2026-12-20): Paths went into Platforms
+        for (key in listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA, PlatformKeys.AUTO)) {
+            assertEquals(key, SettingsGroup.GAMES, settingsGroupOf(key))
         }
+        assertEquals("Folders", settingsSectionOf(FolderSettingsKeys.GAMES))
     }
 }
 
