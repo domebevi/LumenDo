@@ -157,6 +157,16 @@ class RomMReadOnlyException : RomMException("Your RomM account can't change cove
 /** LumenDo: what the server says of a ROM after a change (`PUT /api/roms/{id}`): when it changed, and its cover's path. */
 data class RomMUpdated(val updatedAt: String?, val coverPath: String?)
 
+/** LumenDo: a save on the server (RomM 5.4.1 `SaveSchema`): one ROM's file, kept per user, per emulator folder. */
+data class RomMSave(
+    val id: Int,
+    val romId: Int,
+    val fileName: String,
+    val emulator: String?,
+    val updatedAt: String,
+    val sizeBytes: Long,
+)
+
 /** RomM's API (backend/endpoints: `GET /api/platforms`, `GET /api/roms`, `GET /api/roms/{id}/content/{file}`). */
 object RomMApi {
     /**
@@ -250,6 +260,25 @@ object RomMApi {
      * LumenDo: a `multipart/form-data` body holding one file, [bytes] as [field] named [fileName] ([mime]), between
      * [boundary]s (RFC 7578), as RomM's edit (`PUT /api/roms/{id}`, field `artwork`) takes a cover.
      */
+    /** LumenDo: `GET /api/saves?rom_id=` (a list) or one save (`POST /api/saves`), as [RomMSave]s. */
+    fun parseSaves(json: String): List<RomMSave> = try {
+        val trimmed = json.trim()
+        val items = if (trimmed.startsWith("[")) JSONArray(trimmed).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } else listOf(JSONObject(trimmed))
+        items.mapNotNull { o ->
+            fun text(key: String): String? = o.optString(key).takeIf { it.isNotBlank() && it != "null" }
+            RomMSave(
+                id = o.optInt("id", -1).takeIf { it >= 0 } ?: return@mapNotNull null,
+                romId = o.optInt("rom_id", -1),
+                fileName = text("file_name") ?: return@mapNotNull null,
+                emulator = text("emulator"),
+                updatedAt = text("updated_at") ?: return@mapNotNull null,
+                sizeBytes = o.optLong("file_size_bytes", 0L),
+            )
+        }
+    } catch (e: JSONException) {
+        throw RomMException("The server's saves couldn't be read.")
+    }
+
     fun multipartFile(boundary: String, field: String, fileName: String, mime: String, bytes: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()
         val head = "--$boundary\r\nContent-Disposition: form-data; name=\"$field\"; filename=\"$fileName\"\r\n" +
@@ -369,6 +398,28 @@ class RomMClient(private val config: RomMConfig) {
             RomMApi.parseUpdated(String(readAll(input), Charsets.UTF_8))
         }
     }
+
+    /** LumenDo: ROM [romId]'s saves (`GET /api/saves?rom_id=`). */
+    fun saves(romId: Int): List<RomMSave> = RomMApi.parseSaves(getText("/api/saves?rom_id=$romId"))
+
+    /**
+     * LumenDo: [bytes] as ROM [romId]'s save [fileName] in the server's [emulator] folder (`POST /api/saves`, the file in
+     * `saveFile`); a save of the same name there is replaced. [RomMReadOnlyException] when the account can't write saves.
+     */
+    fun uploadSave(romId: Int, emulator: String, fileName: String, bytes: ByteArray): RomMSave {
+        val boundary = "LumenDo" + java.util.UUID.randomUUID().toString().replace("-", "")
+        val body = RomMApi.multipartFile(boundary, "saveFile", fileName, "application/octet-stream", bytes)
+        val path = "/api/saves?rom_id=$romId&emulator=" + URLEncoder.encode(emulator, "UTF-8")
+        return request(path, "POST", "multipart/form-data; boundary=$boundary", body) { status, _, input ->
+            if (status == 403) throw RomMReadOnlyException()
+            if (status == 404) throw HttpNotFoundException(path, status)
+            check(status, path)
+            RomMApi.parseSaves(String(readAll(input), Charsets.UTF_8)).firstOrNull() ?: throw RomMException("The server's answer couldn't be read.")
+        }
+    }
+
+    /** LumenDo: save [saveId]'s file (`GET /api/saves/{id}/content`), at most [maxBytes]. */
+    fun saveContent(saveId: Int, maxBytes: Int): ByteArray = bytes("/api/saves/$saveId/content", maxBytes)
 
     /** A file on the server ([RomMApi.resourcePath]) of at most [maxBytes]; a missing one is [HttpNotFoundException]. */
     fun bytes(path: String, maxBytes: Int): ByteArray = request(path) { status, length, body ->

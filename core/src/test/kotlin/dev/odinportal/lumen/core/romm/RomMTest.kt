@@ -26,6 +26,19 @@ class RomMTest {
     }
 
     @Test
+    fun savesReadFromAListOrOneSave() {
+        // LumenDo: RomM 5.4.1 SaveSchema (backend/endpoints/responses/assets.py)
+        val list = RomMApi.parseSaves(
+            """[{"id":7,"rom_id":11,"user_id":1,"file_name":"lumendo-saves.zip","emulator":"lumendo","updated_at":"2026-12-20T18:00:00Z","file_size_bytes":2048},
+               {"id":8,"rom_id":11,"file_name":null,"updated_at":"2026-12-20T18:00:00Z"}]""",
+        )
+        assertEquals(1, list.size)
+        assertEquals(RomMSave(7, 11, "lumendo-saves.zip", "lumendo", "2026-12-20T18:00:00Z", 2048), list.single())
+        val one = RomMApi.parseSaves("""{"id":9,"rom_id":11,"file_name":"a.srm","emulator":null,"updated_at":"2026-12-21T09:00:00Z"}""")
+        assertNull(one.single().emulator)
+    }
+
+    @Test
     fun aPlatformsLogoIsItsHttpsUrlLogo() {
         // LumenDo (user, 2026-12-20): the platform's logo from the server, when it found one
         val platforms = RomMApi.parsePlatforms(
