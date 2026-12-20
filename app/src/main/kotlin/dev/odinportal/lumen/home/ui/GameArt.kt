@@ -201,8 +201,7 @@ fun BackgroundStage(
         val height = constraints.maxHeight.takeIf { it in 1 until Constraints.Infinity }
         val held = remember { HeldLayers(StageKey(game)) }
         LaunchedEffect(StageKey(game)) { held.show(StageKey(game)) }
-        // Settings > Parallax: the art drifts a little as the device is tilted
-        Box(Modifier.fillMaxSize().backdropParallax().graphicsLayer { alpha = artAlpha() }) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = artAlpha() }) {
             val layers = held.layers
             layers.forEachIndexed { i, layer ->
                 androidx.compose.runtime.key(layer) {

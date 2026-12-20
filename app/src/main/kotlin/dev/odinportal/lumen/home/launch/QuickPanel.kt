@@ -200,8 +200,6 @@ interface QuickLumen {
     fun setUiSize(size: dev.odinportal.lumen.core.settings.UiSize) = Unit
     fun reducedMotion(): Boolean? = null
     fun setReducedMotion(on: Boolean) = Unit
-    fun parallax(): Boolean? = null
-    fun setParallax(on: Boolean) = Unit
 
     /** The connected external display, null when there is none. */
     fun externalDisplay(): ExternalDisplayInfo? = null
@@ -279,7 +277,7 @@ enum class QuickItem {
     SCREEN_TIMEOUT, HAPTICS, OPEN_PULSE, AIRPLANE_MODE, BATTERY_SAVER, PERF_OVERLAY, GAME_PROFILE,
 
     // Appearance
-    HOME_LAYOUT, HOME_BACKGROUND, THEME, UI_SIZE, REDUCED_MOTION, PARALLAX,
+    HOME_LAYOUT, HOME_BACKGROUND, THEME, UI_SIZE, REDUCED_MOTION,
 
     // External display, Notifications, Power
     SECOND_SCREEN, NOTIFICATION_ACCESS, CLEAR_NOTIFICATIONS, RESTART, SHUT_DOWN, RETURN_TO_ANDROID, RESTART_LUMEN,
@@ -349,7 +347,6 @@ class QuickPanelState(
         private set
     var reducedMotion: Boolean? by mutableStateOf(null)
         private set
-    var parallax: Boolean? by mutableStateOf(null)
         private set
     var externalDisplay: ExternalDisplayInfo? by mutableStateOf(null)
         private set
@@ -492,7 +489,6 @@ class QuickPanelState(
         themeId = lumen.themeId()
         uiSize = lumen.uiSize()
         reducedMotion = lumen.reducedMotion()
-        parallax = lumen.parallax()
         externalDisplay = lumen.externalDisplay()
         secondScreen = lumen.secondScreen()
         notificationAccess = lumen.notificationAccess()
@@ -557,7 +553,6 @@ class QuickPanelState(
                 if (themes.isNotEmpty() && themeId != null) add(QuickItem.THEME)
                 if (uiSize != null) add(QuickItem.UI_SIZE)
                 if (reducedMotion != null) add(QuickItem.REDUCED_MOTION)
-                if (parallax != null) add(QuickItem.PARALLAX)
             }
             QuickTab.EXTERNAL_DISPLAY -> {
                 if (externalDisplay != null && secondScreen != null) add(QuickItem.SECOND_SCREEN)
@@ -843,10 +838,6 @@ class QuickPanelState(
                 lumen.setReducedMotion(reducedMotion != true)
                 readBack()
             }
-            QuickItem.PARALLAX -> {
-                lumen.setParallax(parallax != true)
-                readBack()
-            }
             QuickItem.SECOND_SCREEN -> {
                 lumen.setSecondScreen(secondScreen != true)
                 readBack()
@@ -992,7 +983,6 @@ class QuickPanelState(
             QuickItem.PERFORMANCE_MODE, QuickItem.FAN, QuickItem.OPEN_PULSE, QuickItem.PERF_OVERLAY, QuickItem.GAME_PROFILE -> QuickTab.PERFORMANCE
             QuickItem.BYPASS_CHARGING, QuickItem.CHARGE_LIMIT, QuickItem.CHARGING_SPEED, QuickItem.BATTERY_SAVER -> QuickTab.BATTERY
             QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.THEME, QuickItem.UI_SIZE, QuickItem.REDUCED_MOTION,
-            QuickItem.PARALLAX,
             -> QuickTab.APPEARANCE
             QuickItem.SECOND_SCREEN -> QuickTab.EXTERNAL_DISPLAY
             QuickItem.DO_NOT_DISTURB, QuickItem.NOTIFICATION_ACCESS, QuickItem.CLEAR_NOTIFICATIONS -> QuickTab.NOTIFICATIONS

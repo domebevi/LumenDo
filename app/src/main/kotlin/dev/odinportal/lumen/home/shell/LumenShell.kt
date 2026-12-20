@@ -107,10 +107,6 @@ fun LumenShell(controller: ShellController, systemReducedMotion: Boolean) {
     val panelHaze = remember { dev.chrisbanes.haze.HazeState() }
     val dispatch = remember(controller) { { action: dev.odinportal.lumen.home.input.InputAction -> controller.onAction(action, isRepeat = false) } }
 
-    val parallax = settings.parallax && !reducedMotion && !controller.batterySaving
-    // the motion sensor only while Parallax is on and Lumen is in front
-    val tilt = dev.odinportal.lumen.home.ui.rememberTilt(parallax)
-
     LumenTheme(settings = settings, reducedMotion = reducedMotion) {
         CompositionLocalProvider(
             // Battery saver rests the ambient motion (ring spin, glow pulse, Ken Burns) with the trailers and songs.
@@ -121,11 +117,7 @@ fun LumenShell(controller: ShellController, systemReducedMotion: Boolean) {
                 batteryPercent = settings.batteryPercent,
                 clock = settings.topBarClock,
                 battery = settings.topBarBattery,
-                // off with Reduce motion or Battery saver too
-                parallax = parallax,
-                parallaxStrength = settings.parallaxStrength.scale,
             ),
-            dev.odinportal.lumen.home.ui.LocalTilt provides tilt,
             LocalBattery provides battery,
             dev.odinportal.lumen.home.ui.LocalArtPending provides artPending,
             LocalClockText provides clock,

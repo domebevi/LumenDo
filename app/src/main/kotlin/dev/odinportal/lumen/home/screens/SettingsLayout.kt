@@ -57,7 +57,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection(
             "Theme",
             // LumenDo: no UI size or Refresh rate rows (user, 2026-12-20)
-            listOf("theme", "oled_black", SettingsKeys.SECOND_SCREEN, SettingsKeys.PARALLAX, SettingsKeys.PARALLAX_STRENGTH, SettingsKeys.HINTS_AUTO_HIDE),
+            listOf("theme", "oled_black", SettingsKeys.SECOND_SCREEN, SettingsKeys.HINTS_AUTO_HIDE),
         ),
         // LumenDo: the Shelf is the only home (user, 2026-12-12); its rows are named Info, before Background (user, 2026-12-20)
         SettingsSection("Info", listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS)),

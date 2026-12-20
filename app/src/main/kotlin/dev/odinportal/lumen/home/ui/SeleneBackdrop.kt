@@ -59,8 +59,7 @@ fun SeleneBackdrop(wallpaper: String?, visible: Boolean, ambient: Boolean, modif
     }
     Box(modifier.fillMaxSize().drawWithContent { if (drawn) drawContent() }) {
         Crossfade(wallpaper, animationSpec = tween(520, easing = LumenEasing.CubicOut), label = "backdrop") { shown ->
-            // Settings > Parallax: the wallpaper moves with the tilt too, under every layout
-            Box(Modifier.fillMaxSize().backdropParallax()) {
+            Box(Modifier.fillMaxSize()) {
                 if (SeleneWallpapers.isSystem(shown)) {
                     // Android's wallpaper shows through the window: nothing is drawn here
                 } else if (shown == null) {

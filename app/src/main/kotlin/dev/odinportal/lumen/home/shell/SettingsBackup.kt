@@ -91,8 +91,6 @@ data class SettingsBackup(
             .put("sourceLogos", ui.sourceLogos.name)
             .put("stickLightFade", ui.stickLightFade)
             .put("stickLightWakeDelayMs", ui.stickLightWakeDelayMs)
-            .put("parallax", ui.parallax)
-            .put("parallaxStrength", ui.parallaxStrength.name)
             .put("clock24Hour", ui.clock24Hour ?: JSONObject.NULL)
             .put("buttonGuide", ui.buttonGuide.name)
             .put("themeId", ui.themeId)
@@ -223,8 +221,6 @@ data class SettingsBackup(
                     stickLightFade = bool(ui, "stickLightFade", current.ui.stickLightFade),
                     stickLightWakeDelayMs = if (ui.has("stickLightWakeDelayMs")) ui.optInt("stickLightWakeDelayMs", current.ui.stickLightWakeDelayMs).coerceIn(0, 10_000) else current.ui.stickLightWakeDelayMs,
                     sourceLogos = ui.optString("sourceLogos").let { name -> dev.odinportal.lumen.core.settings.SourceLogos.entries.firstOrNull { it.name == name } } ?: current.ui.sourceLogos,
-                    parallax = bool(ui, "parallax", current.ui.parallax),
-                    parallaxStrength = ui.optString("parallaxStrength").let { name -> dev.odinportal.lumen.core.settings.ParallaxStrength.entries.firstOrNull { it.name == name } } ?: current.ui.parallaxStrength,
                     clock24Hour = if (ui.has("clock24Hour")) ui.opt("clock24Hour") as? Boolean else current.ui.clock24Hour,
                     buttonGuide = ui.optString("buttonGuide").let { name -> dev.odinportal.lumen.core.settings.ButtonGuide.entries.firstOrNull { it.name == name } }
                         ?: if (ui.has("hintsAutoHide")) (if (ui.optBoolean("hintsAutoHide", true)) dev.odinportal.lumen.core.settings.ButtonGuide.AUTO_HIDE else dev.odinportal.lumen.core.settings.ButtonGuide.ALWAYS) else current.ui.buttonGuide,

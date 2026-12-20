@@ -1024,7 +1024,6 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
     QuickItem.THEME -> RowLook(LumenIcon.THEME, "Theme", state.themes.firstOrNull { it.first == state.themeId }?.second)
     QuickItem.UI_SIZE -> RowLook(LumenIcon.ACCESSIBILITY, "Interface size", UI_SIZES.labelOf(state.uiSize?.ordinal))
     QuickItem.REDUCED_MOTION -> RowLook(LumenIcon.ACCESSIBILITY, "Reduce motion", switchOn = state.reducedMotion == true)
-    QuickItem.PARALLAX -> RowLook(LumenIcon.REFRESH, "Tilt parallax", switchOn = state.parallax == true)
     QuickItem.SECOND_SCREEN -> RowLook(LumenIcon.TV, "Second screen", switchOn = state.secondScreen == true)
     QuickItem.NOTIFICATION_ACCESS -> RowLook(LumenIcon.NOTIFICATIONS, "Notifications", ALLOW, why = "Lets LumenDo show and clear your notifications here.")
     QuickItem.CLEAR_NOTIFICATIONS -> RowLook(LumenIcon.DELETE, "Clear all")

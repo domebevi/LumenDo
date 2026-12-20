@@ -90,8 +90,6 @@ object SettingsKeys {
     const val SOURCE_LOGOS = "source_logos"
     const val STICK_LIGHT_FADE = "stick_light_fade"
     const val STICK_LIGHT_DELAY = "stick_light_delay"
-    const val PARALLAX = "parallax"
-    const val PARALLAX_STRENGTH = "parallax_strength"
     const val HINTS_AUTO_HIDE = "button_guide"
     const val HIGH_CONTRAST = "high_contrast"
     const val HIDDEN_GAMES = "hidden_games"
@@ -567,20 +565,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             about = "Play the game's trailer on its page. Off keeps the art still.",
             checked = trailersOn(settings),
             onToggle = { on -> controller.updateSettings { withTrailers(it, on) } },
-        ),
-        SettingsItem.Toggle(
-            key = SettingsKeys.PARALLAX,
-            label = "Parallax",
-            about = "The background art shifts a little as you tilt the device.",
-            checked = settings.parallax,
-            onToggle = { on -> controller.updateSettings { it.copy(parallax = on) } },
-        ),
-        SettingsItem.Choice(
-            key = SettingsKeys.PARALLAX_STRENGTH,
-            label = "Parallax strength",
-            options = dev.odinportal.lumen.core.settings.ParallaxStrength.entries.map { it.name.lowercase().replaceFirstChar(Char::uppercase) },
-            selected = settings.parallaxStrength.ordinal,
-            onSelect = { i -> controller.updateSettings { it.copy(parallaxStrength = dev.odinportal.lumen.core.settings.ParallaxStrength.entries[i]) } },
         ),
         SettingsItem.Choice(
             key = SettingsKeys.HINTS_AUTO_HIDE,
@@ -1561,8 +1545,6 @@ internal fun resetLumenSettings(controller: ShellController) {
             sourceLogos = ui.sourceLogos,
             stickLightFade = ui.stickLightFade,
             stickLightWakeDelayMs = ui.stickLightWakeDelayMs,
-            parallax = ui.parallax,
-            parallaxStrength = ui.parallaxStrength,
             clock24Hour = ui.clock24Hour,
             buttonGuide = ui.buttonGuide,
             shuffleWallpapers = ui.shuffleWallpapers,
@@ -1651,8 +1633,6 @@ internal fun changedSettings(
     if (settings.topBarBattery != ui.topBarBattery) add(SettingsKeys.TOP_BAR_BATTERY)
     if (settings.stickLightFade != ui.stickLightFade) add(SettingsKeys.STICK_LIGHT_FADE)
     if (settings.stickLightWakeDelayMs != ui.stickLightWakeDelayMs) add(SettingsKeys.STICK_LIGHT_DELAY)
-    if (settings.parallax != ui.parallax) add(SettingsKeys.PARALLAX)
-    if (settings.parallaxStrength != ui.parallaxStrength) add(SettingsKeys.PARALLAX_STRENGTH)
     if (settings.clock24Hour != ui.clock24Hour) add(SettingsKeys.CLOCK_24_HOUR)
     if (settings.buttonGuide != ui.buttonGuide) add(SettingsKeys.HINTS_AUTO_HIDE)
     if (settings.shuffleWallpapers != ui.shuffleWallpapers) add("shuffle_wallpapers")

@@ -28,10 +28,6 @@ data class UiSettings(
     val stickLightFade: Boolean = true,
     /** How long the sticks' lights stay dark after a wake, in ms (0: as soon as the device allows, about 0.6 s; user, 2026-12-09: 1 s was too long). */
     val stickLightWakeDelayMs: Int = 0,
-    /** A little parallax: the focused tile's art shifts inside its frame, Art Book's art drifts (user, 2026-12-07). */
-    val parallax: Boolean = true,
-    /** How far the art moves as the device tilts (user, 2026-12-07: "a setting on how much intensity"). */
-    val parallaxStrength: ParallaxStrength = ParallaxStrength.MEDIUM,
     /** The top bar's clock: 24-hour (true), 12-hour (false), or as Android's own setting has it (null) (user, 2026-12-05). */
     val clock24Hour: Boolean? = null,
     /** The bottom button guide: always shown, gone a moment after the last input, or never shown (user, 2026-12-07). */
@@ -131,9 +127,6 @@ enum class LibraryTileNames { FOCUSED, ALWAYS, OFF }
 
 /** What the Library layout shows behind its grid. */
 enum class LibraryBackground { WALLPAPER, GAME_ART }
-
-/** Settings > Theme and Display > Parallax strength: [scale] times the medium movement. */
-enum class ParallaxStrength(val scale: Float) { LOW(0.5f), MEDIUM(1f), HIGH(2f) }
 
 /** Settings > Home Screen > Library: the PS5-style grid. */
 data class GameLibrarySettings(

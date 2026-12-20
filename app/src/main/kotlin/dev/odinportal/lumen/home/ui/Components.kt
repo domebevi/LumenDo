@@ -79,10 +79,6 @@ data class ChromeState(
     /** Settings > Theme and Display > Top bar > Clock and Battery. */
     val clock: Boolean = true,
     val battery: Boolean = true,
-    /** Settings > Theme and Display > Parallax (and neither Reduce motion nor Battery saver on). */
-    val parallax: Boolean = true,
-    /** Settings > Theme and Display > Parallax strength, as a multiple of the medium movement. */
-    val parallaxStrength: Float = 1f,
 )
 
 val LocalChrome = compositionLocalOf { ChromeState() }

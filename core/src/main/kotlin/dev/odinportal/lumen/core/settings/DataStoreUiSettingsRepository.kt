@@ -147,8 +147,6 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
             stickLightFade = this[Keys.STICK_LIGHT_FADE] ?: defaults.stickLightFade,
             stickLightWakeDelayMs = this[Keys.STICK_LIGHT_DELAY] ?: defaults.stickLightWakeDelayMs,
             sourceLogos = this[Keys.SOURCE_LOGOS]?.let { runCatching { SourceLogos.valueOf(it) }.getOrNull() } ?: defaults.sourceLogos,
-            parallax = this[Keys.PARALLAX] ?: defaults.parallax,
-            parallaxStrength = enumOrDefault(this[Keys.PARALLAX_STRENGTH], defaults.parallaxStrength),
             clock24Hour = this[Keys.CLOCK_24_HOUR],
             // the 2026-12-07 test build stored an on/off switch: off kept the guide shown
             buttonGuide = this[Keys.BUTTON_GUIDE]?.let { runCatching { ButtonGuide.valueOf(it) }.getOrNull() }
@@ -278,8 +276,6 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         this[Keys.SOURCE_LOGOS] = settings.sourceLogos.name
         this[Keys.STICK_LIGHT_FADE] = settings.stickLightFade
         this[Keys.STICK_LIGHT_DELAY] = settings.stickLightWakeDelayMs
-        this[Keys.PARALLAX] = settings.parallax
-        this[Keys.PARALLAX_STRENGTH] = settings.parallaxStrength.name
         settings.clock24Hour.let { if (it == null) remove(Keys.CLOCK_24_HOUR) else this[Keys.CLOCK_24_HOUR] = it }
         this[Keys.BUTTON_GUIDE] = settings.buttonGuide.name
         remove(Keys.HINTS_AUTO_HIDE)
@@ -359,8 +355,6 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         val SOURCE_LOGOS = stringPreferencesKey("source_logos")
         val STICK_LIGHT_FADE = booleanPreferencesKey("stick_light_fade")
         val STICK_LIGHT_DELAY = intPreferencesKey("stick_light_delay_ms")
-        val PARALLAX = booleanPreferencesKey("parallax")
-        val PARALLAX_STRENGTH = stringPreferencesKey("parallax_strength")
         val CLOCK_24_HOUR = booleanPreferencesKey("clock_24_hour")
         val HINTS_AUTO_HIDE = booleanPreferencesKey("hints_auto_hide")
         val BUTTON_GUIDE = stringPreferencesKey("button_guide")

@@ -63,8 +63,6 @@ internal class AndroidQuickLumen(
     override fun setUiSize(size: UiSize) = update { it.copy(uiSize = size) }
     override fun reducedMotion(): Boolean = settings.reducedMotion
     override fun setReducedMotion(on: Boolean) = update { it.copy(reducedMotion = on) }
-    override fun parallax(): Boolean = settings.parallax
-    override fun setParallax(on: Boolean) = update { it.copy(parallax = on) }
 
     override fun externalDisplay(): ExternalDisplayInfo? {
         val manager = context.getSystemService(DisplayManager::class.java) ?: return null
