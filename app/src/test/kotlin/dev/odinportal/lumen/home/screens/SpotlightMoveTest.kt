@@ -44,7 +44,7 @@ class SpotlightMoveTest {
     private lateinit var controller: ShellController
     private lateinit var router: InputRouter
 
-    private val captures = HomeKeys.card(SpotlightCard.CAPTURES.key)
+    private val captures = HomeKeys.card("captures")
     private val activity = HomeKeys.card(SpotlightCard.ACTIVITY.key)
     private val surprise = HomeKeys.card(SpotlightCard.SURPRISE.key)
 

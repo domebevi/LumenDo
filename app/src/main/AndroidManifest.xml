@@ -7,10 +7,6 @@
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission android:name="android.permission.REORDER_TASKS" />
 
-    <!-- Captures: the screenshots and screen recordings on the device (Selene's Captures), read only. -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-
     <!-- Updates: a newer Lumen from GitHub, installed after Android asks you (signed like this Lumen, or Android refuses). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- In-game quick panel: Brightness, once the player allows "Modify system settings" (ADR-0020). -->

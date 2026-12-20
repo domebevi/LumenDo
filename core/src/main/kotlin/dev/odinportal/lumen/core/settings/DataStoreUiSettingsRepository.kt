@@ -175,7 +175,6 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
     private fun Preferences.toSpotlightSettings(): SpotlightSettings {
         val d = SpotlightSettings()
         return SpotlightSettings(
-            capturesCard = this[Keys.CARD_CAPTURES] ?: d.capturesCard,
             activityCard = this[Keys.CARD_ACTIVITY] ?: d.activityCard,
             surpriseCard = this[Keys.CARD_SURPRISE] ?: d.surpriseCard,
             newsCard = this[Keys.CARD_NEWS] ?: d.newsCard,
@@ -286,7 +285,6 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         this[Keys.START_UP_SOUND] = settings.startUpSound
         this[Keys.PLAY_TRAILERS] = settings.playTrailers
         val spotlight = settings.spotlight
-        this[Keys.CARD_CAPTURES] = spotlight.capturesCard
         this[Keys.CARD_ACTIVITY] = spotlight.activityCard
         this[Keys.CARD_SURPRISE] = spotlight.surpriseCard
         this[Keys.CARD_NEWS] = spotlight.newsCard
@@ -371,7 +369,6 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         val MEDIA_INSTALLED_ONLY = booleanPreferencesKey("media_installed_only")
         val START_UP_SOUND = booleanPreferencesKey("start_up_sound")
         val PLAY_TRAILERS = booleanPreferencesKey("play_trailers")
-        val CARD_CAPTURES = booleanPreferencesKey("spotlight_card_captures")
         val CARD_ACTIVITY = booleanPreferencesKey("spotlight_card_activity")
         val CARD_SURPRISE = booleanPreferencesKey("spotlight_card_surprise")
         val CARD_NEWS = booleanPreferencesKey("spotlight_card_news")

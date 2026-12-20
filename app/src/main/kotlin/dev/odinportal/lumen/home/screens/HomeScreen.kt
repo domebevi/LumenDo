@@ -993,7 +993,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         when (m) {
             HomeMode.SPOTLIGHT -> SpotlightContent(controller, games, focus, selection, focusedTileIndex, spotlightCards, cardGames = everyGame, rowKey = filter.key, rowStep = 0, rowStart = rowStart, onRowStep = ::rowStep, movingKey = rowMove?.focusKey, onDrop = { endMove(drop = true) }) { card ->
                 when (card) {
-                    SpotlightCard.CAPTURES -> controller.navigate(Destination.Captures)
                     SpotlightCard.ACTIVITY -> controller.navigate(Destination.Activity)
                     SpotlightCard.SURPRISE -> controller.navigate(Destination.Surprise)
                     // Selene: the first time, the currency is asked before the Store opens

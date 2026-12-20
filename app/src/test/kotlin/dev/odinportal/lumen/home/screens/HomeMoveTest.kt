@@ -18,7 +18,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class HomeMoveTest {
-    private val c = SpotlightCard.CAPTURES
     private val a = SpotlightCard.ACTIVITY
     private val s = SpotlightCard.SURPRISE
     private val n = SpotlightCard.NEWS
@@ -39,17 +38,6 @@ class HomeMoveTest {
     fun arrangeFollowsTheMoveAndKeepsNewItemsAfter() {
         val move = RowMove.game("c", listOf("a", "b", "c")).let { it!!.step(-1)!!.step(-1)!! }
         assertEquals(listOf("c", "a", "b", "d"), move.arrange(listOf("a", "b", "c", "d")) { it })
-    }
-
-    @Test
-    fun savedCardOrderAppliesAndCardsSwitchedOnGoBackAtTheirShippedPlace() {
-        assertEquals("nothing saved: as shipped", listOf(c, a, s), orderedCards(listOf(c, a, s), emptyList()))
-        assertEquals(listOf(s, c, a), orderedCards(listOf(c, a, s), listOf("surprise", "captures", "activity")))
-        // News was off when the order was saved: it goes back in after Surprise me, the card it follows as shipped
-        assertEquals(listOf(s, n, c, a, st), orderedCards(listOf(c, a, s, n, st), listOf("surprise", "captures", "activity", "store")))
-        // a saved card switched off is left out, and a first card not saved goes first
-        assertEquals(listOf(c, s, a), orderedCards(listOf(c, a, s), listOf("news", "surprise", "activity")))
-        assertEquals("unknown keys (an old build's card) are ignored", listOf(c, a), orderedCards(listOf(c, a), listOf("achievements")))
     }
 
     @Test

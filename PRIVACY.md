@@ -1,7 +1,7 @@
 # Privacy
 
 Lumen has no account of its own, no analytics, no ads and no telemetry. Nothing about you or your device is sent to
-Lumen's author. Your library, play history, profiles, captures and settings stay on your device.
+Lumen's author. Your library, play history, profiles and settings stay on your device.
 
 Lumen goes online only to fetch things for the screens you open. Each request goes straight from your device to the
 service named below, which sees your IP address as with any website.
@@ -41,7 +41,6 @@ downloads altogether, in Settings > Art and Downloads.
 - **Usage access** (play time and recently played): read on the device, never uploaded.
 - **Layout previews**: a screenshot of each home layout, taken by Lumen itself for Settings > Home Screen > Layout, kept
   in Lumen's own app storage and never shared or uploaded. Retake there replaces one; uninstalling removes them.
-- **Captures** (your screenshots and clips): read from your photos and videos when you allow it, never uploaded.
 - **Pictures you choose for a game** (Game options > Artwork) are copied into Lumen's own storage, cut to size, and kept
   when the art cache is cleared. Choosing "Next ... from SteamGridDB" asks SteamGridDB (or Lumen's artwork server) for
   that game's pictures as the automatic art does. The emulator (and RetroArch core) you pick for each system or game
@@ -58,8 +57,7 @@ downloads altogether, in Settings > Art and Downloads.
 
 ## Permissions
 
-Lumen asks only for what a feature needs, when you first use it: Usage access (play time), photos and videos
-(Captures), notifications (download and update notices), and optionally Shizuku (to pause games completely). The
+Lumen asks only for what a feature needs, when you first use it: Usage access (play time), notifications (download and update notices), and optionally Shizuku (to pause games completely). The
 accessibility service (the "loading screen" in setup) watches which window is in front and what a launching game's
 app shows, so the cover lifts when the game is ready or a dialog needs you; it handles the Home button in games; and it
 takes the picture of your game that Lumen fades from when you pause.

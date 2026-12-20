@@ -49,11 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import dev.odinportal.lumen.core.library.InstallState
 import dev.odinportal.lumen.core.session.PlayActivity
 import dev.odinportal.lumen.home.ui.LumenIcon
-import dev.odinportal.lumen.home.media.CaptureState
 import dev.odinportal.lumen.core.store.StoreItem
 import dev.odinportal.lumen.core.store.StoreState
-import dev.odinportal.lumen.home.media.captureAgo
-import dev.odinportal.lumen.home.media.captureCounts
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.GameView
@@ -61,7 +58,6 @@ import dev.odinportal.lumen.home.ui.LText
 
 /** Selene's section cards at the start of Spotlight's row (`DefaultCards`, in Selene's order), those Lumen has. */
 enum class SpotlightCard(val key: String, val title: String, val icon: LumenIcon) {
-    CAPTURES("captures", "Captures", LumenIcon.CAPTURES),
     ACTIVITY("activity", "Activity", LumenIcon.ACTIVITY),
     SURPRISE("surprise", "Surprise me", LumenIcon.SURPRISE),
     NEWS("news", "News", LumenIcon.NEWS),
@@ -82,7 +78,6 @@ fun cardInfo(
     card: SpotlightCard,
     games: List<GameView>,
     activity: PlayActivity,
-    captures: CaptureState = CaptureState.Loading,
     store: StoreState? = null,
     storeTurn: Int = 0,
     news: dev.odinportal.lumen.core.news.NewsState? = null,
@@ -91,7 +86,6 @@ fun cardInfo(
     val weekStart = System.currentTimeMillis() - 7L * 86_400_000
     val week = games.count { (it.entry.lastPlayedAtMillis ?: 0L) > weekStart }
     return when (card) {
-        SpotlightCard.CAPTURES -> capturesInfo(captures)
         SpotlightCard.STORE -> storeInfo(store, storeTurn)
         SpotlightCard.NEWS -> newsInfo(news)
         SpotlightCard.ACTIVITY -> {
@@ -123,26 +117,6 @@ fun cardInfo(
                     if (fresh > 0) ", or the $fresh you haven't played yet." else "."
             }
             CardInfo("Not sure what to play?", about, emptyList())
-        }
-    }
-}
-
-/** Selene's Captures card: what's newest and how many, from the same scan as the screen. */
-private fun capturesInfo(state: CaptureState): CardInfo = when (state) {
-    CaptureState.Loading -> CardInfo("Captures", "", emptyList())
-    is CaptureState.NoAccess -> CardInfo("Captures", "LumenDo needs access to your photos and videos.", emptyList())
-    is CaptureState.Loaded -> {
-        val all = state.captures
-        val counts = captureCounts(all)
-        if (all.isEmpty()) {
-            CardInfo("No captures yet", "", listOf("CAPTURES" to counts))
-        } else {
-            val fromGame = all.firstOrNull { it.gameId != null }
-            CardInfo(
-                if (fromGame != null) "New from ${fromGame.game}" else "Captures",
-                "",
-                listOf("CAPTURES" to counts, "LATEST" to captureAgo(all.first().takenAt)),
-            )
         }
     }
 }
@@ -262,22 +236,20 @@ fun CardInfoPanel(info: CardInfo, modifier: Modifier = Modifier) {
 /** What a card's pictures open. */
 interface ShowcaseActions {
     fun showGame(gameId: String)
-    fun openCapture(uri: String)
     fun surprise(gameId: String)
     fun openUrl(url: String)
     fun openStoreGame(store: String, id: String)
 }
 
 /**
- * One picture under a card (Selene's `CardShowcase.Entry`, the Store card's `StoreShowcase.Card`): a picture (or a capture's
- * [still], or the card's mark), a caption chip, and what A does. [badge] makes it a Store picture ("FREE", "-40%").
+ * One picture under a card (Selene's `CardShowcase.Entry`, the Store card's `StoreShowcase.Card`): a picture (or the card's
+ * mark), a caption chip, and what A does. [badge] makes it a Store picture ("FREE", "-40%").
  */
 class ShowcaseEntry(
     val id: String,
     val title: String,
     val sub: String = "",
     val image: String? = null,
-    val still: String? = null,
     val badge: String? = null,
     val open: () -> Unit,
 )
@@ -285,13 +257,12 @@ class ShowcaseEntry(
 /** Selene's `Ui.CardTiles`: as many 420 + 22 pictures as the screen's width holds after its margins, 2 to 8. */
 fun showcaseCount(viewWidthSu: Float): Int = ((viewWidthSu - 140f + 22f) / 442f).toInt().coerceIn(2, 8)
 
-/** The pictures under [card] (`ActivityScreen.FillCard`, `CapturesScreen`, `SurpriseScreen.FillCard`, `NewsCard`, `StoreShowcase.Fill`). */
+/** The pictures under [card] (`ActivityScreen.FillCard`, `SurpriseScreen.FillCard`, `NewsCard`, `StoreShowcase.Fill`). */
 fun showcaseEntries(
     card: SpotlightCard,
     games: List<GameView>,
     count: Int,
     actions: ShowcaseActions,
-    captures: CaptureState = CaptureState.Loading,
     store: StoreState? = null,
     news: dev.odinportal.lumen.core.news.NewsState? = null,
     random: kotlin.random.Random = kotlin.random.Random.Default,
@@ -302,15 +273,6 @@ fun showcaseEntries(
         .map { game ->
             ShowcaseEntry(game.id, game.title, formatLastPlayed(game.entry.lastPlayedAtMillis), image = game.heroArt ?: game.coverArt) { actions.showGame(game.id) }
         }
-    SpotlightCard.CAPTURES -> (captures as? CaptureState.Loaded)?.captures.orEmpty().take(count).map { capture ->
-        ShowcaseEntry(
-            capture.uri,
-            capture.game,
-            captureAgo(capture.takenAt),
-            image = capture.uri.takeIf { !capture.isVideo },
-            still = capture.uri.takeIf { capture.isVideo },
-        ) { actions.openCapture(capture.uri) }
-    }
     SpotlightCard.SURPRISE -> {
         val installed = games.filter { it.entry.installState == InstallState.INSTALLED }
         val pool = (installed.ifEmpty { games }).filter { it.heroArt != null || it.coverArt != null }.toMutableList()
@@ -373,7 +335,6 @@ fun CardShowcaseRow(
     entries: List<ShowcaseEntry>,
     focus: ScreenFocus,
     modifier: Modifier = Modifier,
-    still: (suspend (String, Int, Int) -> ImageBitmap?)? = null,
 ) {
     if (entries.isEmpty()) return
     val motion = Lumen.motion
@@ -392,7 +353,6 @@ fun CardShowcaseRow(
                     entry,
                     focus,
                     HomeKeys.pic(card, index),
-                    still,
                     Modifier.graphicsLayer {
                         val t = ((rise.value - index * SHOWCASE_STAGGER_MILLIS) / SHOWCASE_RISE_MILLIS).coerceIn(0f, 1f)
                         val eased = LumenEasing.CubicOut.transform(t)
@@ -418,7 +378,6 @@ private fun ShowcaseTile(
     entry: ShowcaseEntry,
     focus: ScreenFocus,
     focusKey: String,
-    still: (suspend (String, Int, Int) -> ImageBitmap?)?,
     modifier: Modifier,
 ) {
     val scale = Lumen.scale
@@ -428,29 +387,13 @@ private fun ShowcaseTile(
     Box(modifier.lumenFocusable(focus, focusKey, entry.open, tapActivatesUnfocused = false, onFocusChanged = { focused = it })) {
         SeleneTile(SHOWCASE_WIDTH, SHOWCASE_HEIGHT, 14f, focused, focusScale = 1.04f, keepRound = true) {
             val picture = entry.image
-            val stillUri = entry.still
             when {
                 picture != null -> ArtImage(picture, Modifier.fillMaxSize(), wPx, hPx, fadeInMillis = SHOWCASE_PICTURE_FADE_MILLIS)
-                stillUri != null && still != null -> CaptureStill(card, stillUri, still, wPx, hPx)
                 else -> ShowcaseMark(card)
             }
             ShowcaseChip(entry, Modifier.align(Alignment.BottomStart))
         }
     }
-}
-
-/** A clip's still, fading in once Android has made it; the card's mark until then. */
-@Composable
-private fun BoxScope.CaptureStill(card: SpotlightCard, uri: String, still: suspend (String, Int, Int) -> ImageBitmap?, wPx: Int, hPx: Int) {
-    val bitmap by produceState<ImageBitmap?>(null, uri) { value = still(uri, wPx, hPx) }
-    val shown = bitmap
-    if (shown == null) {
-        ShowcaseMark(card)
-        return
-    }
-    val appear = remember(shown) { Animatable(0f) }
-    LaunchedEffect(appear) { appear.animateTo(1f, tween(SHOWCASE_PICTURE_FADE_MILLIS, easing = LumenEasing.CubicOut)) }
-    Image(shown, null, Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }, contentScale = ContentScale.Crop)
 }
 
 /** The caption chip, bottom left: a Store picture's badge and price, else the title and its line. */
@@ -496,7 +439,7 @@ private fun ShowcaseChip(entry: ShowcaseEntry, modifier: Modifier) {
     }
 }
 
-/** A picture with nothing to show (a clip without a still yet, an article without an image): the card's mark. */
+/** A picture with nothing to show (an article without an image): the card's mark. */
 @Composable
 private fun BoxScope.ShowcaseMark(card: SpotlightCard) {
     LumenIconImage(card.icon, Lumen.colors.inkAt(0.85f), Modifier.align(Alignment.Center).padding(bottom = 30.su).size(44.su))

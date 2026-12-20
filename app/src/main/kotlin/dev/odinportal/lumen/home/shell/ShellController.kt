@@ -34,9 +34,6 @@ import dev.odinportal.lumen.core.settings.UiSettingsRepository
 import dev.odinportal.lumen.core.steam.SteamAccount
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.input.InputSink
-import dev.odinportal.lumen.home.media.CaptureLibrary
-import dev.odinportal.lumen.home.media.CaptureStore
-import dev.odinportal.lumen.home.media.NoCaptures
 import dev.odinportal.lumen.home.media.TrailerController
 import dev.odinportal.lumen.home.media.TrailerSlot
 import dev.odinportal.lumen.home.media.TrailerState
@@ -125,8 +122,7 @@ class ShellDependencies(
     val songPlayers: () -> SongPlayer = { error("No song player in this build") },
     /** The background music's player (Selene OST, D-4). */
     val ambientPlayers: () -> AmbientPlayer = { NoAmbientPlayer },
-    val captureStore: CaptureStore = NoCaptures,
-    /** Every play session, the open ones until the given time (which game a capture shows). */
+    /** Every play session, the open ones until the given time. */
     val sessions: suspend (Long) -> List<dev.odinportal.lumen.core.session.PlaySession> = { emptyList() },
     /** The play history a settings backup carries and a restore merges in. */
     val playHistory: dev.odinportal.lumen.core.session.PlayHistoryStore = dev.odinportal.lumen.core.session.NoPlayHistory,
@@ -351,7 +347,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         }
         collections.replaceAll(profile.collections)
     }
-    val captures = CaptureLibrary(deps.scope, deps.captureStore, deps.sessions, titles = { deps.library.games.value.associate { it.id to it.title } })
 
     val trailers = TrailerController(deps.scope, deps.trailerPlayers, deps.trailerPolicy) { request ->
         if (request.source.format == TrailerFormat.YOUTUBE) deps.metadata.markTrailerUnplayable(request.gameId, request.source.uri)

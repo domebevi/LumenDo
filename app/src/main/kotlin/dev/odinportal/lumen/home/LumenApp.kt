@@ -18,11 +18,6 @@ class LumenApp : Application(), SingletonImageLoader.Factory {
         dev.odinportal.lumen.home.launch.StickLightFade.register(this, graph.stickLightFade)
     }
 
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (::graph.isInitialized) graph.onTrimMemory(level)
-    }
-
     override fun newImageLoader(context: PlatformContext): ImageLoader = LumenImages.newImageLoader(context)
 
     companion object {

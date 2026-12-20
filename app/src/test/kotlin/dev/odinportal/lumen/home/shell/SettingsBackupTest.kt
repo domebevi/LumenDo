@@ -136,7 +136,6 @@ class SettingsBackupTest {
             ui = UiSettings(
                 startUpSound = false,
                 spotlight = SpotlightSettings(
-                    capturesCard = false,
                     storeCard = false,
                     cardPictures = false,
                     trailerDelay = TrailerDelay.S5,
@@ -197,7 +196,6 @@ class SettingsBackupTest {
         val read = SettingsBackup.fromJson(old, current)
         assertFalse(read.ui.spotlight.storeCard)
         assertFalse(read.ui.spotlight.newsCard)
-        assertTrue(read.ui.spotlight.capturesCard)
         assertFalse(current.copy(ui = read.ui).toJson().contains("collectionCard"))
         assertFalse(current.copy(ui = read.ui).toJson().contains("startOnFirstGame"))
     }
@@ -209,7 +207,6 @@ class SettingsBackupTest {
         val read = SettingsBackup.fromJson(old, current)
         assertFalse(read.ui.spotlight.activityCard)
         assertFalse(read.ui.spotlight.cardPictures)
-        assertTrue(read.ui.spotlight.capturesCard)
         assertFalse(current.copy(ui = read.ui).toJson().contains("achievementsCard"))
     }
 

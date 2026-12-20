@@ -37,7 +37,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import dev.odinportal.lumen.core.library.GameEntry
 import dev.odinportal.lumen.core.library.InstallState
 import dev.odinportal.lumen.home.images.LumenImages
-import dev.odinportal.lumen.home.media.Capture
 import dev.odinportal.lumen.home.screens.formatLastPlayed
 import dev.odinportal.lumen.home.screens.formatPlaytime
 import dev.odinportal.lumen.home.theme.Lumen
@@ -46,9 +45,6 @@ import dev.odinportal.lumen.home.theme.LumenSpacing
 import dev.odinportal.lumen.home.theme.su
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.random.Random
 
 /** One picture of Selene's idle screen (`IdleScreen.Slide`): the art, its logo or name, a status and its figures. */
@@ -65,28 +61,21 @@ internal data class IdleSlide(
     val figures: List<Pair<String, String>>,
 )
 
-/** Selene goes through at most 40 of your games, shuffled, and up to 8 of your newest screenshots. */
+/** Selene goes through at most 40 of your games, shuffled. */
 private const val IDLE_GAMES = 40
-private const val IDLE_SHOTS = 8
-
-/** Selene puts one of your screenshots in every fourth turn: at 3, 7, 11 and so on. */
-private const val SHOT_FIRST = 3
-private const val SHOT_EVERY = 4
 
 /**
  * Selene's `IdleScreen.Gather`: the games with art in a random order (40 at most), each with "Installed" or "Not
- * installed" and its play time and last played (or "Not played yet"); then one of your own screenshots (not clips),
- * newest first, every fourth turn, "Your screenshot" and when it was TAKEN, with its game's logo when Lumen knows it.
+ * installed" and its play time and last played (or "Not played yet"). LumenDo: no screenshots (Captures is gone, user 2026-12-20).
  */
 internal fun idleSlides(
     games: List<GameEntry>,
-    captures: List<Capture>,
     random: Random,
     now: Long = System.currentTimeMillis(),
     iconModel: (GameEntry) -> String? = { null },
 ): List<IdleSlide> {
     val withArt = games.filter { it.artwork.heroUri != null || it.artwork.coverUri != null || iconModel(it) != null }
-    val list = withArt.shuffled(random).take(IDLE_GAMES).mapTo(ArrayList()) { game ->
+    return withArt.shuffled(random).take(IDLE_GAMES).map { game ->
         val figures = buildList {
             if (game.totalPlayMillis > 0) add("PLAYTIME" to formatPlaytime(game.totalPlayMillis))
             game.lastPlayedAtMillis?.let { add("LAST PLAYED" to formatLastPlayed(it, now)) }
@@ -102,26 +91,6 @@ internal fun idleSlides(
             figures = figures,
         )
     }
-    val logos = games.associate { it.id to it.artwork.logoUri }
-    val shots = captures.filter { !it.isVideo }.sortedByDescending { it.takenAt }.take(IDLE_SHOTS)
-    var at = SHOT_FIRST
-    for (shot in shots) {
-        if (at > list.size) break
-        list.add(
-            at,
-            IdleSlide(
-                key = shot.uri,
-                picture = shot.uri,
-                blurred = null,
-                logo = shot.gameId?.let { logos[it] },
-                title = shot.game,
-                status = "Your screenshot",
-                figures = listOf("TAKEN" to SimpleDateFormat("MMMM d, yyyy", Locale.getDefault()).format(Date(shot.takenAt))),
-            ),
-        )
-        at += SHOT_EVERY
-    }
-    return list
 }
 
 /** Selene's timings (`IdleScreen.Show` / `Next`). */
@@ -145,10 +114,10 @@ const val IDLE_SCREEN_TAG = "idle:screen"
  * cap it draws plain black (no frames).
  */
 @Composable
-fun IdleScreen(games: List<GameEntry>, captures: List<Capture>, expired: Boolean) {
+fun IdleScreen(games: List<GameEntry>, expired: Boolean) {
     val motion = Lumen.motion
     Box(Modifier.fillMaxSize().background(Color.Black).testTag(IDLE_SCREEN_TAG)) {
-        val slides = remember(games, captures) { idleSlides(games, captures, Random.Default, iconModel = LumenImages::iconModel) }
+        val slides = remember(games) { idleSlides(games, Random.Default, iconModel = LumenImages::iconModel) }
         if (expired || slides.isEmpty()) return@Box
         val shown = remember { Animatable(if (motion.reduced) 1f else 0f) }
         LaunchedEffect(Unit) { shown.animateTo(1f, tween(IDLE_FADE_IN_MILLIS, easing = LumenEasing.CubicOut)) }

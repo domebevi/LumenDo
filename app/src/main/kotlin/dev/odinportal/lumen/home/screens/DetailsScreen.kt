@@ -101,7 +101,6 @@ object DetailsKeys {
     const val TITLE = "details:title"
     const val ACTIVITY = "details:activity"
     fun media(index: Int) = "details:media:$index"
-    fun capture(index: Int) = "details:capture:$index"
     fun more(index: Int) = "details:more:$index"
 }
 
@@ -235,7 +234,7 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
         )
         // LumenDo: down in the bands (description, screenshots...) the trailer dims behind them but plays on (user, 2026-12-12)
         val belowFold = key?.let {
-            it.startsWith("details:media:") || it.startsWith(DETAILS_TROPHY_PREFIX) || it.startsWith("details:capture:") || it.startsWith("details:more:")
+            it.startsWith("details:media:") || it.startsWith(DETAILS_TROPHY_PREFIX) || it.startsWith("details:more:")
         } == true
         val dim by animateFloatAsState(if (belowFold) DETAILS_TRAILER_DIM else 0f, Lumen.motion.fade(DETAILS_GLIDE_MILLIS), label = "detailsDim")
         BackgroundStage(game, Lumen.motion.backdrop, artAlpha = { artAlpha }) {
@@ -265,16 +264,13 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
         val aboutHeightPx = remember { mutableFloatStateOf(0f) }
         val mediaHeightPx = remember { mutableFloatStateOf(0f) }
         val trophiesHeightPx = remember { mutableFloatStateOf(0f) }
-        val capturesHeightPx = remember { mutableFloatStateOf(0f) }
         val inMedia = key?.startsWith("details:media:") == true
         val inTrophies = key?.startsWith(DETAILS_TROPHY_PREFIX) == true
-        val inCaptures = key?.startsWith("details:capture:") == true
         val inMore = key?.startsWith("details:more:") == true
-        val inBand = inMedia || inTrophies || inCaptures || inMore
+        val inBand = inMedia || inTrophies || inMore
         // the band in view: the bands under it are veiled
         val zone = when {
-            inMore -> 4
-            inCaptures -> 3
+            inMore -> 3
             inTrophies -> 2
             else -> 1
         }
@@ -286,7 +282,6 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
         val shownBottom = when {
             inMedia -> bandTopPx.floatValue + aboutHeightPx.floatValue + mediaHeightPx.floatValue
             inTrophies -> bandTopPx.floatValue + aboutHeightPx.floatValue + mediaHeightPx.floatValue + trophiesHeightPx.floatValue
-            inCaptures -> bandTopPx.floatValue + aboutHeightPx.floatValue + mediaHeightPx.floatValue + trophiesHeightPx.floatValue + capturesHeightPx.floatValue
             else -> bandBottomPx.floatValue
         }
         // one animated offset (two animations multiplied together overshot and came back: the page bounced)
@@ -335,8 +330,8 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
                         }
                     }
                     Column {
-                        // LumenDo: under the fold, Description first, then the screenshots, the achievements, the captures
-                        // and more like it (user, 2026-12-12)
+                        // LumenDo: under the fold, Description first, then the screenshots, the achievements and more like it
+                        // (user, 2026-12-12; no captures, user 2026-12-20)
                         Column(
                             Modifier
                                 .padding(start = LumenSpacing.DETAILS_LEFT.su)
@@ -365,10 +360,7 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
                                 trophyCard = item
                             }
                         }
-                        Column(Modifier.bandVeil(below = zone < 3).onSizeChanged { capturesHeightPx.floatValue = it.height.toFloat() }) {
-                            CapturesBand(controller, shown, focus)
-                        }
-                        Column(Modifier.bandVeil(below = zone < 4)) { MoreLikeThis(controller, shown, games, metadata, focus) }
+                        Column(Modifier.bandVeil(below = zone < 3)) { MoreLikeThis(controller, shown, games, metadata, focus) }
                     }
                 },
                 modifier = Modifier.fillMaxSize().graphicsLayer {
@@ -791,80 +783,6 @@ private const val DETAILS_SHOT_HEIGHT = 153f
 private const val DETAILS_SHOT_GAP = 20f
 
 /**
- * Selene's Captures band on a game's page (`DetailsStage.FillCaptures`): this game's newest captures, or one quiet tile
- * that says there are none yet and opens Captures. A capture opens full screen; B comes back here.
- */
-@Composable
-private fun CapturesBand(controller: ShellController, game: GameView, focus: ScreenFocus) {
-    val state by controller.captures.state.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { controller.captures.refresh() }
-    val loaded = state as? dev.odinportal.lumen.home.media.CaptureState.Loaded ?: return
-    val mine = remember(loaded, game.id) { loaded.captures.filter { it.gameId == game.id }.take(4) }
-    val type = Lumen.typography
-    val colors = Lumen.colors
-    val shotWidth = detailsBandWidth(DETAILS_SHOT_WIDTH, DETAILS_SHOT_GAP)
-    val shotHeight = DETAILS_SHOT_HEIGHT
-    Spacer(Modifier.height(LumenSpacing.S22.su))
-    LText("Your captures", type.panelTitle, Modifier.padding(start = LumenSpacing.DETAILS_LEFT.su))
-    Spacer(Modifier.height(LumenSpacing.S14.su))
-    SymmetricBand {
-    LazyRow(
-        modifier = Modifier.fillMaxWidth().detailsBandClip().bandSwipe(focus, "details:capture:", shotWidth + DETAILS_SHOT_GAP),
-        userScrollEnabled = false,
-        contentPadding = PaddingValues(horizontal = LumenSpacing.DETAILS_LEFT.su, vertical = LumenSpacing.S8.su),
-        horizontalArrangement = Arrangement.spacedBy(DETAILS_SHOT_GAP.su),
-    ) {
-        if (mine.isEmpty()) {
-            item(key = "none") {
-                MediaTile(
-                    model = null,
-                    widthSu = shotWidth,
-                    heightSu = shotHeight,
-                    focus = focus,
-                    focusKey = DetailsKeys.capture(0),
-                    onActivate = { controller.navigate(Destination.Captures) },
-                    focusScale = 1.05f,
-                ) {
-                    LText(
-                        "No captures of this game yet",
-                        type.label,
-                        Modifier.align(Alignment.Center),
-                        color = colors.ink60,
-                    )
-                }
-            }
-        } else {
-            itemsIndexed(mine, key = { _, capture -> capture.uri }) { index, capture ->
-                MediaTile(
-                    model = null,
-                    widthSu = shotWidth,
-                    heightSu = shotHeight,
-                    focus = focus,
-                    focusKey = DetailsKeys.capture(index),
-                    onActivate = { controller.navigate(Destination.CaptureView(capture.uri)) },
-                    focusScale = 1.05f,
-                ) {
-                    val scale = Lumen.scale
-                    val still by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, capture.uri) {
-                        value = controller.captures.store.still(capture.uri, scale.px(shotWidth).roundToInt(), scale.px(shotHeight).roundToInt())
-                    }
-                    still?.let {
-                        androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                    }
-                    if (capture.isVideo) {
-                        Box(
-                            Modifier.align(Alignment.Center).size(56.su).background(colors.scrimAt(0.6f), Lumen.shapes.circle),
-                            contentAlignment = Alignment.Center,
-                        ) { PlayGlyph(colors.ink) }
-                    }
-                }
-            }
-        }
-    }
-    }
-}
-
-/**
  * Selene's "More like this" (`DetailsStage.FillMore`): up to eight of your own games, the same developer counting 3, each
  * shared genre 1 and being installed 1; close matches (2 or more) first, then one shared thing, then the games you play
  * most. Big covers, no names; A opens that game's page (LumenDo).
@@ -958,7 +876,7 @@ private fun detailsRadialVignette(scrim: Color): Brush =
 /** A drag this long up or down the page is one step between Play and the bands. */
 private const val PAGE_SWIPE_SU = 200f
 
-/** A drag this long along a band steps one picture (a screenshot or capture and its gap; a cover in More like this). */
+/** A drag this long along a band steps one picture (a screenshot and its gap; a cover in More like this). */
 private const val MORE_WIDTH_SU = 200f
 private const val MORE_GAP_SU = 22f
 

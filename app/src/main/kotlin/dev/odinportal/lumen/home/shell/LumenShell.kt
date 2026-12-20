@@ -41,7 +41,6 @@ import dev.odinportal.lumen.home.screens.HomeScreen
 import dev.odinportal.lumen.home.screens.NotInstalledScreen
 import dev.odinportal.lumen.home.screens.AchievementsScreen
 import dev.odinportal.lumen.home.screens.ActivityScreen
-import dev.odinportal.lumen.home.screens.CapturesScreen
 import dev.odinportal.lumen.home.screens.StoreAppsScreen
 import dev.odinportal.lumen.home.screens.StoreCurrencyScreen
 import dev.odinportal.lumen.home.screens.StoreGameScreen
@@ -74,7 +73,6 @@ import dev.odinportal.lumen.home.ui.DimScrim
 import dev.odinportal.lumen.home.ui.DownloadCardHost
 import dev.odinportal.lumen.home.ui.HintBar
 import dev.odinportal.lumen.home.ui.IdleScreen
-import dev.odinportal.lumen.home.media.CaptureState
 import dev.odinportal.lumen.home.ui.LocalBattery
 import dev.odinportal.lumen.home.ui.LocalChrome
 import dev.odinportal.lumen.home.ui.LocalClockText
@@ -197,9 +195,7 @@ fun LumenShell(controller: ShellController, systemReducedMotion: Boolean) {
                     val allGames by deps.library.games.collectAsStateWithLifecycle()
                     val kids = controller.profiles.activeKids
                     val games = androidx.compose.runtime.remember(allGames, kids) { dev.odinportal.lumen.home.shell.KidsRules.visible(allGames, kids) }
-                    // the screenshots already read (Selene's CapturesScreen.Known): nothing new is loaded while idle
-                    val captures by controller.captures.state.collectAsStateWithLifecycle()
-                    IdleScreen(games, (captures as? CaptureState.Loaded)?.captures.orEmpty(), expired = idle.idleScreenExpired)
+                    IdleScreen(games, expired = idle.idleScreenExpired)
                 }
                 controller.launchingGame?.let { game ->
                     key(game.id) { LaunchCover(game, fadeIn = true, revealing = false, reducedMotion = reducedMotion, onBlack = {}) }
@@ -295,8 +291,6 @@ private fun DestinationHost(controller: ShellController, saveableStateHolder: Sa
                 Destination.Activity -> ActivityScreen(controller, entry)
                 Destination.Surprise -> SurpriseScreen(controller, entry)
                 is Destination.ThemePicker -> ThemePickerScreen(controller, entry, destination.profileId)
-                Destination.Captures -> CapturesScreen(controller, entry)
-                is Destination.CaptureView -> CapturesScreen(controller, entry, openUri = destination.uri)
                 Destination.AchievementsHub -> AchievementsHubScreen(controller, entry)
                 Destination.News -> NewsScreen(controller, entry)
                 Destination.NewsFeeds -> NewsFeedsScreen(controller, entry)

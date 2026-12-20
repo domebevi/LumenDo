@@ -472,9 +472,6 @@ open class ScreenshotTest {
     fun themePicker() = shoot("theme-picker") { navigate(Destination.ThemePicker()) }
 
     @Test
-    fun capturesEmpty() = shoot("captures-empty") { navigate(Destination.Captures) }
-
-    @Test
     fun newsEmpty() = shoot("news-empty") { navigate(Destination.News) }
 
     @Test

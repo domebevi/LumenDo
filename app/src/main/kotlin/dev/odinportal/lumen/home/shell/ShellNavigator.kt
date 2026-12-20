@@ -55,12 +55,6 @@ sealed interface Destination {
     /** Selene's Activity (the Activity card on Spotlight). */
     data object Activity : Destination
 
-    /** Selene's Captures: the screenshots and screen recordings (its card on Spotlight). */
-    data object Captures : Destination
-
-    /** One capture full screen, from a game's page (Selene's CapturesScreen(path)): B goes back to the page. */
-    data class CaptureView(val uri: String) : Destination
-
     /** Every Steam game's achievements together (Selene's AchievementsHub; opened from the profile menu). */
     data object AchievementsHub : Destination
 

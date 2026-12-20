@@ -151,10 +151,6 @@ class ControlCenter(
             })
         }
         // no Search: View has it (user, 2026-12-07); Settings in the middle, where the menu opens (user, 2026-12-07)
-        add(MenuItem("captures", "Captures", null, LumenIcon.CAPTURES) {
-            close()
-            controller.navigate(Destination.Captures)
-        })
         add(MenuItem("settings", "Settings", null, LumenIcon.SETTINGS) {
             close()
             controller.navigate(Destination.Settings)

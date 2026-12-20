@@ -42,7 +42,6 @@ class DataStoreUiSettingsRepositoryTest {
         assertEquals(true, shipped.startUpSound)
 
         val spotlight = SpotlightSettings(
-            capturesCard = false,
             activityCard = false,
             surpriseCard = false,
             newsCard = false,

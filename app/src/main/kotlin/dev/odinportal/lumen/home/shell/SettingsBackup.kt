@@ -99,7 +99,6 @@ data class SettingsBackup(
             .put("shuffleWallpapers", ui.shuffleWallpapers)
             .put("startUpSound", ui.startUpSound)
             .put("spotlight", JSONObject()
-                .put("capturesCard", ui.spotlight.capturesCard)
                 .put("activityCard", ui.spotlight.activityCard)
                 .put("surpriseCard", ui.spotlight.surpriseCard)
                 .put("newsCard", ui.spotlight.newsCard)
@@ -231,7 +230,6 @@ data class SettingsBackup(
                     startUpSound = bool(ui, "startUpSound", current.ui.startUpSound),
                     spotlight = current.ui.spotlight.let { s ->
                         SpotlightSettings(
-                            capturesCard = bool(spotlight, "capturesCard", s.capturesCard),
                             activityCard = bool(spotlight, "activityCard", s.activityCard),
                             surpriseCard = bool(spotlight, "surpriseCard", s.surpriseCard),
                             newsCard = bool(spotlight, "newsCard", s.newsCard),

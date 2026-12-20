@@ -488,7 +488,7 @@ private fun WallpaperGrid(palette: LumenPalette, choices: List<WallpaperChoice>,
 private data class SampleLook(val cards: List<SpotlightCard>, val clock: String)
 
 private val LocalSampleLook = androidx.compose.runtime.staticCompositionLocalOf {
-    SampleLook(listOf(SpotlightCard.CAPTURES, SpotlightCard.ACTIVITY, SpotlightCard.STORE), "4:20 PM")
+    SampleLook(listOf(SpotlightCard.ACTIVITY, SpotlightCard.SURPRISE, SpotlightCard.STORE), "4:20 PM")
 }
 
 /**

@@ -79,15 +79,15 @@ object KidsRules {
         if (kids == null) games else games.filter { kids.allows(it.id) }
 
     /**
-     * Whether a kids' profile may open [destination]: its games, Search, the play figures and captures, Who's playing?
+     * Whether a kids' profile may open [destination]: its games, Search, the play figures, Who's playing?
      * (leaving needs the PIN) and Settings (which shows only the way out). Not the Store, News, the Steam sign-in, the
      * apps, game options or any setup screen.
      */
     fun allows(destination: Destination, kids: KidsSettings?): Boolean {
         if (kids == null) return true
         return when (destination) {
-            Destination.Home, Destination.Search, Destination.Activity, Destination.Captures, Destination.Surprise,
-            Destination.Settings, Destination.AchievementsHub, is Destination.Who, is Destination.CaptureView,
+            Destination.Home, Destination.Search, Destination.Activity, Destination.Surprise,
+            Destination.Settings, Destination.AchievementsHub, is Destination.Who,
             // only ever opened past the parent's PIN
             is Destination.KidsProfile,
             -> true

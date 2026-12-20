@@ -79,13 +79,13 @@ class SpotlightSettingsTest {
     @Test
     fun aCardTurnedOffLeavesTheRowAtOnce() {
         start()
-        compose.onNodeWithTag(HomeKeys.card(SpotlightCard.CAPTURES.key)).assertExists()
+        compose.onNodeWithTag(HomeKeys.card("captures")).assertExists()
 
         compose.runOnUiThread {
-            shell.settings.state.value = shell.settings.state.value.let { it.copy(spotlight = it.spotlight.copy(capturesCard = false)) }
+            shell.settings.state.value = shell.settings.state.value.let { it.copy(spotlight = it.spotlight.copy(activityCard = false)) }
         }
         compose.waitForIdle()
-        compose.onNodeWithTag(HomeKeys.card(SpotlightCard.CAPTURES.key)).assertDoesNotExist()
+        compose.onNodeWithTag(HomeKeys.card("captures")).assertDoesNotExist()
         compose.onNodeWithTag(HomeKeys.card(SpotlightCard.ACTIVITY.key)).assertExists()
 
         // Left along the cards skips it: Activity is the first card now
@@ -97,11 +97,11 @@ class SpotlightSettingsTest {
     fun backFromSettingsWithTheFocusedCardTurnedOffTheFocusLandsInTheRow() {
         start()
         repeat(8) { press(KeyEvent.KEYCODE_DPAD_LEFT) }
-        assertEquals(HomeKeys.card(SpotlightCard.CAPTURES.key), focused())
+        assertEquals(HomeKeys.card("captures"), focused())
         compose.runOnUiThread { controller.navigate(dev.odinportal.lumen.home.shell.Destination.Settings) }
         compose.waitForIdle()
         compose.runOnUiThread {
-            shell.settings.state.value = shell.settings.state.value.let { it.copy(spotlight = it.spotlight.copy(capturesCard = false)) }
+            shell.settings.state.value = shell.settings.state.value.let { it.copy(spotlight = it.spotlight.copy(activityCard = false)) }
         }
         compose.waitForIdle()
         press(KeyEvent.KEYCODE_BUTTON_B)
@@ -116,7 +116,7 @@ class SpotlightSettingsTest {
     fun withEveryCardOffTheRowHoldsOnlyGamesAndOpensOnTheFirst() {
         start(
             SpotlightSettings(
-                capturesCard = false, activityCard = false, surpriseCard = false, newsCard = false,
+                activityCard = false, surpriseCard = false, newsCard = false,
                 storeCard = false,
             ),
         )
@@ -131,7 +131,7 @@ class SpotlightSettingsTest {
         // Select switches to the Collection view; the profile menu opens the Achievements hub: the row has no card for
         // either (user, 2026-12-05)
         assertEquals(
-            listOf(SpotlightCard.CAPTURES, SpotlightCard.ACTIVITY, SpotlightCard.SURPRISE, SpotlightCard.NEWS, SpotlightCard.STORE),
+            listOf(SpotlightCard.ACTIVITY, SpotlightCard.SURPRISE, SpotlightCard.NEWS, SpotlightCard.STORE),
             SpotlightCard.entries,
         )
         start()

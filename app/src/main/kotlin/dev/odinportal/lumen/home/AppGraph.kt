@@ -19,7 +19,6 @@ import dev.odinportal.lumen.core.steam.UrlConnectionSteamHttp
 import java.io.File
 import dev.odinportal.lumen.core.music.GameSongStore
 import dev.odinportal.lumen.core.session.RoomSessionTracker
-import dev.odinportal.lumen.home.media.AndroidCaptureStore
 import dev.odinportal.lumen.home.launch.AndroidDeviceControls
 import dev.odinportal.lumen.home.launch.AndroidPauseAudio
 import dev.odinportal.lumen.home.launch.GamePause
@@ -222,8 +221,6 @@ class AppGraph(private val app: Application) {
     val idleController: IdleController by lazy { IdleController(mainScope, SystemClock::uptimeMillis) }
     val folderPicker: ActivityFolderPicker = ActivityFolderPicker()
     val picturePicker: dev.odinportal.lumen.home.ActivityPicturePicker = dev.odinportal.lumen.home.ActivityPicturePicker()
-    private val captureStoreLazy = lazy { AndroidCaptureStore(app) }
-    val captureStore: AndroidCaptureStore by captureStoreLazy
     val backupFiles: ActivityBackupFiles by lazy { ActivityBackupFiles(app, mainScope) }
     val newsCatalog: NewsCatalog by lazy {
         NewsCatalog(
@@ -315,7 +312,6 @@ class AppGraph(private val app: Application) {
             songs = YouTubeSongSource(GameSongStore(java.io.File(app.filesDir, "game_songs.json"))),
             songPlayers = { YouTubeSongPlayer(app) },
             ambientPlayers = { dev.odinportal.lumen.home.media.MediaPlayerAmbientPlayer(app) },
-            captureStore = captureStore,
             sessions = { now -> sessionTracker.sessions(now) },
             playHistory = sessionTracker,
             store = storeCatalog,
@@ -371,13 +367,5 @@ class AppGraph(private val app: Application) {
             pcHosts = pcHosts,
             secondDisplay = secondScreen.available,
         )
-    }
-
-    /**
-     * The system's memory pressure (LumenApp.onTrimMemory): Lumen's own caches let go of what isn't on screen once Lumen is
-     * hidden, so a game in front gets the memory. Coil's image cache handles its own (LumenImages).
-     */
-    fun onTrimMemory(level: Int) {
-        if (captureStoreLazy.isInitialized()) captureStore.onTrimMemory(level)
     }
 }

@@ -84,7 +84,7 @@ internal class QuickScreenshot(
         const val FAILED = "Couldn't take a screenshot"
         const val NOT_SAVED = "Couldn't save the screenshot"
 
-        /** Where Lumen's screenshots go: under Pictures/Screenshots, which Captures reads. */
+        /** Where Lumen's screenshots go: under Pictures/Screenshots, where galleries find them. */
         const val FOLDER = "Pictures/Screenshots/Lumen/"
 
         private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")
@@ -107,7 +107,7 @@ internal class QuickScreenshot(
 
 /**
  * Saves screenshots through the media store, which needs no permission for Lumen's own files: pending while it is written,
- * so Captures and galleries never see half a picture, and removed again if writing fails.
+ * so galleries never see half a picture, and removed again if writing fails.
  */
 internal class MediaStoreScreenshots(private val resolver: ContentResolver) {
     fun save(bitmap: Bitmap, fileName: String, takenAt: Long): Boolean {

@@ -86,12 +86,11 @@ enum class IdleScreenAfter(val millis: Long?) { NEVER(null), MIN_5(5 * 60_000L),
 
 /** Selene's Spotlight group (`Features`, Group "Spotlight"): which cards lead the row, its shade and timers. */
 data class SpotlightSettings(
-    val capturesCard: Boolean = true,
     val activityCard: Boolean = true,
     val surpriseCard: Boolean = true,
     val newsCard: Boolean = true,
     val storeCard: Boolean = true,
-    /** Selene's "Pictures under cards": a focused card's pictures (captures, recent games, headlines...) under it. */
+    /** Selene's "Pictures under cards": a focused card's pictures (recent games, headlines...) under it. */
     val cardPictures: Boolean = true,
     val trailerDelay: TrailerDelay = TrailerDelay.S2_5,
     val idleScreen: IdleScreenAfter = IdleScreenAfter.NEVER,

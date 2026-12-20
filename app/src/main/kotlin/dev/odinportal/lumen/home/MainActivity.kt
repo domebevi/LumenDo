@@ -54,7 +54,6 @@ class MainActivity : ComponentActivity() {
     private val controllerDisconnects = dev.odinportal.lumen.home.input.ControllerDisconnects { if (::router.isInitialized) router.reset() }
     private lateinit var folderLauncher: ActivityResultLauncher<Uri?>
     private lateinit var pictureLauncher: ActivityResultLauncher<Array<String>>
-    private lateinit var mediaLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var backupCreateLauncher: ActivityResultLauncher<String>
     private lateinit var backupOpenLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var avatarLauncher: ActivityResultLauncher<Array<String>>
@@ -94,8 +93,6 @@ class MainActivity : ComponentActivity() {
         graph.folderPicker.attach(folderLauncher)
         pictureLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { graph.picturePicker.onResult(it) }
         graph.picturePicker.attach(pictureLauncher)
-        mediaLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { graph.captureStore.onResult(it) }
-        graph.captureStore.attach(mediaLauncher)
         backupCreateLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { graph.backupFiles.onCreated(it) }
         backupOpenLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { graph.backupFiles.onOpened(it) }
         graph.backupFiles.attach(backupCreateLauncher, backupOpenLauncher)
@@ -189,7 +186,6 @@ class MainActivity : ComponentActivity() {
         graph.pcHosts.onVisible(true)
         controller.refreshLibrary()
         graph.mainScope.launch { graph.gamePause.sweep() }
-        lifecycleScope.launch { controller.captures.refresh() }
     }
 
     override fun onPause() {
@@ -208,7 +204,6 @@ class MainActivity : ComponentActivity() {
         controllerDisconnects.unregister(this)
         if (::folderLauncher.isInitialized) graph.folderPicker.detach(folderLauncher)
         if (::pictureLauncher.isInitialized) graph.picturePicker.detach(pictureLauncher)
-        if (::mediaLauncher.isInitialized) graph.captureStore.detach(mediaLauncher)
         if (::backupCreateLauncher.isInitialized) graph.backupFiles.detach(backupCreateLauncher)
         if (::avatarLauncher.isInitialized) graph.avatarPictures.detach(avatarLauncher)
         if (::refreshVoter.isInitialized) {

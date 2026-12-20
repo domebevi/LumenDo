@@ -221,7 +221,6 @@ internal fun SpotlightContent(
     val focusedCard = remember { derivedStateOf { SpotlightCard.ofKey(focus.focusedKey) ?: SpotlightCard.ofPictureKey(focus.focusedKey) } }
     val sessionGame = remember(cardGames) { shownGameIdFor(cardGames) }
     val activity by produceState(dev.odinportal.lumen.core.session.PlayActivity.EMPTY, controller, sessionGame) { value = controller.deps.activity(sessionGame) }
-    val captures by controller.captures.state.collectAsStateWithLifecycle()
     val storeCatalog = controller.deps.store
     val storeState = storeCatalog?.state?.collectAsStateWithLifecycle()
     val newsState = controller.deps.news?.state?.collectAsStateWithLifecycle()
@@ -603,7 +602,7 @@ internal fun SpotlightContent(
                 if (focusedCard.value != null) {
                     shownCard.value?.let { card ->
                         CardInfoPanel(
-                            cardInfo(card, cardGames, activity, captures, storeState?.value, storeTurn, newsState?.value),
+                            cardInfo(card, cardGames, activity, storeState?.value, storeTurn, newsState?.value),
                             Modifier
                                 .align(Alignment.BottomStart)
                                 .padding(start = LumenSpacing.CONTENT_LEFT.su, bottom = LumenSpacing.S22.su)
@@ -660,15 +659,14 @@ internal fun SpotlightContent(
                 val count = showcaseCount(scale.viewWidthSu)
                 // Surprise draws its pictures once per visit to the card: updates to the row or the other cards keep them
                 val draw = remember(showcaseCard) { kotlin.random.Random.nextLong() }
-                val entries = remember(showcaseCard, games, captures, storeState?.value, newsState?.value, count) {
-                    showcaseEntries(showcaseCard, games, count, showcaseActions, captures, storeState?.value, newsState?.value, kotlin.random.Random(draw))
+                val entries = remember(showcaseCard, games, storeState?.value, newsState?.value, count) {
+                    showcaseEntries(showcaseCard, games, count, showcaseActions, storeState?.value, newsState?.value, kotlin.random.Random(draw))
                 }
                 CardShowcaseRow(
                     showcaseCard,
                     entries,
                     focus,
                     Modifier.padding(start = LumenSpacing.CONTENT_LEFT.su, top = layout.stripTop.su).wrapContentSize(Alignment.TopStart, unbounded = true),
-                    still = controller.deps.captureStore::still,
                 )
             }
             if (games.isNotEmpty() && focusedCard.value == null && spotlightSettings.screenshots) {
@@ -920,7 +918,6 @@ private fun Modifier.introFlight(index: Int, intro: IntroClock, plan: State<Intr
 /** What the pictures under Spotlight's cards open. */
 private class SpotlightShowcaseActions(private val controller: ShellController) : ShowcaseActions {
     override fun showGame(gameId: String) = controller.showGameOnHome(gameId)
-    override fun openCapture(uri: String) = controller.navigate(Destination.CaptureView(uri))
     override fun surprise(gameId: String) {
         surpriseLandOn = gameId
         controller.navigate(Destination.Surprise)

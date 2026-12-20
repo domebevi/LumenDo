@@ -50,7 +50,6 @@ object NotificationSettingsKeys {
 
 /** Whether Settings lets this card lead Spotlight's row. */
 fun SpotlightCard.shownBy(settings: SpotlightSettings): Boolean = when (this) {
-    SpotlightCard.CAPTURES -> settings.capturesCard
     SpotlightCard.ACTIVITY -> settings.activityCard
     SpotlightCard.SURPRISE -> settings.surpriseCard
     SpotlightCard.NEWS -> settings.newsCard
@@ -59,7 +58,6 @@ fun SpotlightCard.shownBy(settings: SpotlightSettings): Boolean = when (this) {
 
 /** [settings] with [card]'s switch set to [on]. */
 fun SpotlightSettings.withCard(card: SpotlightCard, on: Boolean): SpotlightSettings = when (card) {
-    SpotlightCard.CAPTURES -> copy(capturesCard = on)
     SpotlightCard.ACTIVITY -> copy(activityCard = on)
     SpotlightCard.SURPRISE -> copy(surpriseCard = on)
     SpotlightCard.NEWS -> copy(newsCard = on)

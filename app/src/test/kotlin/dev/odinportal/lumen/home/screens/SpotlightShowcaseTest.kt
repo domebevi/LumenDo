@@ -99,16 +99,6 @@ class SpotlightShowcaseTest {
     }
 
     @Test
-    fun aCardWithNoPicturesKeepsTheFocusOnDown() {
-        // no captures in the tests: the Captures card has no pictures
-        focusCard(SpotlightCard.CAPTURES)
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        compose.onNodeWithTag(HomeKeys.card(SpotlightCard.CAPTURES.key)).assertIsFocused()
-        assertEquals(emptyList<ShowcaseEntry>(), showcaseEntries(SpotlightCard.CAPTURES, emptyList(), 4, NoActions))
-    }
-
-    /** AGENTS.md §1a: a card is its name and numbers; what A does is in the hint bar, not repeated on it. */
-    @Test
     fun activityCardShowsItsNumbersWithoutFillerOrItsAction() {
         focusCard(SpotlightCard.ACTIVITY)
         compose.onNodeWithText("PLAYED THIS WEEK").assertExists()
@@ -121,13 +111,11 @@ class SpotlightShowcaseTest {
     fun cardsWithNothingToReportHaveNoLine() {
         val activity = dev.odinportal.lumen.core.session.PlayActivity.EMPTY
         assertEquals("", cardInfo(SpotlightCard.ACTIVITY, emptyList(), activity).about)
-        assertEquals("", cardInfo(SpotlightCard.CAPTURES, emptyList(), activity, captures = dev.odinportal.lumen.home.media.CaptureState.Loading).about)
         assertEquals("", storeInfo(null, 0).about)
     }
 
     private object NoActions : ShowcaseActions {
         override fun showGame(gameId: String) = Unit
-        override fun openCapture(uri: String) = Unit
         override fun surprise(gameId: String) = Unit
         override fun openUrl(url: String) = Unit
         override fun openStoreGame(store: String, id: String) = Unit
