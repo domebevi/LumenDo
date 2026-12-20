@@ -143,6 +143,19 @@ class LumenDoSettingsGroupsTest {
     }
 
     @Test
+    fun hideGamesNotInstalledIsInsideHiddenGames() {
+        // user, 2026-12-20
+        val listed = SETTINGS_LAYOUT.values.flatten().flatMap { it.keys }
+        assertFalse(SettingsKeys.HIDE_NOT_INSTALLED in listed)
+        assertEquals(listOf(SettingsKeys.HIDDEN_GAMES), SETTINGS_LAYOUT.getValue(SettingsGroup.START_UP).single { it.title == "Games shown" }.keys)
+        var set: Boolean? = null
+        val row = hideNotInstalledItem(false) { set = it } as dev.odinportal.lumen.home.ui.SettingsItem.Toggle
+        assertEquals(SettingsKeys.HIDE_NOT_INSTALLED, row.key)
+        row.onToggle(true)
+        assertEquals(true, set)
+    }
+
+    @Test
     fun playMusicIsOneSwitchBesidePlayTrailers() {
         var set: Boolean? = null
         val row = playMusicItem(true) { set = it } as dev.odinportal.lumen.home.ui.SettingsItem.Toggle

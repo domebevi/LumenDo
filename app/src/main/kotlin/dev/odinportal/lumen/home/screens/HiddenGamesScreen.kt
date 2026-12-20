@@ -28,16 +28,27 @@ object HiddenGamesKeys {
     fun removed(game: GameEntry) = "removed:${game.id}"
 }
 
+/** LumenDo: Hide games not installed, first in Hidden games (user, 2026-12-20). */
+internal fun hideNotInstalledItem(checked: Boolean, onToggle: (Boolean) -> Unit): SettingsItem = SettingsItem.Toggle(
+    key = SettingsKeys.HIDE_NOT_INSTALLED,
+    label = "Hide games not installed",
+    about = "Games not on this device leave the home. They stay in Search.",
+    checked = checked,
+    onToggle = onToggle,
+)
+
 @Composable
 fun HiddenGamesScreen(controller: ShellController, entry: BackStackEntry) {
     val hidden by controller.deps.libraryActions.hiddenGames.collectAsStateWithLifecycle()
     // games taken out with Remove from library: put back from here
     val removed by controller.deps.libraryActions.removedGames.collectAsStateWithLifecycle()
+    val settings by controller.deps.uiSettings.collectAsStateWithLifecycle()
     val focus = rememberScreenFocus(entry)
     val colors = Lumen.colors
     var lastFocusedIndex by remember { mutableIntStateOf(0) }
 
     val items = buildList {
+        add(hideNotInstalledItem(settings.hideNotInstalled) { on -> controller.updateSettings { it.copy(hideNotInstalled = on) } })
         if (hidden.isEmpty()) {
             add(SettingsItem.Action(HiddenGamesKeys.EMPTY, "No hidden games", "Press Y on a game and turn Hidden on.", onActivate = null))
         }
@@ -75,7 +86,7 @@ fun HiddenGamesScreen(controller: ShellController, entry: BackStackEntry) {
         val index = keys.indexOf(focus.focusedKey)
         if (index >= 0) lastFocusedIndex = index
     }
-    InitialFocus(focus, hidden.size + removed.size) {
+    InitialFocus(focus, keys.size) {
         listOfNotNull(keys.getOrNull(lastFocusedIndex), keys.getOrNull(lastFocusedIndex - 1)) + keys.take(1)
     }
 

@@ -919,13 +919,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             trailingText = if (downloadAlertsOn) "On" else "Off",
             trailingColor = if (downloadAlertsOn) Lumen.colors.ink85 else Lumen.colors.ink60,
         ),
-        SettingsItem.Toggle(
-            key = SettingsKeys.HIDE_NOT_INSTALLED,
-            label = "Hide games not installed",
-            about = "Owned Steam games not on this device leave the home. They stay in Search.",
-            checked = settings.hideNotInstalled,
-            onToggle = { on -> controller.updateSettings { it.copy(hideNotInstalled = on) } },
-        ),
         SettingsItem.Action(
             key = SettingsKeys.HIDDEN_GAMES,
             label = "Hidden games",

@@ -48,7 +48,8 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.START_UP to listOf(
         // LumenDo (user, 2026-12-20): Use LumenDo as home went to System, the collections to Platforms, Tab logos is gone
         SettingsSection("Home", listOf(SettingsKeys.TAB_ORDER, SettingsKeys.COLLECTION_ORDER)),
-        SettingsSection("Games shown", listOf(SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES)),
+        // LumenDo: Hide games not installed is inside Hidden games (user, 2026-12-20)
+        SettingsSection("Games shown", listOf(SettingsKeys.HIDDEN_GAMES)),
         SettingsSection("Top bar", listOf(SettingsKeys.TOP_BAR_CLOCK, SettingsKeys.CLOCK_24_HOUR, SettingsKeys.TOP_BAR_BATTERY, "battery_percent")),
         SettingsSection("Profiles", listOf(SettingsKeys.PROFILES, SettingsKeys.PROFILE_EDIT, SettingsKeys.WHO_AT_START)),
         SettingsSection("Start-up", listOf(SettingsKeys.START_UP_ANIMATION, SettingsKeys.START_UP_SOUND)),
