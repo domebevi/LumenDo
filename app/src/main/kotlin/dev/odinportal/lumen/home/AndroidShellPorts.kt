@@ -501,6 +501,24 @@ class AndroidLibraryActions(
 
     override suspend fun systemFolderNames(): Map<String, String> = repository.systemFolderNames()
 
+    override val savesFolder: StateFlow<String?> = settings.appPreferences
+        .map { it.savesTreeUri }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    override val saveFolders: StateFlow<dev.odinportal.lumen.core.library.PlatformFolders> = settings.appPreferences
+        .map { it.saveFolders }
+        .stateIn(scope, SharingStarted.Eagerly, dev.odinportal.lumen.core.library.PlatformFolders())
+
+    override suspend fun setSavesFolder(treeUri: String) = repository.setSavesFolder(Uri.parse(treeUri))
+
+    override suspend fun clearSavesFolder() = repository.clearSavesFolder()
+
+    override suspend fun setPlatformSavesFolder(system: String, treeUri: String?) = repository.setPlatformSavesFolder(system, treeUri?.let(Uri::parse))
+
+    override suspend fun setAutoSaveFolders(on: Boolean) = repository.setAutoSaveFolders(on)
+
+    override suspend fun saveFolderNames(): Map<String, String> = repository.saveFolderNames()
+
 
 
     override suspend fun setLibraryFolder(treeUri: String) = repository.setLibraryFolder(Uri.parse(treeUri))
@@ -622,8 +640,8 @@ class AndroidOwnWallpapers(
 
     private suspend fun releaseIfUnused(treeUri: String) {
         val prefs = settings.currentAppPreferences()
-        val libraryLocations = listOf(prefs.gameNativeTreeUri, prefs.droidDeckTreeUri, prefs.libraryTreeUri) + prefs.romsTreeUris +
-            prefs.platformFolders.chosen.values
+        val libraryLocations = listOf(prefs.gameNativeTreeUri, prefs.droidDeckTreeUri, prefs.libraryTreeUri, prefs.savesTreeUri) + prefs.romsTreeUris +
+            prefs.platformFolders.chosen.values + prefs.saveFolders.chosen.values
         if (libraryLocations.any { SafLocation.sameGrant(it, treeUri) }) return
         val uri = Uri.parse(treeUri)
         val held = context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }

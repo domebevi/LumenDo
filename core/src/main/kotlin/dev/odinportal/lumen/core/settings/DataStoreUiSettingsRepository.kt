@@ -35,6 +35,10 @@ data class AppPreferences(
     val heldGrantsAdopted: Boolean = false,
     /** LumenDo: each platform's games folder, found by name in [romsTreeUri] or chosen (user, 2026-12-20). */
     val platformFolders: dev.odinportal.lumen.core.library.PlatformFolders = dev.odinportal.lumen.core.library.PlatformFolders(),
+    /** LumenDo: tree URI of the Saves folder (a folder per system, like the ROMs folder), or null (user, 2026-12-20). */
+    val savesTreeUri: String? = null,
+    /** LumenDo: each platform's saves folder, found by name in [savesTreeUri] or chosen (Dolphin's own, say). */
+    val saveFolders: dev.odinportal.lumen.core.library.PlatformFolders = dev.odinportal.lumen.core.library.PlatformFolders(),
 ) {
     /** Every folder read for ROMs: the ROMs folder first, then the others. */
     // LumenDo: one ROMs folder (More ROM folders removed, user 2026-12-17); folders added before are no longer read
@@ -104,6 +108,26 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
             val next = transform(now)
             prefs[Keys.AUTO_PLATFORM_FOLDERS] = next.auto
             if (next.chosen.isEmpty()) prefs.remove(Keys.PLATFORM_ROMS_TREE_URIS) else prefs[Keys.PLATFORM_ROMS_TREE_URIS] = dev.odinportal.lumen.core.library.PlatformFolders.encode(next.chosen)
+        }
+    }
+
+    /** LumenDo: the Saves folder (user, 2026-12-20). */
+    suspend fun setSavesTreeUri(uri: String?) {
+        store.edit { prefs ->
+            if (uri == null) prefs.remove(Keys.SAVES_TREE_URI) else prefs[Keys.SAVES_TREE_URI] = uri
+        }
+    }
+
+    /** LumenDo: the platforms' saves folders (user, 2026-12-20). */
+    suspend fun updateSaveFolders(transform: (dev.odinportal.lumen.core.library.PlatformFolders) -> dev.odinportal.lumen.core.library.PlatformFolders) {
+        store.edit { prefs ->
+            val now = dev.odinportal.lumen.core.library.PlatformFolders(
+                auto = prefs[Keys.AUTO_SAVE_FOLDERS] ?: true,
+                chosen = dev.odinportal.lumen.core.library.PlatformFolders.decode(prefs[Keys.PLATFORM_SAVES_TREE_URIS]),
+            )
+            val next = transform(now)
+            prefs[Keys.AUTO_SAVE_FOLDERS] = next.auto
+            if (next.chosen.isEmpty()) prefs.remove(Keys.PLATFORM_SAVES_TREE_URIS) else prefs[Keys.PLATFORM_SAVES_TREE_URIS] = dev.odinportal.lumen.core.library.PlatformFolders.encode(next.chosen)
         }
     }
 
@@ -260,6 +284,11 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
             auto = this[Keys.AUTO_PLATFORM_FOLDERS] ?: true,
             chosen = dev.odinportal.lumen.core.library.PlatformFolders.decode(this[Keys.PLATFORM_ROMS_TREE_URIS]),
         ),
+        savesTreeUri = this[Keys.SAVES_TREE_URI],
+        saveFolders = dev.odinportal.lumen.core.library.PlatformFolders(
+            auto = this[Keys.AUTO_SAVE_FOLDERS] ?: true,
+            chosen = dev.odinportal.lumen.core.library.PlatformFolders.decode(this[Keys.PLATFORM_SAVES_TREE_URIS]),
+        ),
     )
 
     private fun Preferences.toEmulatorChoices() = EmulatorChoices(
@@ -360,6 +389,9 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         val EXTRA_ROMS_TREE_URIS = stringSetPreferencesKey("extra_roms_tree_uris")
         val AUTO_PLATFORM_FOLDERS = booleanPreferencesKey("auto_platform_folders")
         val PLATFORM_ROMS_TREE_URIS = stringSetPreferencesKey("platform_roms_tree_uris")
+        val SAVES_TREE_URI = stringPreferencesKey("saves_tree_uri")
+        val AUTO_SAVE_FOLDERS = booleanPreferencesKey("auto_save_folders")
+        val PLATFORM_SAVES_TREE_URIS = stringSetPreferencesKey("platform_saves_tree_uris")
         val LIBRARY_TREE_URI = stringPreferencesKey("library_tree_uri")
         val HELD_GRANTS_ADOPTED = booleanPreferencesKey("held_grants_adopted")
         val TEXT_SIZE = stringPreferencesKey("text_size")

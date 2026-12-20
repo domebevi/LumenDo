@@ -2846,6 +2846,32 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         runLibraryAction("Couldn't change the folders") { deps.libraryActions.setAutoPlatformFolders(on) }
     }
 
+    /** LumenDo: the Saves folder (a folder per system); the picker opens on it, else the ROMs folder (user, 2026-12-20). */
+    fun pickSavesFolder() {
+        val start = (deps.libraryActions.savesFolder.value ?: deps.libraryActions.romsFolder.value)?.let(::pickerStart)
+        pickFolder(start, refresh = false) { treeUri -> deps.libraryActions.setSavesFolder(treeUri) }
+    }
+
+    fun clearSavesFolder() {
+        sounds.play(UiSound.CONFIRM)
+        runLibraryAction("Couldn't clear the folder") { deps.libraryActions.clearSavesFolder() }
+    }
+
+    /** LumenDo: picks [system]'s own saves folder (Dolphin's GC folder, say); opens on the one in use, else the Saves folder. */
+    fun pickPlatformSavesFolder(system: String) {
+        val start = (deps.libraryActions.saveFolders.value.chosen[system] ?: deps.libraryActions.savesFolder.value)?.let(::pickerStart)
+        pickFolder(start, refresh = false) { treeUri -> deps.libraryActions.setPlatformSavesFolder(system, treeUri) }
+    }
+
+    fun clearPlatformSavesFolder(system: String) {
+        sounds.play(UiSound.CONFIRM)
+        runLibraryAction("Couldn't change the folder") { deps.libraryActions.setPlatformSavesFolder(system, null) }
+    }
+
+    fun setAutoSaveFolders(on: Boolean) {
+        runLibraryAction("Couldn't change the folders") { deps.libraryActions.setAutoSaveFolders(on) }
+    }
+
     /**
      * The picker opens on the source's folder, else the library folder, else the one Lumen suggests (`Documents/Lumen`,
      * holding a folder per source app): Reddit, 2026-12-08, players lost between DroidDeck's folder and Lumen's.

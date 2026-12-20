@@ -75,7 +75,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     // LumenDo (user, 2026-12-20): the folders, then a page per platform (its folder, emulator and games), the collections
     // under them
     SettingsGroup.GAMES to listOf(
-        SettingsSection("Folders", listOf(FolderSettingsKeys.GAMES, PlatformKeys.AUTO, FolderSettingsKeys.STEAM, FolderSettingsKeys.GAMENATIVE, "wallpapers_folder")),
+        SettingsSection("Folders", listOf(FolderSettingsKeys.GAMES, PlatformKeys.AUTO, PlatformKeys.SAVES_ROOT, PlatformKeys.SAVES_AUTO, FolderSettingsKeys.STEAM, FolderSettingsKeys.GAMENATIVE, "wallpapers_folder")),
         SettingsSection("Platforms", Emulation.systems.map { PlatformKeys.row(it.id) }),
         SettingsSection("Collections", listOf(SettingsKeys.COLLECTIONS)),
         SettingsSection("Library", listOf(FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA)),

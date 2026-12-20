@@ -407,6 +407,8 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     val emulatorChoices by deps.libraryActions.emulatorChoices.collectAsStateWithLifecycle()
     val installedEmulators = remember(sourceChecks) { Emulation.systems.associate { it.id to deps.libraryActions.installedEmulators(it.id) } }
     val platformFolders by deps.libraryActions.platformFolders.collectAsStateWithLifecycle()
+    val savesFolder by deps.libraryActions.savesFolder.collectAsStateWithLifecycle()
+    val saveFolders by deps.libraryActions.saveFolders.collectAsStateWithLifecycle()
     val wallpapersFolder by deps.ownWallpapers.folder.collectAsStateWithLifecycle()
     val secondDisplay by deps.secondDisplay.collectAsStateWithLifecycle()
     val wallpapersLabel = wallpapersFolder?.let(::treeFolderLabel)
@@ -938,6 +940,8 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             checked = platformFolders.auto,
             onToggle = controller::setAutoPlatformFolders,
         ),
+        // LumenDo: a Saves folder like the Roms one, a folder per platform (user, 2026-12-20)
+        *savesFolderItems(savesFolder, saveFolders, controller::pickSavesFolder, controller::setAutoSaveFolders).toTypedArray(),
         *platformRows(listedPlatforms(libraryGames, platformFolders, installedEmulators), libraryGames) { system ->
             controller.navigate(Destination.Platform(system))
         }.toTypedArray(),

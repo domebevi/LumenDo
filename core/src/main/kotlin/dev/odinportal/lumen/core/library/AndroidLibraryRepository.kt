@@ -254,14 +254,46 @@ class AndroidLibraryRepository(
     }
 
     /** LumenDo: the ROMs folder's folders that stand for a system, by system id (`gc` to `GC`). */
-    suspend fun systemFolderNames(): Map<String, String> = withContext(ioDispatcher) {
-        val roms = settings.currentAppPreferences().romsTreeUri ?: return@withContext emptyMap()
+    suspend fun systemFolderNames(): Map<String, String> = systemFoldersIn(settings.currentAppPreferences().romsTreeUri)
+
+    /** LumenDo: the Saves folder (a folder per system); saves aren't read yet, so nothing is rescanned. */
+    suspend fun setSavesFolder(uri: Uri) = setFolder(uri, { it.savesTreeUri }, settings::setSavesTreeUri)
+
+    suspend fun clearSavesFolder() = clearFolder({ it.savesTreeUri }, settings::setSavesTreeUri)
+
+    /** LumenDo: [system]'s own saves folder ([treeUri]), or back to the one named for it in the Saves folder (null). */
+    suspend fun setPlatformSavesFolder(system: String, treeUri: Uri?) = withContext(ioDispatcher) {
+        treeUri?.let(::takeGrant)
+        val previous = settings.currentAppPreferences().saveFolders.chosen[system]
+        settings.updateSaveFolders { folders ->
+            folders.copy(chosen = if (treeUri == null) folders.chosen - system else folders.chosen + (system to treeUri.toString()))
+        }
+        if (previous != null && previous != treeUri?.toString()) releaseReadGrantIfUnused(Uri.parse(previous))
+    }
+
+    /** LumenDo: whether each platform's saves folder is found by its name in the Saves folder. */
+    suspend fun setAutoSaveFolders(on: Boolean) = settings.updateSaveFolders { it.copy(auto = on) }
+
+    /** LumenDo: the Saves folder's folders that stand for a system, by system id. */
+    suspend fun saveFolderNames(): Map<String, String> = systemFoldersIn(settings.currentAppPreferences().savesTreeUri)
+
+    private suspend fun systemFoldersIn(root: String?): Map<String, String> = withContext(ioDispatcher) {
+        root ?: return@withContext emptyMap()
         runCatching {
-            val tree = SafTree(context, Uri.parse(roms))
-            tree.children(tree.rootId, "ROMs").filter { it.isDirectory }
+            val tree = SafTree(context, Uri.parse(root))
+            tree.children(tree.rootId, "folders").filter { it.isDirectory }
                 .mapNotNull { folder -> Emulation.systemForFolder(folder.name)?.let { it.id to folder.name } }
                 .distinctBy { it.first }.toMap()
         }.getOrDefault(emptyMap())
+    }
+
+    /** Read and write when the picker gave both (saves and downloads are written), else read. */
+    private fun takeGrant(uri: Uri) {
+        try {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (_: SecurityException) {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
     }
 
     private suspend fun setFolder(uri: Uri, current: (AppPreferences) -> String?, save: suspend (String?) -> Unit) {
@@ -627,8 +659,8 @@ class AndroidLibraryRepository(
      */
     private suspend fun releaseReadGrantIfUnused(uri: Uri) {
         val prefs = settings.currentAppPreferences()
-        val locations = listOf(prefs.gameNativeTreeUri, prefs.droidDeckTreeUri, prefs.wallpapersTreeUri, prefs.libraryTreeUri) + prefs.romsTreeUris +
-            prefs.platformFolders.chosen.values
+        val locations = listOf(prefs.gameNativeTreeUri, prefs.droidDeckTreeUri, prefs.wallpapersTreeUri, prefs.libraryTreeUri, prefs.savesTreeUri) + prefs.romsTreeUris +
+            prefs.platformFolders.chosen.values + prefs.saveFolders.chosen.values
         if (locations.none { SafLocation.sameGrant(it, uri.toString()) }) releaseGrant(SafLocation.grantUri(uri))
     }
 

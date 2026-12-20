@@ -33,6 +33,32 @@ class LumenDoFoldersTest {
     }
 
     @Test
+    fun aPlatformsSavesFolderIsFoundInTheSavesFolderOrChosenAndCanGoBack() {
+        // user, 2026-12-20: SAVES/ps2, SAVES/gc...; GameCube's chosen inside Dolphin's folder
+        val saves = "content://com.android.externalstorage.documents/tree/primary%3ASAVES"
+        val found = mapOf("ps2" to "ps2")
+        val auto = dev.odinportal.lumen.core.library.PlatformFolders()
+        val ps2 = platformSavesItems("ps2", "PlayStation 2", auto, saves, found, {}, {})
+        assertEquals(listOf(PlatformKeys.SAVES), ps2.map { it.key })
+        assertEquals("SAVES/ps2", (ps2.single() as SettingsItem.Action).trailingText)
+        assertEquals("Not set", (platformSavesItems("snes", "SNES", auto, saves, found, {}, {}).single() as SettingsItem.Action).trailingText)
+
+        val dolphin = "content://com.android.externalstorage.documents/tree/primary%3ASAVE%2FDolphin%2FGC"
+        var reset = false
+        val gc = platformSavesItems("gc", "GameCube", auto.copy(chosen = mapOf("gc" to dolphin)), saves, found, {}, { reset = true })
+        assertEquals(listOf(PlatformKeys.SAVES, PlatformKeys.SAVES_RESET), gc.map { it.key })
+        assertEquals("SAVE/Dolphin/GC", (gc.first() as SettingsItem.Action).trailingText)
+        (gc.last() as SettingsItem.Action).onActivate()
+        assertTrue(reset)
+
+        val root = savesFolderItems(null, auto, {}, {})
+        assertEquals(listOf(PlatformKeys.SAVES_ROOT, PlatformKeys.SAVES_AUTO), root.map { it.key })
+        assertTrue((root.last() as SettingsItem.Toggle).checked)
+        assertEquals("Folders", settingsSectionOf(PlatformKeys.SAVES_ROOT))
+        assertEquals(SettingsGroup.GAMES, settingsGroupOf(PlatformKeys.SAVES_AUTO))
+    }
+
+    @Test
     fun thePlatformsListedAreThoseWithGamesAFolderOrAnEmulatorEachWithItsCount() {
         fun rom(id: String, system: String) = dev.odinportal.lumen.home.fakes.fakeGame(1).copy(
             id = id, launchExtras = mapOf(dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM to system),

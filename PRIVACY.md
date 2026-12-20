@@ -45,6 +45,8 @@ downloads altogether, in Settings > Art and Downloads.
   when the art cache is cleared. Choosing "Next ... from SteamGridDB" asks SteamGridDB (or Lumen's artwork server) for
   that game's pictures as the automatic art does. The emulator (and RetroArch core) you pick for each system or game
   is kept as its package name, on the device and in your backups.
+- **Folders you pick** (LumenDo: the Roms and Saves folders, and a games or saves folder chosen for a platform) are
+  kept as Android folder permissions on the device. Nothing in the saves folders is read or sent yet.
 - **Backups** you make in Settings > Folders are files you choose where to save. With Auto backup on (LumenDo), the
   same file is also written once a day as `lumendo/LumenDo-backup.json` in your games folder, and stays on the device. They hold your settings, favourites,
   hidden games, collections, chosen emulators and PC runners, the kids' PIN as a salted hash, your RetroAchievements username and

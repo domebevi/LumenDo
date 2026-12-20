@@ -615,6 +615,26 @@ interface LibraryActions {
     /** LumenDo: the ROMs folder's folders that stand for a system, by system id. */
     suspend fun systemFolderNames(): Map<String, String> = emptyMap()
 
+    /** LumenDo: the Saves folder, a folder per system (user, 2026-12-20). */
+    val savesFolder: StateFlow<String?>
+        get() = NO_SAVES_FOLDER
+
+    /** LumenDo: each platform's saves folder, found by name in the Saves folder or chosen. */
+    val saveFolders: StateFlow<dev.odinportal.lumen.core.library.PlatformFolders>
+        get() = NO_PLATFORM_FOLDERS
+
+    suspend fun setSavesFolder(treeUri: String) {}
+
+    suspend fun clearSavesFolder() {}
+
+    /** LumenDo: [system]'s own saves folder, or null to find it by name in the Saves folder again. */
+    suspend fun setPlatformSavesFolder(system: String, treeUri: String?) {}
+
+    suspend fun setAutoSaveFolders(on: Boolean) {}
+
+    /** LumenDo: the Saves folder's folders that stand for a system, by system id. */
+    suspend fun saveFolderNames(): Map<String, String> = emptyMap()
+
     /** Keeps access to the picked library folder and gives every source without a folder its folder in it. */
     suspend fun setLibraryFolder(treeUri: String): LibraryFolderSetup
 
@@ -817,5 +837,7 @@ object NoRomM : RomMPort {
 }
 
 /** LumenDo: no platform folders (tests, a build without a library). */
+val NO_SAVES_FOLDER: StateFlow<String?> = kotlinx.coroutines.flow.MutableStateFlow(null)
+
 val NO_PLATFORM_FOLDERS: StateFlow<dev.odinportal.lumen.core.library.PlatformFolders> =
     kotlinx.coroutines.flow.MutableStateFlow(dev.odinportal.lumen.core.library.PlatformFolders())
