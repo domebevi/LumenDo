@@ -1067,7 +1067,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
                             onPick = { switchTab(it, keepTopFocus = false) },
                             onFilterTap = {},
                             filterLabel = null,
-                            logos = uiSettings.sourceLogos,
                         )
                 }
             },

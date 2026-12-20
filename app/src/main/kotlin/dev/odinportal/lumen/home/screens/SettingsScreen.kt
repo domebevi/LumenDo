@@ -37,7 +37,6 @@ import dev.odinportal.lumen.core.settings.HomeBackground
 import dev.odinportal.lumen.core.settings.TextSize
 import dev.odinportal.lumen.core.settings.TrailerCacheSize
 import dev.odinportal.lumen.core.settings.UiSettings
-import dev.odinportal.lumen.core.settings.UiSize
 import dev.odinportal.lumen.core.steam.SteamAccountManager
 import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.core.steam.SteamPlayerErrors
@@ -70,21 +69,9 @@ import dev.odinportal.lumen.home.ui.SettingsPanes
 import dev.odinportal.lumen.home.ui.isFocusable
 import dev.odinportal.lumen.home.ui.ChoicePickerState
 
-private fun UiSize.label(): String = when (this) {
-    UiSize.COMPACT -> "Compact"
-    UiSize.DEFAULT -> "Default"
-    UiSize.LARGE -> "Large"
-}
-
 private fun TextSize.label(): String = "${(multiplier * 100).toInt()}%"
 
 private fun HomeMode.label(): String = label
-
-private fun RefreshPolicy.label(): String = when (this) {
-    RefreshPolicy.DYNAMIC -> "Dynamic"
-    RefreshPolicy.ALWAYS_HIGH -> "Always 120 Hz"
-    RefreshPolicy.ALWAYS_LOW -> "Always 60 Hz"
-}
 
 /** LumenDo: rows now in the Connections panel (Steam, RetroAchievements, SteamGridDB, LumenGridDB) or gone (Game sources). */
 internal val IN_CONNECTIONS_PANEL = setOf(
@@ -465,13 +452,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     val connectionList = rememberConnections(controller)
     val items = listOfNotNull(
         SettingsItem.Choice(
-            key = "ui_size",
-            label = "UI size",
-            options = UiSize.entries.map { it.label() },
-            selected = settings.uiSize.ordinal,
-            onSelect = { i -> controller.updateSettings { it.copy(uiSize = UiSize.entries[i]) } },
-        ),
-        SettingsItem.Choice(
             key = "text_size",
             label = "Text size",
             options = TextSize.entries.map { it.label() },
@@ -536,7 +516,8 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         ),
         SettingsItem.Toggle(
             key = "oled_black",
-            label = "OLED black",
+            // LumenDo: one word (user, 2026-12-20)
+            label = "OLED",
             about = "Pure black behind the menus instead of the wallpaper.",
             checked = settings.oledBlack,
             onToggle = { on -> controller.updateSettings { it.copy(oledBlack = on) } },
@@ -566,13 +547,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             options = STICK_LIGHT_DELAYS.map { stickLightDelayLabel(it) },
             selected = STICK_LIGHT_DELAYS.indexOf(settings.stickLightWakeDelayMs).coerceAtLeast(0),
             onSelect = { i -> controller.updateSettings { it.copy(stickLightWakeDelayMs = STICK_LIGHT_DELAYS[i]) } },
-        ),
-        SettingsItem.Choice(
-            key = SettingsKeys.SOURCE_LOGOS,
-            label = "Tab logos",
-            options = listOf("Always", "With the name", "Hidden"),
-            selected = settings.sourceLogos.ordinal,
-            onSelect = { i -> controller.updateSettings { it.copy(sourceLogos = dev.odinportal.lumen.core.settings.SourceLogos.entries[i]) } },
         ),
         SettingsItem.Toggle(
             key = SettingsKeys.CLOCK_24_HOUR,
@@ -623,14 +597,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             options = BatterySaver.entries.map { it.label },
             selected = batterySaver.ordinal,
             onSelect = { i -> deps.preferences.setBatterySaver(BatterySaver.entries[i]) },
-        ),
-        SettingsItem.Choice(
-            key = "refresh_rate",
-            label = "Refresh rate",
-            about = "Dynamic drops to 60 Hz while LumenDo is still; games aren't affected.",
-            options = RefreshPolicy.entries.map { it.label() },
-            selected = refreshPolicy.ordinal,
-            onSelect = { i -> deps.preferences.setRefreshPolicy(RefreshPolicy.entries[i]) },
         ),
         // only on a handheld with a second screen (the AYN Thor) or with one plugged in
         SettingsItem.Toggle(
@@ -698,7 +664,8 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         // LumenDo: no Layout or Spotlight order rows, the Shelf is the only home (user, 2026-12-12)
         SettingsItem.Choice(
             key = SettingsKeys.COLLECTION_ORDER,
-            label = "Sort by",
+            // LumenDo: named like Tab order (user, 2026-12-20)
+            label = "Game order",
             options = CollectionOrder.entries.map { it.label },
             selected = collectionOrder.ordinal,
             onSelect = { i -> deps.preferences.setCollectionOrder(CollectionOrder.entries[i]) },
@@ -706,7 +673,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         SettingsItem.Action(
             key = SettingsKeys.TAB_ORDER,
             // LumenDo: the tabs' order, and which to hide (user, 2026-12-12)
-            label = "Tabs",
+            label = "Tab order",
             about = "Order and hide.",
             onActivate = { controller.navigate(Destination.TabOrder) },
             trailingText = if (tabOrder.isEmpty() && deps.preferences.hiddenTabs.value.isEmpty()) null else "Custom",
@@ -1675,7 +1642,6 @@ internal fun changedSettings(
     loadingScreen: Boolean = ShellPreferenceDefaults.LOADING_SCREEN,
 ): Set<String> = buildSet {
     val ui = UiSettings()
-    if (settings.uiSize != ui.uiSize) add("ui_size")
     if (settings.textSize != ui.textSize) add("text_size")
     if (settings.reducedMotion != ui.reducedMotion) add("reduced_motion")
     if (settings.oledBlack != ui.oledBlack) add("oled_black")
@@ -1683,7 +1649,6 @@ internal fun changedSettings(
     if (settings.batteryPercent != ui.batteryPercent) add("battery_percent")
     if (settings.topBarClock != ui.topBarClock) add(SettingsKeys.TOP_BAR_CLOCK)
     if (settings.topBarBattery != ui.topBarBattery) add(SettingsKeys.TOP_BAR_BATTERY)
-    if (settings.sourceLogos != ui.sourceLogos) add(SettingsKeys.SOURCE_LOGOS)
     if (settings.stickLightFade != ui.stickLightFade) add(SettingsKeys.STICK_LIGHT_FADE)
     if (settings.stickLightWakeDelayMs != ui.stickLightWakeDelayMs) add(SettingsKeys.STICK_LIGHT_DELAY)
     if (settings.parallax != ui.parallax) add(SettingsKeys.PARALLAX)
@@ -1705,7 +1670,6 @@ internal fun changedSettings(
     if (spotlightOrder != defaults.SPOTLIGHT_ORDER) add("spotlight_order")
     if (collectionOrder != defaults.COLLECTION_ORDER) add(SettingsKeys.COLLECTION_ORDER)
     if (batterySaver != defaults.BATTERY_SAVER) add("battery_saver")
-    if (refreshPolicy != defaults.REFRESH_POLICY) add("refresh_rate")
     if (homeMode != defaults.HOME_MODE) add("home_view")
     if (!askAtStart) add(SettingsKeys.WHO_AT_START)
     if (homeStartTab != defaults.HOME_START_TAB) add(SettingsKeys.HOME_START_TAB)

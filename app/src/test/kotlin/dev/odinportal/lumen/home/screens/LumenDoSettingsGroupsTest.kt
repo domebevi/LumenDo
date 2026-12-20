@@ -24,8 +24,10 @@ class LumenDoSettingsGroupsTest {
         val background = SETTINGS_LAYOUT.getValue(SettingsGroup.LOOK).single { it.title == "Background" }.keys
         assertEquals(listOf(SpotlightSettingsKeys.BACKGROUND_SHADE, "play_trailers", SpotlightSettingsKeys.TRAILER_DELAY), background.takeLast(3))
         for (key in listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS)) {
-            assertEquals(key, "Shelf", settingsSectionOf(key))
+            assertEquals(key, "Info", settingsSectionOf(key))
         }
+        // user, 2026-12-20: Theme, then Info, then Background
+        assertEquals(listOf("Theme", "Info", "Background"), SETTINGS_LAYOUT.getValue(SettingsGroup.LOOK).map { it.title })
         assertEquals(SettingsGroup.SOUND, settingsGroupOf(SettingsKeys.TRAILER_SOUND))
     }
 
@@ -131,7 +133,12 @@ class LumenDoSettingsGroupsTest {
         assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.ART_SERVER)))
         assertEquals(ConnectionSettingsKeys.ROMM, ConnectionKeys.row(ConnectionKeys.ROMM))
         assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.PROFILES))
-        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.SOURCE_LOGOS))
+        // user, 2026-12-20
+        assertEquals(SettingsGroup.ADVANCED, settingsGroupOf("use_as_home"))
+        assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.COLLECTIONS))
+        assertEquals("Collections", settingsSectionOf(SettingsKeys.COLLECTIONS))
+        val listed = SETTINGS_LAYOUT.values.flatten().flatMap { it.keys }
+        for (gone in listOf(SettingsKeys.SOURCE_LOGOS, "ui_size", "refresh_rate")) assertFalse(gone, gone in listed)
         assertEquals(SettingsGroup.ADVANCED, settingsGroupOf("back_up"))
     }
 

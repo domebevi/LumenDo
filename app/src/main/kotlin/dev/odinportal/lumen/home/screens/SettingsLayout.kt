@@ -46,8 +46,9 @@ class SettingsSection(val title: String?, val keys: List<String>)
 /** Where every Lumen setting lives: its group, and the section within it. A row not listed here goes under Advanced > More. */
 val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.START_UP to listOf(
-        SettingsSection("Home", listOf("use_as_home", SettingsKeys.TAB_ORDER, SettingsKeys.SOURCE_LOGOS, SettingsKeys.COLLECTION_ORDER)),
-        SettingsSection("Games shown", listOf(SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.COLLECTIONS)),
+        // LumenDo (user, 2026-12-20): Use LumenDo as home went to System, the collections to Platforms, Tab logos is gone
+        SettingsSection("Home", listOf(SettingsKeys.TAB_ORDER, SettingsKeys.COLLECTION_ORDER)),
+        SettingsSection("Games shown", listOf(SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES)),
         SettingsSection("Top bar", listOf(SettingsKeys.TOP_BAR_CLOCK, SettingsKeys.CLOCK_24_HOUR, SettingsKeys.TOP_BAR_BATTERY, "battery_percent")),
         SettingsSection("Profiles", listOf(SettingsKeys.PROFILES, SettingsKeys.PROFILE_EDIT, SettingsKeys.WHO_AT_START)),
         SettingsSection("Start-up", listOf(SettingsKeys.START_UP_ANIMATION, SettingsKeys.START_UP_SOUND)),
@@ -55,15 +56,16 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.LOOK to listOf(
         SettingsSection(
             "Theme",
-            listOf("theme", "oled_black", "ui_size", "refresh_rate", SettingsKeys.SECOND_SCREEN, SettingsKeys.PARALLAX, SettingsKeys.PARALLAX_STRENGTH, SettingsKeys.HINTS_AUTO_HIDE),
+            // LumenDo: no UI size or Refresh rate rows (user, 2026-12-20)
+            listOf("theme", "oled_black", SettingsKeys.SECOND_SCREEN, SettingsKeys.PARALLAX, SettingsKeys.PARALLAX_STRENGTH, SettingsKeys.HINTS_AUTO_HIDE),
         ),
+        // LumenDo: the Shelf is the only home (user, 2026-12-12); its rows are named Info, before Background (user, 2026-12-20)
+        SettingsSection("Info", listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS)),
         // LumenDo: the background's rows together, the shade and the trailers last (user, 2026-12-17)
         SettingsSection(
             "Background",
             listOf(SettingsKeys.BACKGROUND, "wallpaper_picture", "wallpapers_clear", "shuffle_wallpapers", SpotlightSettingsKeys.BACKGROUND_SHADE, "play_trailers", SpotlightSettingsKeys.TRAILER_DELAY),
         ),
-        // LumenDo: the Shelf is the only home (user, 2026-12-12)
-        SettingsSection("Shelf", listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS)),
     ),
     SettingsGroup.SOUND to listOf(
         SettingsSection("Music", listOf(SettingsKeys.TRAILER_SOUND, "music_volume", SettingsKeys.BACKGROUND_MUSIC)),
@@ -72,6 +74,8 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.GAMES to listOf(
         // LumenDo: a row for each system with an emulator installed (Custom emulators removed, user 2026-12-15)
         SettingsSection("Emulators", Emulation.systems.map { SettingsKeys.emulator(it.id) }),
+        // LumenDo: the collections under the platforms (user, 2026-12-20)
+        SettingsSection("Collections", listOf(SettingsKeys.COLLECTIONS)),
         SettingsSection("Launching", listOf("launch_cover")),
     ),
     // LumenDo: every folder Lumen reads; Game sources keeps the rest until Connections has it all
@@ -114,7 +118,8 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.ADVANCED to listOf(
         SettingsSection("Backups", listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore")),
         SettingsSection("System software", listOf("check_updates", "about")),
-        SettingsSection("Setup", listOf("setup_check", "usage_access", SettingsKeys.SYSTEM_STATUS)),
+        // LumenDo: Use LumenDo as home here (user, 2026-12-20)
+        SettingsSection("Setup", listOf("use_as_home", "setup_check", "usage_access", SettingsKeys.SYSTEM_STATUS)),
         SettingsSection("Power saving", listOf("battery_saver")),
         SettingsSection("Stick lights", listOf(SettingsKeys.STICK_LIGHT_FADE, SettingsKeys.STICK_LIGHT_DELAY)),
         SettingsSection("Help", listOf(SettingsKeys.REPORT_PROBLEM)),

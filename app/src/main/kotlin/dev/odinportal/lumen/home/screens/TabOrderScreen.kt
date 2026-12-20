@@ -132,7 +132,7 @@ fun TabOrderScreen(controller: ShellController, entry: BackStackEntry) {
         ),
     )
 
-    SettingsScreenFrame(title = "Tabs", items = items, focus = focus, listState = listState)
+    SettingsScreenFrame(title = "Tab order", items = items, focus = focus, listState = listState)
 }
 
 private const val RESET = "taborder:reset"
