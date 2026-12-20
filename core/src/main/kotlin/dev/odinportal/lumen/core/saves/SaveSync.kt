@@ -146,16 +146,18 @@ class SaveSync(
             return send(game, folder, record.paths, force = true).let { if (it == SaveSyncResult.SENT) SaveSyncResult.KEPT_LOCAL else it }
         }
         val current = readAll(folder, incoming.keys)
+        val paths = record.paths + incoming.keys
         if (current.isNotEmpty() && SaveBundle.hash(current) == SaveBundle.hash(incoming)) {
-            update(game.id) { it.copy(paths = it.paths + incoming.keys, hash = SaveBundle.hash(readAll(folder, it.paths + incoming.keys)), serverVersion = latest.updatedAt) }
+            val hash = SaveBundle.hash(readAll(folder, paths))
+            update(game.id) { it.copy(paths = paths, hash = hash, serverVersion = latest.updatedAt) }
             return SaveSyncResult.NOTHING
         }
         if (current.isNotEmpty()) keepBackup(game.id, "device", current)
         for ((path, bytes) in incoming) {
             if (!folder.write(path, bytes)) return SaveSyncResult.FAILED
         }
-        val paths = record.paths + incoming.keys
-        update(game.id) { it.copy(paths = paths, hash = SaveBundle.hash(readAll(folder, paths)), serverVersion = latest.updatedAt) }
+        val hash = SaveBundle.hash(readAll(folder, paths))
+        update(game.id) { it.copy(paths = paths, hash = hash, serverVersion = latest.updatedAt) }
         return SaveSyncResult.FETCHED
     }
 
