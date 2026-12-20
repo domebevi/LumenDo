@@ -347,7 +347,6 @@ class QuickPanelState(
         private set
     var reducedMotion: Boolean? by mutableStateOf(null)
         private set
-        private set
     var externalDisplay: ExternalDisplayInfo? by mutableStateOf(null)
         private set
     var secondScreen: Boolean? by mutableStateOf(null)
