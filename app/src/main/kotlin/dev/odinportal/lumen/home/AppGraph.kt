@@ -221,6 +221,15 @@ class AppGraph(private val app: Application) {
     val idleController: IdleController by lazy { IdleController(mainScope, SystemClock::uptimeMillis) }
     val folderPicker: ActivityFolderPicker = ActivityFolderPicker()
     val picturePicker: dev.odinportal.lumen.home.ActivityPicturePicker = dev.odinportal.lumen.home.ActivityPicturePicker()
+    /** LumenDo: each platform's logo, a picture or the RomM server's (user, 2026-12-20). */
+    val platformLogos: dev.odinportal.lumen.home.images.PlatformLogoStore by lazy {
+        dev.odinportal.lumen.home.images.PlatformLogoStore(
+            app,
+            java.io.File(app.filesDir, "platform_logos"),
+            UrlConnectionHttp(SteamMetadataRepository.userAgent(app)),
+            romm::platformLogoUrl,
+        )
+    }
     val backupFiles: ActivityBackupFiles by lazy { ActivityBackupFiles(app, mainScope) }
     val newsCatalog: NewsCatalog by lazy {
         NewsCatalog(
@@ -323,6 +332,7 @@ class AppGraph(private val app: Application) {
             profileStore = SharedPrefsProfileStore(app),
             collectionStore = dev.odinportal.lumen.home.shell.SharedPrefsCollectionStore(app),
             platformStore = dev.odinportal.lumen.home.shell.SharedPrefsCollectionStore(app, "lumen_platforms"),
+            platformLogos = platformLogos,
             romm = object : dev.odinportal.lumen.home.shell.RomMPort {
                 override val state = romm.state
                 override suspend fun connect(address: String, username: String, secret: String): String? =

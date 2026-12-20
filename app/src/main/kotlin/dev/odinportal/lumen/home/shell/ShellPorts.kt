@@ -829,6 +829,27 @@ interface RomMPort {
     fun setSendCovers(on: Boolean) = Unit
 }
 
+/**
+ * LumenDo (user, 2026-12-20): a logo per platform, from a picture on the device or the one the RomM server has; kept in
+ * LumenDo's own storage. Without one a platform keeps LumenDo's icon.
+ */
+interface PlatformLogos {
+    /** Each platform's logo (system id to a `file://` URI that changes with the picture). */
+    val logos: StateFlow<Map<String, String>>
+
+    /** [picture] (a `content://` URI the picker gave) kept as [system]'s logo; false when it isn't a picture. */
+    suspend fun fromPicture(system: String, picture: String): Boolean = false
+
+    /** The RomM server's logo for [system] kept as its logo; false when the server has none or can't be reached. */
+    suspend fun fromRomM(system: String): Boolean = false
+
+    suspend fun remove(system: String) {}
+}
+
+object NoPlatformLogos : PlatformLogos {
+    override val logos: StateFlow<Map<String, String>> = kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
+}
+
 object NoRomM : RomMPort {
     override val state = kotlinx.coroutines.flow.MutableStateFlow(dev.odinportal.lumen.core.romm.RomMState(loaded = true))
     override suspend fun connect(address: String, username: String, secret: String): String? = "RomM isn't available."

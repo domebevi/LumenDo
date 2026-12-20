@@ -143,6 +143,8 @@ class ShellDependencies(
     /** The player's own platforms ("PS4", "Switch ports"): tabs of their own on the home, a game in one at most. */
     val platformStore: CollectionStore = MemoryCollectionStore(),
     val romm: RomMPort = NoRomM,
+    /** LumenDo: each platform's logo (Settings > Platforms). */
+    val platformLogos: PlatformLogos = NoPlatformLogos,
     /** Selene's update check against the public repository's releases; null in tests. */
     val updates: dev.odinportal.lumen.home.update.UpdateCheck? = null,
     val updateInstaller: dev.odinportal.lumen.home.update.UpdateInstaller? = null,
@@ -323,6 +325,9 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             platforms.all.collect { list ->
                 dev.odinportal.lumen.home.screens.CustomPlatformNames.byGame = list.flatMap { p -> p.gameIds.map { it to p } }.toMap()
             }
+        }
+        deps.scope.launch {
+            deps.platformLogos.logos.collect { dev.odinportal.lumen.home.screens.PlatformLogoFiles.bySystem = it }
         }
     }
 
@@ -2844,6 +2849,30 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     /** LumenDo: whether each platform's folder is found by its name in the ROMs folder. */
     fun setAutoPlatformFolders(on: Boolean) {
         runLibraryAction("Couldn't change the folders") { deps.libraryActions.setAutoPlatformFolders(on) }
+    }
+
+    /** LumenDo: [system]'s logo from a picture the player picks (user, 2026-12-20). */
+    fun choosePlatformLogo(system: String) {
+        sounds.play(UiSound.CONFIRM)
+        val opened = deps.picturePicker.pickPicture { uri ->
+            deps.scope.launch {
+                if (deps.platformLogos.fromPicture(system, uri)) showNotice("Logo set", "", NoticeKind.DONE) else showNotice("Couldn't use the picture", "")
+            }
+        }
+        if (!opened) showNotice("No picture picker", "")
+    }
+
+    /** LumenDo: [system]'s logo from the RomM server. */
+    fun romMPlatformLogo(system: String) {
+        sounds.play(UiSound.CONFIRM)
+        deps.scope.launch {
+            if (deps.platformLogos.fromRomM(system)) showNotice("Logo set", "", NoticeKind.DONE) else showNotice("No logo on your RomM server", "")
+        }
+    }
+
+    fun removePlatformLogo(system: String) {
+        sounds.play(UiSound.CONFIRM)
+        deps.scope.launch { deps.platformLogos.remove(system) }
     }
 
     /** LumenDo: the Saves folder (a folder per system); the picker opens on it, else the ROMs folder (user, 2026-12-20). */

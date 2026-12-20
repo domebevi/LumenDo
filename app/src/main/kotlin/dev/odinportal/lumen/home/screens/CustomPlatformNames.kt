@@ -12,3 +12,8 @@ import dev.odinportal.lumen.home.shell.GameCollection
 object CustomPlatformNames {
     var byGame: Map<String, GameCollection> by mutableStateOf(emptyMap())
 }
+
+/** LumenDo: each platform's logo by system id ([dev.odinportal.lumen.home.shell.PlatformLogos]), for the Platform stats. */
+object PlatformLogoFiles {
+    var bySystem: Map<String, String> by mutableStateOf(emptyMap())
+}

@@ -346,6 +346,12 @@ class RomMLibrary(
         }
     }
 
+    /** LumenDo: the logo the server has for [systemId]'s platform (`url_logo`), or null (none, or no server). */
+    suspend fun platformLogoUrl(systemId: String): String? = withContext(Dispatchers.IO) {
+        val cfg = current() ?: return@withContext null
+        clientFor(cfg).platforms().firstOrNull { RomMApi.systemFor(it)?.id == systemId && it.logoUrl != null }?.logoUrl
+    }
+
     override suspend fun key(): String? = current()?.address
 
     override suspend fun bytes(url: String, maxBytes: Int): ByteArray? {

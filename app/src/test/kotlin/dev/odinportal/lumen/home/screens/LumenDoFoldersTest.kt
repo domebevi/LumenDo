@@ -59,6 +59,18 @@ class LumenDoFoldersTest {
     }
 
     @Test
+    fun aPlatformsLogoIsAPictureOrRomMsAndCanGoBackToLumenDosIcon() {
+        // user, 2026-12-20
+        fun keys(hasLogo: Boolean, romM: Boolean) = platformLogoItems(hasLogo, romM, {}, {}, {}).map { it.key }
+        assertEquals(listOf(PlatformKeys.LOGO), keys(hasLogo = false, romM = false))
+        assertEquals(listOf(PlatformKeys.LOGO, PlatformKeys.LOGO_ROMM, PlatformKeys.LOGO_REMOVE), keys(hasLogo = true, romM = true))
+        assertEquals("Yours", (platformLogoItems(true, false, {}, {}, {}).first() as SettingsItem.Action).trailingText)
+        assertEquals("LumenDo's", (platformLogoItems(false, false, {}, {}, {}).first() as SettingsItem.Action).trailingText)
+        assertTrue(dev.odinportal.lumen.home.images.platformLogoNameOk("ps2"))
+        assertFalse(dev.odinportal.lumen.home.images.platformLogoNameOk("../x"))
+    }
+
+    @Test
     fun thePlatformsListedAreThoseWithGamesAFolderOrAnEmulatorEachWithItsCount() {
         fun rom(id: String, system: String) = dev.odinportal.lumen.home.fakes.fakeGame(1).copy(
             id = id, launchExtras = mapOf(dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM to system),

@@ -26,6 +26,19 @@ class RomMTest {
     }
 
     @Test
+    fun aPlatformsLogoIsItsHttpsUrlLogo() {
+        // LumenDo (user, 2026-12-20): the platform's logo from the server, when it found one
+        val platforms = RomMApi.parsePlatforms(
+            """[{"id":1,"slug":"ngc","fs_slug":"gc","name":"GameCube","url_logo":"https://images.igdb.com/igdb/image/upload/t_1080p/pl7a.jpg"},
+               {"id":2,"slug":"ps2","fs_slug":"ps2","name":"PlayStation 2","url_logo":""},
+               {"id":3,"slug":"psx","fs_slug":"psx","name":"PlayStation","url_logo":null}]""",
+        )
+        assertEquals("https://images.igdb.com/igdb/image/upload/t_1080p/pl7a.jpg", platforms[0].logoUrl)
+        assertNull(platforms[1].logoUrl)
+        assertNull(platforms[2].logoUrl)
+    }
+
+    @Test
     fun aPageOfRomsAndAnOlderServersPlainListBothRead() {
         val (page, total) = RomMApi.parseRoms(
             """{"items":[{"id":11,"name":"uCity","fs_name":"uCity.gbc","fs_size_bytes":131072,"platform_id":1,"has_multiple_files":false},

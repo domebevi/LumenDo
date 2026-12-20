@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -343,11 +344,27 @@ internal fun sourceStat(caption: String, source: GameSource, packageName: String
         return Stat(caption, platform.name, logo = { SystemStatLogo(badge) })
     }
     val badge = if (source == GameSource.EMULATION) systemBadge(system) else null
+    // LumenDo: a platform with a logo of its own shows it (user, 2026-12-20)
+    val logo = if (source == GameSource.EMULATION && system != null) PlatformLogoFiles.bySystem[system] else null
+    if (system != null && logo != null) {
+        return Stat(caption, badge?.fullName ?: dev.odinportal.lumen.core.library.Emulation.system(system)?.name ?: system, logo = { PlatformStatLogo(logo) })
+    }
     return if (badge != null) {
         Stat(caption, badge.fullName, logo = { SystemStatLogo(badge) })
     } else {
         Stat(caption, source.label(), logo = { SourceStatLogo(source, packageName) })
     }
+}
+
+/** LumenDo: a platform's own logo, as tall as the stat's value line. */
+@Composable
+private fun PlatformStatLogo(model: String) {
+    dev.odinportal.lumen.home.ui.ArtImage(
+        model = model,
+        modifier = Modifier.height(STAT_LOGO_SU.su).widthIn(max = (STAT_LOGO_SU * 4).su),
+        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+        alignment = androidx.compose.ui.Alignment.CenterStart,
+    )
 }
 
 /** The stat's logo stands as tall as the stat's value line. */

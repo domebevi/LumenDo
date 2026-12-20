@@ -32,7 +32,16 @@ data class RomMConfig(val address: String, val username: String, val secret: Str
     override fun toString(): String = "RomMConfig($address, user=${username.isNotBlank()})"
 }
 
-data class RomMPlatform(val id: Int, val slug: String, val fsSlug: String, val name: String, val igdbSlug: String?, val romCount: Int)
+data class RomMPlatform(
+    val id: Int,
+    val slug: String,
+    val fsSlug: String,
+    val name: String,
+    val igdbSlug: String?,
+    val romCount: Int,
+    /** LumenDo: the platform's logo (`url_logo`, an IGDB picture the server found; read only), or null. */
+    val logoUrl: String? = null,
+)
 
 data class RomMRom(
     val id: Int,
@@ -175,6 +184,7 @@ object RomMApi {
                 name = o.optString("custom_name").takeIf { it.isNotBlank() && it != "null" } ?: o.optString("name"),
                 igdbSlug = o.optString("igdb_slug").takeIf { it.isNotBlank() && it != "null" },
                 romCount = o.optInt("rom_count", 0),
+                logoUrl = o.optString("url_logo").takeIf { it.startsWith("https://") },
             )
         }
     } catch (e: JSONException) {

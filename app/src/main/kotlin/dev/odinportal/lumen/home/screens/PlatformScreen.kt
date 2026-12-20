@@ -22,7 +22,7 @@ import dev.odinportal.lumen.home.ui.rememberSettingsRowSteps
 
 /**
  * LumenDo (user, 2026-12-20): Settings > Platforms, one page per platform with its games folder, its emulator, its
- * saves folder and its games. Platforms and Paths are one group.
+ * saves folder, its logo and its games. Platforms and Paths are one group.
  */
 object PlatformKeys {
     const val AUTO = "platforms:auto"
@@ -31,6 +31,9 @@ object PlatformKeys {
     const val EMULATOR = "platform:emulator"
     const val GAMES = "platform:games"
     const val SAVES = "platform:saves"
+    const val LOGO = "platform:logo"
+    const val LOGO_ROMM = "platform:logo_romm"
+    const val LOGO_REMOVE = "platform:logo_remove"
     const val SAVES_RESET = "platform:saves_reset"
 
     /** Settings > Platforms > Folders: the Saves folder and whether each platform's is found in it by name. */
@@ -115,6 +118,32 @@ internal fun platformSavesItems(
     )
 }
 
+/**
+ * A platform page's logo rows (user, 2026-12-20): a picture from the device; the RomM server's, when one is connected;
+ * back to LumenDo's icon, when it has one. SteamGridDB has no platform logos, only games'.
+ */
+internal fun platformLogoItems(hasLogo: Boolean, romM: Boolean, pick: () -> Unit, fromRomM: () -> Unit, remove: () -> Unit): List<SettingsItem> = listOfNotNull(
+    SettingsItem.Action(
+        key = PlatformKeys.LOGO,
+        label = "Logo",
+        about = "A picks a picture.",
+        onActivate = pick,
+        trailingText = if (hasLogo) "Yours" else "LumenDo's",
+    ),
+    SettingsItem.Action(
+        key = PlatformKeys.LOGO_ROMM,
+        label = "Logo from RomM",
+        onActivate = fromRomM,
+        chevron = false,
+    ).takeIf { romM },
+    SettingsItem.Action(
+        key = PlatformKeys.LOGO_REMOVE,
+        label = "Use LumenDo's icon",
+        onActivate = remove,
+        chevron = false,
+    ).takeIf { hasLogo },
+)
+
 /** The platforms Settings lists: those with games, a chosen folder or an emulator installed, in Lumen's order. */
 internal fun listedPlatforms(games: List<GameEntry>, folders: PlatformFolders, installed: Map<String, List<String>>): List<String> =
     Emulation.systems.map { it.id }.filter { id ->
@@ -163,6 +192,8 @@ fun PlatformScreen(controller: ShellController, entry: BackStackEntry, system: S
     val savesRoot by deps.libraryActions.savesFolder.collectAsStateWithLifecycle()
     val savesFound by produceState(emptyMap<String, String>(), savesRoot, saveFolders) { value = deps.libraryActions.saveFolderNames() }
     val packages = deps.libraryActions.installedEmulators(system)
+    val logos by deps.platformLogos.logos.collectAsStateWithLifecycle()
+    val romM by deps.romm.state.collectAsStateWithLifecycle()
     val name = Emulation.system(system)?.name ?: system
     val focus = rememberScreenFocus(entry)
     val colors = Lumen.colors
@@ -195,6 +226,13 @@ fun PlatformScreen(controller: ShellController, entry: BackStackEntry, system: S
             system, name, saveFolders, savesRoot, savesFound,
             pick = { controller.pickPlatformSavesFolder(system) },
             reset = { controller.clearPlatformSavesFolder(system) },
+        ).toTypedArray(),
+        *platformLogoItems(
+            hasLogo = system in logos,
+            romM = romM.address != null,
+            pick = { controller.choosePlatformLogo(system) },
+            fromRomM = { controller.romMPlatformLogo(system) },
+            remove = { controller.removePlatformLogo(system) },
         ).toTypedArray(),
         SettingsItem.Action(
             key = PlatformKeys.GAMES,
