@@ -48,7 +48,7 @@ class LumenDoFoldersTest {
         val gc = platformSavesItems("gc", "GameCube", auto.copy(chosen = mapOf("gc" to dolphin)), saves, found, {}, { reset = true })
         assertEquals(listOf(PlatformKeys.SAVES, PlatformKeys.SAVES_RESET), gc.map { it.key })
         assertEquals("SAVE/Dolphin/GC", (gc.first() as SettingsItem.Action).trailingText)
-        (gc.last() as SettingsItem.Action).onActivate()
+        (gc.last() as SettingsItem.Action).onActivate?.invoke()
         assertTrue(reset)
 
         val root = savesFolderItems(null, auto, {}, {})
