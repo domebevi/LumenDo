@@ -32,6 +32,9 @@ object PlatformKeys {
     const val GAMES = "platform:games"
     const val SAVES = "platform:saves"
     const val LOGO = "platform:logo"
+    const val SAVE_SYNC = "platform:save_sync"
+    const val SAVES_SEND = "platform:saves_send"
+    const val SAVES_GET = "platform:saves_get"
     const val LOGO_ROMM = "platform:logo_romm"
     const val LOGO_REMOVE = "platform:logo_remove"
     const val SAVES_RESET = "platform:saves_reset"
@@ -119,6 +122,31 @@ internal fun platformSavesItems(
 }
 
 /**
+ * A platform page's RomM saves rows (user, 2026-12-20): sync on or off, then (on) send every game's saves now, or take
+ * the server's now. Only with a RomM server and a saves folder.
+ */
+internal fun platformSaveSyncItems(on: Boolean, ready: Boolean, toggle: (Boolean) -> Unit, send: () -> Unit, get: () -> Unit): List<SettingsItem> {
+    if (!ready) return emptyList()
+    return listOfNotNull(
+        SettingsItem.Toggle(
+            key = PlatformKeys.SAVE_SYNC,
+            label = "Sync saves with RomM",
+            about = "Sent when a game closes, fetched before it starts when newer.",
+            checked = on,
+            onToggle = toggle,
+        ),
+        SettingsItem.Action(key = PlatformKeys.SAVES_SEND, label = "Send saves to RomM", onActivate = send, chevron = false).takeIf { on },
+        SettingsItem.Action(
+            key = PlatformKeys.SAVES_GET,
+            label = "Get saves from RomM",
+            about = "Your saves here are backed up first.",
+            onActivate = get,
+            chevron = false,
+        ).takeIf { on },
+    )
+}
+
+/**
  * A platform page's logo rows (user, 2026-12-20): a picture from the device; the RomM server's, when one is connected;
  * back to LumenDo's icon, when it has one. SteamGridDB has no platform logos, only games'.
  */
@@ -194,6 +222,7 @@ fun PlatformScreen(controller: ShellController, entry: BackStackEntry, system: S
     val packages = deps.libraryActions.installedEmulators(system)
     val logos by deps.platformLogos.logos.collectAsStateWithLifecycle()
     val romM by deps.romm.state.collectAsStateWithLifecycle()
+    val syncing by deps.saveSync.systems.collectAsStateWithLifecycle()
     val name = Emulation.system(system)?.name ?: system
     val focus = rememberScreenFocus(entry)
     val colors = Lumen.colors
@@ -226,6 +255,13 @@ fun PlatformScreen(controller: ShellController, entry: BackStackEntry, system: S
             system, name, saveFolders, savesRoot, savesFound,
             pick = { controller.pickPlatformSavesFolder(system) },
             reset = { controller.clearPlatformSavesFolder(system) },
+        ).toTypedArray(),
+        *platformSaveSyncItems(
+            on = system in syncing,
+            ready = romM.address != null && (saveFolders.chosen[system] != null || (saveFolders.auto && savesRoot != null)),
+            toggle = { controller.setSaveSync(system, it) },
+            send = { controller.sendPlatformSaves(system) },
+            get = { controller.getPlatformSaves(system) },
         ).toTypedArray(),
         *platformLogoItems(
             hasLogo = system in logos,

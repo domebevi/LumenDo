@@ -59,6 +59,15 @@ class LumenDoFoldersTest {
     }
 
     @Test
+    fun aPlatformsSavesSyncWithRomMOnlyWithAServerAndAFolder() {
+        // user, 2026-12-20
+        fun keys(on: Boolean, ready: Boolean) = platformSaveSyncItems(on, ready, {}, {}, {}).map { it.key }
+        assertEquals(emptyList<String>(), keys(on = true, ready = false))
+        assertEquals(listOf(PlatformKeys.SAVE_SYNC), keys(on = false, ready = true))
+        assertEquals(listOf(PlatformKeys.SAVE_SYNC, PlatformKeys.SAVES_SEND, PlatformKeys.SAVES_GET), keys(on = true, ready = true))
+    }
+
+    @Test
     fun aPlatformsLogoIsAPictureOrRomMsAndCanGoBackToLumenDosIcon() {
         // user, 2026-12-20
         fun keys(hasLogo: Boolean, romM: Boolean) = platformLogoItems(hasLogo, romM, {}, {}, {}).map { it.key }

@@ -46,7 +46,12 @@ downloads altogether, in Settings > Art and Downloads.
   that game's pictures as the automatic art does. The emulator (and RetroArch core) you pick for each system or game
   is kept as its package name, on the device and in your backups.
 - **Folders you pick** (LumenDo: the Roms and Saves folders, and a games or saves folder chosen for a platform) are
-  kept as Android folder permissions on the device. Nothing in the saves folders is read or sent yet.
+  kept as Android folder permissions on the device.
+- **Saves with RomM** (LumenDo, off until you turn it on for a platform in Settings > Platforms): when a game of that
+  platform closes, the files in its saves folder that changed while it ran go to your own RomM server as one zip
+  (`lumendo-saves.zip`); before it starts, newer ones from the server come back. What a download would replace is
+  zipped first into LumenDo's own storage (`save_backups`, the last 10 per game). Which files belong to which game is
+  kept on the device (`save-sync.json`).
 - **Platform logos** (LumenDo, Settings > Platforms): a picture you pick, or the logo your RomM server lists for the
   platform (fetched from IGDB's image host), is copied into LumenDo's own storage.
 - **Backups** you make in Settings > Folders are files you choose where to save. With Auto backup on (LumenDo), the

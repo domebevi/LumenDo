@@ -165,9 +165,23 @@ class AppGraph(private val app: Application) {
         )
     }
     val sessionTracker: RoomSessionTracker by lazy { RoomSessionTracker(database, UsageAccess.create(app)) }
+    /** LumenDo: each game's saves with the RomM server, for the platforms it is on for (user, 2026-12-20). */
+    val saveSync: dev.odinportal.lumen.core.saves.SaveSync by lazy {
+        dev.odinportal.lumen.core.saves.SaveSync(
+            stateFile = File(app.noBackupFilesDir, "save-sync.json"),
+            backups = File(app.filesDir, "save_backups"),
+            enabled = { system -> system in uiSettingsRepository.currentAppPreferences().saveSyncSystems },
+            folderFor = { system -> libraryRepository.savesLocation(system)?.let { dev.odinportal.lumen.core.saves.AndroidSavesFolder(app, it) } },
+            server = { romm.saveServer() },
+        )
+    }
+    /** The sessions, with the saves sent as a game ends. */
+    val sessions: dev.odinportal.lumen.core.session.SessionTracker by lazy {
+        dev.odinportal.lumen.core.saves.SaveSyncSessions(sessionTracker, saveSync, backgroundScope) { id -> libraryRepository.game(id) }
+    }
     /** The display Lumen is on (the Thor has two): where games open and whether the launch cover can show. */
     val lumenDisplay = dev.odinportal.lumen.home.display.LumenDisplay()
-    val gameLauncher: AndroidGameLauncher by lazy { AndroidGameLauncher(app, sessionTracker, launchDisplayId = lumenDisplay::gameDisplayId) }
+    val gameLauncher: AndroidGameLauncher by lazy { AndroidGameLauncher(app, sessions, launchDisplayId = lumenDisplay::gameDisplayId) }
     val uiSettingsRepository: DataStoreUiSettingsRepository by lazy { DataStoreUiSettingsRepository(app) }
     val uiSettings: StateFlow<UiSettings> by lazy {
         uiSettingsRepository.settings.stateIn(mainScope, SharingStarted.Eagerly, UiSettings())
@@ -313,7 +327,15 @@ class AppGraph(private val app: Application) {
             clock = SystemClock::uptimeMillis,
             launchCover = OverlayLaunchCover(app, uiSettings, privilegedGateway, gameOnMainDisplay = lumenDisplay::gameOnMainDisplay) { shellPreferences.swapConfirmBack.value },
             processes = AndroidGameProcesses(app, privilegedGateway),
-            sessionTracker = sessionTracker,
+            sessionTracker = sessions,
+            saveSync = object : dev.odinportal.lumen.home.shell.SaveSyncPort {
+                override val systems = uiSettingsRepository.appPreferences.map { it.saveSyncSystems }.stateIn(mainScope, SharingStarted.Eagerly, emptySet())
+                override suspend fun setOn(system: String, on: Boolean) = uiSettingsRepository.setSaveSync(system, on)
+                override suspend fun syncs(game: dev.odinportal.lumen.core.library.GameEntry) = saveSync.syncs(game)
+                override suspend fun beforeLaunch(game: dev.odinportal.lumen.core.library.GameEntry) = saveSync.beforeLaunch(game)
+                override suspend fun sendAll(system: String) = saveSync.sendAll(system, libraryRepository.games.value)
+                override suspend fun getAll(system: String) = saveSync.getAll(system, libraryRepository.games.value)
+            },
             activity = { gameIdFor -> sessionTracker.activity(java.time.LocalDate.now(), java.time.ZoneId.systemDefault(), gameIdFor) },
             closer = OverlayGameCloser(app, uiSettings),
             gamePause = gamePause,

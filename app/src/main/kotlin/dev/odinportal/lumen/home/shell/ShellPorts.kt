@@ -846,6 +846,28 @@ interface PlatformLogos {
     suspend fun remove(system: String) {}
 }
 
+/**
+ * LumenDo (user, 2026-12-20): each platform's saves kept in step with the RomM server
+ * ([dev.odinportal.lumen.core.saves.SaveSync]), for the platforms it is turned on for.
+ */
+interface SaveSyncPort {
+    val systems: StateFlow<Set<String>>
+    suspend fun setOn(system: String, on: Boolean) {}
+
+    /** Whether [game]'s saves are looked at before it starts. */
+    suspend fun syncs(game: dev.odinportal.lumen.core.library.GameEntry): Boolean = false
+    suspend fun beforeLaunch(game: dev.odinportal.lumen.core.library.GameEntry): dev.odinportal.lumen.core.saves.SaveSyncResult =
+        dev.odinportal.lumen.core.saves.SaveSyncResult.OFF
+
+    /** How many games' saves went, or came. */
+    suspend fun sendAll(system: String): Int = 0
+    suspend fun getAll(system: String): Int = 0
+}
+
+object NoSaveSync : SaveSyncPort {
+    override val systems: StateFlow<Set<String>> = kotlinx.coroutines.flow.MutableStateFlow(emptySet())
+}
+
 object NoPlatformLogos : PlatformLogos {
     override val logos: StateFlow<Map<String, String>> = kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
 }

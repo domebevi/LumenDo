@@ -39,6 +39,8 @@ data class AppPreferences(
     val savesTreeUri: String? = null,
     /** LumenDo: each platform's saves folder, found by name in [savesTreeUri] or chosen (Dolphin's own, say). */
     val saveFolders: dev.odinportal.lumen.core.library.PlatformFolders = dev.odinportal.lumen.core.library.PlatformFolders(),
+    /** LumenDo: the platforms whose saves sync with the RomM server (off until turned on). */
+    val saveSyncSystems: Set<String> = emptySet(),
 ) {
     /** Every folder read for ROMs: the ROMs folder first, then the others. */
     // LumenDo: one ROMs folder (More ROM folders removed, user 2026-12-17); folders added before are no longer read
@@ -115,6 +117,14 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
     suspend fun setSavesTreeUri(uri: String?) {
         store.edit { prefs ->
             if (uri == null) prefs.remove(Keys.SAVES_TREE_URI) else prefs[Keys.SAVES_TREE_URI] = uri
+        }
+    }
+
+    /** LumenDo: whether [system]'s saves sync with the RomM server. */
+    suspend fun setSaveSync(system: String, on: Boolean) {
+        store.edit { prefs ->
+            val now = prefs[Keys.SAVE_SYNC_SYSTEMS].orEmpty()
+            prefs[Keys.SAVE_SYNC_SYSTEMS] = if (on) now + system else now - system
         }
     }
 
@@ -285,6 +295,7 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
             chosen = dev.odinportal.lumen.core.library.PlatformFolders.decode(this[Keys.PLATFORM_ROMS_TREE_URIS]),
         ),
         savesTreeUri = this[Keys.SAVES_TREE_URI],
+        saveSyncSystems = this[Keys.SAVE_SYNC_SYSTEMS].orEmpty(),
         saveFolders = dev.odinportal.lumen.core.library.PlatformFolders(
             auto = this[Keys.AUTO_SAVE_FOLDERS] ?: true,
             chosen = dev.odinportal.lumen.core.library.PlatformFolders.decode(this[Keys.PLATFORM_SAVES_TREE_URIS]),
@@ -390,6 +401,7 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         val AUTO_PLATFORM_FOLDERS = booleanPreferencesKey("auto_platform_folders")
         val PLATFORM_ROMS_TREE_URIS = stringSetPreferencesKey("platform_roms_tree_uris")
         val SAVES_TREE_URI = stringPreferencesKey("saves_tree_uri")
+        val SAVE_SYNC_SYSTEMS = stringSetPreferencesKey("save_sync_systems")
         val AUTO_SAVE_FOLDERS = booleanPreferencesKey("auto_save_folders")
         val PLATFORM_SAVES_TREE_URIS = stringSetPreferencesKey("platform_saves_tree_uris")
         val LIBRARY_TREE_URI = stringPreferencesKey("library_tree_uri")

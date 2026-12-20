@@ -277,6 +277,22 @@ class AndroidLibraryRepository(
     /** LumenDo: the Saves folder's folders that stand for a system, by system id. */
     suspend fun saveFolderNames(): Map<String, String> = systemFoldersIn(settings.currentAppPreferences().savesTreeUri)
 
+    /**
+     * LumenDo: where [system]'s saves are: its chosen folder; else, with save folders found by name, the one named for it
+     * in the Saves folder (made, named by its id, when there is none); else null.
+     */
+    suspend fun savesLocation(system: String): Uri? = withContext(ioDispatcher) {
+        val prefs = settings.currentAppPreferences()
+        prefs.saveFolders.chosen[system]?.let { return@withContext Uri.parse(it) }
+        val root = prefs.savesTreeUri?.takeIf { prefs.saveFolders.auto }?.let(Uri::parse) ?: return@withContext null
+        runCatching {
+            val tree = SafTree(context, root)
+            val id = tree.children(tree.rootId, "saves").firstOrNull { it.isDirectory && Emulation.systemForFolder(it.name)?.id == system }?.id
+                ?: createFolder(tree, system)
+            id?.let { SafLocation.folderInside(root, it) }
+        }.getOrNull()
+    }
+
     private suspend fun systemFoldersIn(root: String?): Map<String, String> = withContext(ioDispatcher) {
         root ?: return@withContext emptyMap()
         runCatching {

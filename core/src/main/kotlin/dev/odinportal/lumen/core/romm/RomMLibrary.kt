@@ -346,6 +346,29 @@ class RomMLibrary(
         }
     }
 
+    /** LumenDo: the server's side of the saves ([dev.odinportal.lumen.core.saves.SaveSync]); null with no server. */
+    suspend fun saveServer(): dev.odinportal.lumen.core.saves.SaveServer? {
+        val cfg = current() ?: return null
+        val client = clientFor(cfg)
+        return object : dev.odinportal.lumen.core.saves.SaveServer {
+            override suspend fun romId(game: dev.odinportal.lumen.core.library.GameEntry): Int? = withContext(Dispatchers.IO) { romIdOf(cfg, game.launchExtras) }
+
+            override suspend fun latest(romId: Int): RomMSave? = withContext(Dispatchers.IO) {
+                client.saves(romId)
+                    .filter { it.emulator == dev.odinportal.lumen.core.saves.SaveBundle.EMULATOR && it.fileName == dev.odinportal.lumen.core.saves.SaveBundle.FILE_NAME }
+                    .maxByOrNull { it.updatedAt }
+            }
+
+            override suspend fun send(romId: Int, bundle: ByteArray): RomMSave = withContext(Dispatchers.IO) {
+                client.uploadSave(romId, dev.odinportal.lumen.core.saves.SaveBundle.EMULATOR, dev.odinportal.lumen.core.saves.SaveBundle.FILE_NAME, bundle)
+            }
+
+            override suspend fun fetch(save: RomMSave): ByteArray = withContext(Dispatchers.IO) {
+                client.saveContent(save.id, dev.odinportal.lumen.core.saves.SaveBundle.MAX_BYTES)
+            }
+        }
+    }
+
     /** LumenDo: the logo the server has for [systemId]'s platform (`url_logo`), or null (none, or no server). */
     suspend fun platformLogoUrl(systemId: String): String? = withContext(Dispatchers.IO) {
         val cfg = current() ?: return@withContext null

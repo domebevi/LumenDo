@@ -145,6 +145,8 @@ class ShellDependencies(
     val romm: RomMPort = NoRomM,
     /** LumenDo: each platform's logo (Settings > Platforms). */
     val platformLogos: PlatformLogos = NoPlatformLogos,
+    /** LumenDo: the platforms' saves with the RomM server. */
+    val saveSync: SaveSyncPort = NoSaveSync,
     /** Selene's update check against the public repository's releases; null in tests. */
     val updates: dev.odinportal.lumen.home.update.UpdateCheck? = null,
     val updateInstaller: dev.odinportal.lumen.home.update.UpdateInstaller? = null,
@@ -1369,6 +1371,34 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
     /** Starts [game] behind the loading screen; [resume] uses the intent that brings back the game's task if it has one. */
     private fun play(game: GameEntry, resume: Boolean) {
+        // LumenDo: a fresh start of a game whose saves sync first takes the server's when newer (user, 2026-12-20)
+        val system = game.launchExtras[dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM]
+        if (!resume && game.id.startsWith("rom:") && system != null && system in deps.saveSync.systems.value) {
+            if (fetchingSavesFor != null) return
+            fetchingSavesFor = game.id
+            deps.scope.launch {
+                try {
+                    if (deps.saveSync.syncs(game)) {
+                        when (withTimeoutOrNull(SAVE_FETCH_MILLIS) { deps.saveSync.beforeLaunch(game) }) {
+                            dev.odinportal.lumen.core.saves.SaveSyncResult.FETCHED -> showNotice(game.title, "Saves from RomM", NoticeKind.DONE)
+                            dev.odinportal.lumen.core.saves.SaveSyncResult.KEPT_LOCAL -> showNotice(game.title, "Kept this device's saves", NoticeKind.INFO)
+                            else -> Unit
+                        }
+                    }
+                } finally {
+                    fetchingSavesFor = null
+                }
+                playNow(game, resume)
+            }
+            return
+        }
+        playNow(game, resume)
+    }
+
+    /** LumenDo: the game whose saves are being fetched before it starts; a second Play meanwhile does nothing. */
+    private var fetchingSavesFor: String? = null
+
+    private fun playNow(game: GameEntry, resume: Boolean) {
         sounds.play(UiSound.GAME_STARTING)
         holdMusicForLaunch = true
         trailers.setResumed(false)
@@ -2851,6 +2881,31 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         runLibraryAction("Couldn't change the folders") { deps.libraryActions.setAutoPlatformFolders(on) }
     }
 
+    /** LumenDo: whether [system]'s saves sync with the RomM server (user, 2026-12-20). */
+    fun setSaveSync(system: String, on: Boolean) {
+        deps.scope.launch { deps.saveSync.setOn(system, on) }
+    }
+
+    /** LumenDo: every game of [system] with saves here sends them to the RomM server now. */
+    fun sendPlatformSaves(system: String) {
+        sounds.play(UiSound.CONFIRM)
+        showNotice("Sending saves", "", NoticeKind.INFO)
+        deps.scope.launch {
+            val sent = deps.saveSync.sendAll(system)
+            showNotice(if (sent == 0) "No saves sent" else "Saves sent", if (sent == 0) "" else "$sent ${if (sent == 1) "game" else "games"}", NoticeKind.DONE)
+        }
+    }
+
+    /** LumenDo: every game of [system] takes the RomM server's saves now (this device's are backed up first). */
+    fun getPlatformSaves(system: String) {
+        sounds.play(UiSound.CONFIRM)
+        showNotice("Getting saves", "", NoticeKind.INFO)
+        deps.scope.launch {
+            val got = deps.saveSync.getAll(system)
+            showNotice(if (got == 0) "No new saves" else "Saves from RomM", if (got == 0) "" else "$got ${if (got == 1) "game" else "games"}", NoticeKind.DONE)
+        }
+    }
+
     /** LumenDo: [system]'s logo from a picture the player picks (user, 2026-12-20). */
     fun choosePlatformLogo(system: String) {
         sounds.play(UiSound.CONFIRM)
@@ -3185,6 +3240,9 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
         /** A privileged look slower than this tells nothing (Shizuku still connecting, a busy system). */
         private const val PRIVILEGED_LOOK_MILLIS = 1_500L
+
+        /** LumenDo: how long a start waits for the server's saves before the game starts anyway. */
+        private const val SAVE_FETCH_MILLIS = 15_000L
 
         /** How long Switch to waits for Lumen to come forward before it goes ahead anyway. */
         private const val PANEL_SWITCH_FRONT_WAIT_MILLIS = 3_000L
