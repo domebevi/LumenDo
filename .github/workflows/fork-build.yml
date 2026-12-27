@@ -76,6 +76,8 @@ jobs:
           ./gradlew :app:assembleFork -PlumenDoBuild=${{ github.run_number }} --console=plain
           mkdir -p out
           cp app/build/outputs/apk/fork/*.apk "out/LumenDo-${{ github.run_number }}.apk"
+          # the controller seat's program must be in it (it is started by its path)
+          unzip -l out/*.apk | grep lib/arm64-v8a/liblumenseat.so
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
