@@ -225,6 +225,11 @@ interface QuickLumen {
     fun gameProfile(): Boolean? = null
     fun setGameProfile(on: Boolean, current: TuningProfile) = Unit
 
+    /** LumenDo: whether an external controller plays as the built-in controls; null where it can't (no root). */
+    fun controllerSeat(): Boolean? = null
+    fun setControllerSeat(on: Boolean) = Unit
+    fun controllerSeatState(): SeatState = SeatState.Idle
+
     /** A tuning row changed: a profile in force follows it. */
     fun tuningChanged(current: TuningProfile) = Unit
 
@@ -277,7 +282,7 @@ enum class QuickTab { GAME, SETTINGS, PERFORMANCE, BATTERY, APPEARANCE, EXTERNAL
 /** The panel's items, in their order on screen. */
 enum class QuickItem {
     // The game (LumenDo)
-    RESUME_GAME, GO_TO_LUMEN, EMULATOR_MENU, CLOSE_GAME,
+    RESUME_GAME, GO_TO_LUMEN, EMULATOR_MENU, CONTROLLER_SEAT, CLOSE_GAME,
 
     // Settings
     SWITCH_GAME, VOLUME, MONO_AUDIO, WIFI, BLUETOOTH, DO_NOT_DISTURB, SCREENSHOT, SLEEP,
@@ -376,6 +381,10 @@ class QuickPanelState(
     var perfOverlay: Int? by mutableStateOf(null)
         private set
     var gameProfile: Boolean? by mutableStateOf(null)
+        private set
+    var controllerSeat: Boolean? by mutableStateOf(null)
+        private set
+    var seatState: SeatState by mutableStateOf(SeatState.Idle)
         private set
 
     /** The pages there are: each device page only with something to set on it (Battery with root, for its gauge). */
@@ -498,6 +507,11 @@ class QuickPanelState(
         if (armed != null && clock() - armedAt > CONFIRM_MS) armed = null
     }
 
+    /** LumenDo: which controller has the seat now (called every half second while the panel shows). */
+    fun refreshSeat() {
+        seatState = if (controllerSeat == true) lumen.controllerSeatState() else SeatState.Idle
+    }
+
     /** Lumen's own values (Appearance, External display, Notifications, Power), read again after each change. */
     private fun readLumen() {
         homeLayout = lumen.homeLayout()
@@ -513,6 +527,8 @@ class QuickPanelState(
         hasPulse = lumen.hasPulse()
         perfOverlay = lumen.perfOverlay()
         gameProfile = lumen.gameProfile()
+        controllerSeat = lumen.controllerSeat()
+        refreshSeat()
     }
 
     private fun rowsOf(page: QuickTab): List<List<QuickItem>> = buildList {
@@ -522,6 +538,7 @@ class QuickPanelState(
                 add(QuickItem.RESUME_GAME)
                 add(QuickItem.GO_TO_LUMEN)
                 if (menu.emulator) add(QuickItem.EMULATOR_MENU)
+                if (hasRoot && controllerSeat != null) add(QuickItem.CONTROLLER_SEAT)
                 add(QuickItem.CLOSE_GAME)
             }
             QuickTab.SETTINGS -> {
@@ -542,7 +559,8 @@ class QuickPanelState(
                 if (hasRoot && wifi != null) add(QuickItem.WIFI)
                 if (hasRoot && bluetooth != null) add(QuickItem.BLUETOOTH)
                 if (airplane != null) add(QuickItem.AIRPLANE_MODE)
-                // Controller
+                // Controller (the seat is on the Game page while there is one)
+                if (hasRoot && controllerSeat != null && actions.gameMenu() == null) add(QuickItem.CONTROLLER_SEAT)
                 if (device?.vibration != null) add(QuickItem.VIBRATION)
                 if (haptics != null) add(QuickItem.HAPTICS)
                 if (device?.controllerLayout != null) add(QuickItem.CONTROLLER_LAYOUT)
@@ -786,6 +804,10 @@ class QuickPanelState(
             QuickItem.GO_TO_LUMEN -> actions.goToLumen()
             QuickItem.EMULATOR_MENU -> actions.emulatorMenu()
             QuickItem.CLOSE_GAME -> confirmed(item) { actions.closeGame() }
+            QuickItem.CONTROLLER_SEAT -> {
+                lumen.setControllerSeat(controllerSeat != true)
+                readLumen()
+            }
             QuickItem.SWITCH_GAME -> switchTargets.getOrNull(switchIndex)?.let { actions.switchTo(it.gameId) }
             QuickItem.BRIGHTNESS -> if (!canSetBrightness && controls.openBrightnessAccess()) actions.close()
             QuickItem.AUTO_BRIGHTNESS -> if (canSetBrightness) {

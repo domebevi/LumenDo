@@ -64,6 +64,7 @@ class PServerGateway internal constructor(
     private val bounded: BoundedCaller,
     private val ownPackage: String,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val seatPaths: ControllerSeatCommand.Paths? = null,
 ) : PrivilegedGateway {
 
     constructor(context: Context) : this(
@@ -73,6 +74,10 @@ class PServerGateway internal constructor(
         worker = Executors.newSingleThreadExecutor(daemonThreads("lumen-pserver-probe")),
         bounded = BoundedCaller("lumen-pserver-call", CALL_TIMEOUT_MILLIS),
         ownPackage = context.applicationContext.packageName,
+        seatPaths = ControllerSeatCommand.Paths(
+            libraries = context.applicationInfo.nativeLibraryDir,
+            folder = context.applicationContext.filesDir.path + "/" + PrivilegedGateway.SEAT_FOLDER,
+        ),
     )
 
     private val lock = Any()
@@ -158,6 +163,9 @@ class PServerGateway internal constructor(
     override suspend fun setFanMode(mode: Int): Boolean = DeviceQuickSettings.ok(execRaw(PServerExecCommand.fanMode(mode)))
 
     override suspend fun setVibration(tenths: Int): Boolean = DeviceQuickSettings.ok(execRaw(PServerExecCommand.vibration(tenths)))
+
+    override suspend fun startControllerSeat(): Boolean =
+        ControllerSeatCommand.started(execRaw(seatPaths?.let { PServerExecCommand.controllerSeat(it, android.os.Process.myPid()) }))
 
     override suspend fun grantQuickSettings(): Boolean = DeviceQuickSettings.ok(execRaw(PServerExecCommand.grantQuickSettings(ownPackage)))
 

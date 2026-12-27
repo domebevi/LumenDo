@@ -27,6 +27,7 @@ internal class PServerExecCommand private constructor(val text: String) {
         fun taskOf(packageName: String) = PServerExecCommand(AppTaskLookup.command(packageName))
         fun gameNativeContainer() = PServerExecCommand(GameNativeContainer.COMMAND)
         fun freeze(uid: String, freeze: Boolean) = PServerExecCommand(AppCgroupFreeze.freezeCommand(uid, freeze))
+        fun controllerSeat(paths: ControllerSeatCommand.Paths, pid: Int) = ControllerSeatCommand.start(paths, pid)?.let(::PServerExecCommand)
         fun setHomeProtection(on: Boolean) = PServerExecCommand(HomeButtonProtection.setCommand(on))
         fun readHomeProtection() = PServerExecCommand(HomeButtonProtection.readCommand())
         fun radio(radio: QuickRadio, on: Boolean) = PServerExecCommand(DeviceQuickSettings.radioCommand(radio, on))

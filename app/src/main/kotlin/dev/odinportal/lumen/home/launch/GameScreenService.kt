@@ -179,6 +179,7 @@ class GameScreenService : AccessibilityService() {
             lumen = AndroidQuickLumen(
                 this,
                 profiles = gameProfiles,
+                seat = controllerSeat,
                 graph.mainScope,
                 graph.shellPreferences,
                 graph.uiSettings,
@@ -297,6 +298,8 @@ class GameScreenService : AccessibilityService() {
             connected = null
             connectedState.value = false
             gamePause.serviceWatching = false
+            // nobody is left to say when the game ends
+            controllerSeat.gameOpen(false)
         }
         super.onDestroy()
     }
@@ -454,6 +457,7 @@ class GameScreenService : AccessibilityService() {
     private fun updatePauseKeys() {
         val game = gamePause.game
         val paused = gamePause.paused.value
+        controllerSeat.gameOpen(game != null)
         if (!paused) lumenSeenWhilePaused = false
         if (game != null) {
             val top = currentTop()
@@ -529,6 +533,17 @@ class GameScreenService : AccessibilityService() {
     internal fun currentTop(): String? = FrontApp.of(frontPackage, packageName, ::topAppPackage)
 
     private val perfOverlay: PerfOverlay by lazy { PerfOverlay(this, LumenApp.graph(this).mainScope, LumenApp.graph(this).uiSettings, quickRoot) { quickPanel.isShown } }
+
+    /** LumenDo: an external controller in the built-in controls' seat while a game is open. */
+    private val controllerSeat: ControllerSeat by lazy {
+        val graph = LumenApp.graph(this)
+        ControllerSeat(
+            getSharedPreferences(ControllerSeat.PREFS, MODE_PRIVATE),
+            graph.mainScope,
+            graph.privilegedGateway,
+            java.io.File(applicationContext.filesDir, dev.odinportal.lumen.privileged.PrivilegedGateway.SEAT_FOLDER),
+        )
+    }
 
     private val gameProfiles: GameProfiles by lazy {
         val graph = LumenApp.graph(this)

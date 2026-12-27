@@ -62,6 +62,7 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
 | Art riscaricate quando cambia `updated_at` della ROM su RomM | `changedOnServer`, `ServerVersions` |
 | Tetto delle art portato a 4 GB | `ArtMath.STORAGE_CAP_BYTES` |
 | **Menù in gioco su Indietro** (27/12): in un emulatore Indietro apre la pagina Game del pannello rapido (Resume, Go to LumenDo, Emulator menu, Close game con seconda A). Le altre schermate dell'emulatore tengono il loro Indietro. Close game è l'Arresto forzato di Android | `launch/GameKeys.kt`, `QuickPanel.kt` (`GameMenu`), `EmulatorScreens.kt`, test `LumenDoGameMenuTest` |
+| **Controller as Player 1** (27/12, da provare sul dispositivo): spento di default, si accende dal menù in gioco o dal pannello rapido (serve PServer). Con un gioco aperto, il primo controller esterno viene preso in esclusiva (EVIOCGRAB) e ripetuto sul nodo dei controlli integrati, usando i key layout `.kl` di Android. Il firmware AYN ripresenta ogni controller esterno come gemello `2020:0111` con lo stesso nome e toglie il nodo originale; i controlli integrati sono `2020:0112` in modalità Xbox. Niente vibrazione sul controller esterno. Un solo posto: i posti 2-4 (uinput) sono da fare | `privileged/src/main/cpp/seat.c`, `seat_map.c`, `ControllerSeatCommand.kt`, `launch/ControllerSeat.kt`, test `seat_map_test.c`, `LumenDoControllerSeatTest`, `ControllerSeatCommandTest` |
 | CI del fork, firma stabile, release, README | `.github/workflows/fork-build.yml`, `README.md` |
 
 ## Cose verificate (da non riscoprire)

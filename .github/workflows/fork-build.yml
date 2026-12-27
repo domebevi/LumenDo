@@ -46,7 +46,14 @@ jobs:
       - name: Core unit tests
         id: tests
         continue-on-error: true
-        run: ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest --tests '*ShelfFrameTest' --tests '*ShelfDetailsTrailerTest' --tests '*HomeLayoutPreferenceTest' --tests '*LumenDoTabsAndTrophiesTest' --tests '*LumenDoSettingsGroupsTest' --tests '*LumenDoCollectionTabsTest' --tests '*LumenDoFoldersTest' --tests '*LumenDoAutoBackupTest' --tests '*LumenDoHomeButtonsTest' --tests '*LumenDoSmoothTabsTest' --tests '*ArtPrefetchTest' --tests '*EmulatorAndEsDeTest' --tests '*LaunchRecoveryTest' --tests '*LumenDoUpdatesTest' --tests '*LumenUpdatesTest' --tests '*LumenDoGameMenuTest' --tests '*GameKeysTest' --tests '*GamePauseTest' --tests '*OverlayQuickPanelTest' --continue --console=plain
+        run: ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest --tests '*ShelfFrameTest' --tests '*ShelfDetailsTrailerTest' --tests '*HomeLayoutPreferenceTest' --tests '*LumenDoTabsAndTrophiesTest' --tests '*LumenDoSettingsGroupsTest' --tests '*LumenDoCollectionTabsTest' --tests '*LumenDoFoldersTest' --tests '*LumenDoAutoBackupTest' --tests '*LumenDoHomeButtonsTest' --tests '*LumenDoSmoothTabsTest' --tests '*ArtPrefetchTest' --tests '*EmulatorAndEsDeTest' --tests '*LaunchRecoveryTest' --tests '*LumenDoUpdatesTest' --tests '*LumenUpdatesTest' --tests '*LumenDoGameMenuTest' --tests '*GameKeysTest' --tests '*GamePauseTest' --tests '*OverlayQuickPanelTest' --tests '*LumenDoControllerSeatTest' :privileged:testDebugUnitTest --tests '*ControllerSeatCommandTest' --continue --console=plain
+
+      # the controller seat's button and stick mapping, on the build machine; its failures are annotations of their own
+      - name: Controller seat test
+        run: |
+          cd privileged
+          cc -std=gnu11 -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc/main/cpp src/test/cpp/seat_map_test.c src/main/cpp/seat_map.c -o /tmp/seat-test
+          /tmp/seat-test
 
       # each failed test as an annotation on the run, readable without opening the log
       - name: Report failed tests

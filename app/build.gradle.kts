@@ -96,6 +96,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // LumenDo: the controller seat is a program, unpacked at install so it can be run
+    packaging {
+        jniLibs.useLegacyPackaging = true
+    }
+
     androidResources {
         noCompress += listOf("wav", "ogg")
     }

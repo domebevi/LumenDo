@@ -123,6 +123,12 @@ interface PrivilegedGateway {
     suspend fun setFanMode(mode: Int): Boolean = false
     suspend fun setVibration(tenths: Int): Boolean = false
 
+    /**
+     * LumenDo: starts the controller seat (an external controller plays as the built-in controls). It watches
+     * [SEAT_FOLDER] in Lumen's files: it runs while `on` is there and Lumen lives, and writes `state`.
+     */
+    suspend fun startControllerSeat(): Boolean = false
+
     /** Allows Lumen itself (only its own package) to change system settings and Do Not Disturb, so Quick settings needs no Allow. */
     suspend fun grantQuickSettings(): Boolean = false
 
@@ -149,4 +155,8 @@ interface PrivilegedGateway {
 
     /** Asks for the permission freezing needs (Shizuku's prompt), when that is what [freezeApp] lacked. */
     fun requestAppFreezePermission() = requestPermission()
+
+    companion object {
+        const val SEAT_FOLDER = "seat"
+    }
 }

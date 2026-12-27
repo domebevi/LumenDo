@@ -169,6 +169,8 @@ class CompositeGateway internal constructor(
 
     override suspend fun setVibration(tenths: Int): Boolean = rootOrNull()?.setVibration(tenths) == true
 
+    override suspend fun startControllerSeat(): Boolean = rootOrNull()?.startControllerSeat() == true
+
     override suspend fun grantQuickSettings(): Boolean = rootOrNull()?.grantQuickSettings() == true
 
     /** PServer when it is the active, connected backend (the only one that may write a non-public setting). */

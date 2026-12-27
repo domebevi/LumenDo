@@ -221,6 +221,7 @@ internal class OverlayQuickPanel(
             launch {
                 while (isActive) {
                     state.expireArm()
+                    state.refreshSeat()
                     delay(ARM_CHECK_MS)
                 }
             }

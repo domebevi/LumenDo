@@ -27,6 +27,8 @@ internal class AndroidQuickLumen(
     private val context: Context,
     /** The running game's performance profile; null where there are none. */
     private val profiles: GameProfiles? = null,
+    /** LumenDo: the controller seat; null where there is none. */
+    private val seat: ControllerSeat? = null,
     private val scope: CoroutineScope,
     private val shell: ShellPreferences,
     private val ui: StateFlow<UiSettings>,
@@ -142,6 +144,12 @@ internal class AndroidQuickLumen(
     override fun tuningChanged(current: TuningProfile) {
         profiles?.tuningChanged(current)
     }
+
+    override fun controllerSeat(): Boolean? = seat?.enabled
+    override fun setControllerSeat(on: Boolean) {
+        seat?.setEnabled(on)
+    }
+    override fun controllerSeatState(): SeatState = seat?.state ?: SeatState.Idle
 
     override fun perfOverlay(): Int = settings.perfOverlay
     override fun setPerfOverlay(level: Int) = update { it.copy(perfOverlay = level.coerceIn(0, 4)) }

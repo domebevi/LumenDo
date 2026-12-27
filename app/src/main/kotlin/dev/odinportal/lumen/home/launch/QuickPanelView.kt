@@ -981,6 +981,17 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
     QuickItem.RESUME_GAME -> RowLook(LumenIcon.PLAY, "Resume")
     QuickItem.GO_TO_LUMEN -> RowLook(LumenIcon.HOME, "Go to LumenDo")
     QuickItem.EMULATOR_MENU -> RowLook(LumenIcon.EMULATION, "Emulator menu")
+    QuickItem.CONTROLLER_SEAT -> RowLook(
+        LumenIcon.EMULATION,
+        "Controller as Player 1",
+        switchOn = state.controllerSeat == true,
+        why = when (val seat = state.seatState) {
+            is SeatState.Seated -> "${seat.controller} plays as the built-in controls."
+            is SeatState.Unknown -> "${seat.controller} isn't supported and stays as it is."
+            is SeatState.Failed -> "It couldn't start (${seat.reason})."
+            SeatState.Idle -> "In games, an external controller plays as the built-in controls."
+        },
+    )
     QuickItem.CLOSE_GAME -> RowLook(
         LumenIcon.CLOSE,
         if (state.armed == item) "Press A again to close" else "Close game",
@@ -1109,7 +1120,7 @@ internal fun sectionOf(item: QuickItem): String = when (item) {
     -> "DISPLAY"
     QuickItem.WIFI, QuickItem.BLUETOOTH, QuickItem.AIRPLANE_MODE -> "CONNECTIONS"
     QuickItem.PERFORMANCE_MODE, QuickItem.FAN -> "PERFORMANCE"
-    QuickItem.VIBRATION, QuickItem.HAPTICS, QuickItem.CONTROLLER_LAYOUT, QuickItem.TRIGGERS, QuickItem.GAMEPAD_MOUSE -> "CONTROLLER"
+    QuickItem.CONTROLLER_SEAT, QuickItem.VIBRATION, QuickItem.HAPTICS, QuickItem.CONTROLLER_LAYOUT, QuickItem.TRIGGERS, QuickItem.GAMEPAD_MOUSE -> "CONTROLLER"
     QuickItem.STICK_LIGHTS, QuickItem.LIGHT_COLOR, QuickItem.LIGHT_BRIGHTNESS -> "LIGHTS"
     QuickItem.BYPASS_CHARGING, QuickItem.CHARGE_LIMIT, QuickItem.CHARGING_SPEED -> "BATTERY"
     else -> "SYSTEM"
