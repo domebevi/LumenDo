@@ -74,10 +74,10 @@ class PServerGateway internal constructor(
         worker = Executors.newSingleThreadExecutor(daemonThreads("lumen-pserver-probe")),
         bounded = BoundedCaller("lumen-pserver-call", CALL_TIMEOUT_MILLIS),
         ownPackage = context.applicationContext.packageName,
-        seatPaths = ControllerSeatCommand.Paths(
-            libraries = context.applicationInfo.nativeLibraryDir,
-            folder = context.applicationContext.filesDir.path + "/" + PrivilegedGateway.SEAT_FOLDER,
-        ),
+        // null where Android unpacked no programs (tests)
+        seatPaths = context.applicationInfo.nativeLibraryDir?.let { libraries ->
+            ControllerSeatCommand.Paths(libraries, context.applicationContext.filesDir.path + "/" + PrivilegedGateway.SEAT_FOLDER)
+        },
     )
 
     private val lock = Any()
