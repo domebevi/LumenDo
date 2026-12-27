@@ -61,6 +61,7 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
 | Abbinamento ROM locale e RomM per nome senza tag ed estensione (solo se è unico da entrambe le parti) | `RomMMatch` in `romm/RomM.kt`, test `RomMMatchTest` |
 | Art riscaricate quando cambia `updated_at` della ROM su RomM | `changedOnServer`, `ServerVersions` |
 | Tetto delle art portato a 4 GB | `ArtMath.STORAGE_CAP_BYTES` |
+| **Menù in gioco su Indietro** (27/12): in un emulatore Indietro apre la pagina Game del pannello rapido (Resume, Go to LumenDo, Emulator menu, Close game con seconda A). Le altre schermate dell'emulatore tengono il loro Indietro. Close game è l'Arresto forzato di Android | `launch/GameKeys.kt`, `QuickPanel.kt` (`GameMenu`), `EmulatorScreens.kt`, test `LumenDoGameMenuTest` |
 | CI del fork, firma stabile, release, README | `.github/workflows/fork-build.yml`, `README.md` |
 
 ## Cose verificate (da non riscoprire)

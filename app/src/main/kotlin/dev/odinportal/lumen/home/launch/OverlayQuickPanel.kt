@@ -63,6 +63,10 @@ internal class OverlayQuickPanel(
     private val openGames: () -> List<dev.odinportal.lumen.home.shell.SwitchTarget> = { emptyList() },
     /** Switch to a kept game: the shell brings it back once Lumen is in front. */
     private val onSwitch: (String) -> Unit = {},
+    /** LumenDo: the Game page's Emulator menu, once the panel is gone. */
+    private val onEmulatorMenu: () -> Unit = {},
+    /** LumenDo: the Game page's Close game, confirmed. */
+    private val onCloseGame: () -> Unit = {},
     /** Lumen's interface sounds (the player's sound setting and volume). */
     private val sound: (dev.odinportal.lumen.home.sound.UiSound) -> Unit = {},
     /** Lumen's settings and the system actions on Appearance, External display, Notifications and Power. */
@@ -102,7 +106,7 @@ internal class OverlayQuickPanel(
     }
 
     /** Shows the panel over the game; false when it couldn't be added. */
-    fun show(title: String?, art: String? = null): Boolean {
+    fun show(title: String?, art: String? = null, menu: GameMenu? = null): Boolean {
         removeNow()
         val settings = uiSettings.value
         val owner = OverlayOwner()
@@ -122,6 +126,20 @@ internal class OverlayQuickPanel(
                 // Lumen first, as the panel's Home: the game left is frozen only once it is behind Lumen
                 keys.goToLumen()
                 onSwitch(gameId)
+            }
+
+            override fun gameMenu() = menu
+
+            override fun goToLumen() = keys.goToLumen()
+
+            override fun emulatorMenu() {
+                removeNow()
+                onEmulatorMenu()
+            }
+
+            override fun closeGame() {
+                removeNow()
+                onCloseGame()
             }
         }
         val state = QuickPanelState(controls, actions, title, lastFocus, art, lumen, sound = sound)

@@ -13,6 +13,8 @@ import android.view.KeyEvent
  *   the stream as soon as it leaves the front, so leaving it would end the game (user, 2026-12-07); the panel keeps the
  *   stream up, and in it Guide only closes it.
  * - Lumen over the paused game: the next Home or Guide goes back to the game.
+ * - LumenDo: Back in an emulator Lumen started opens the panel on its Game page, instead of the emulator's own menu
+ *   (which that page opens, [letBackThrough]).
  * - Panel open: it takes every key but the system's own (volume, power, recents). B closes it, Home closes it, Guide
  *   goes to Lumen. A key that was already down when the panel opened keeps going to the game, its up included, so the
  *   game never sees a button stuck down.
@@ -48,6 +50,12 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
 
         /** Shows the quick panel; false when it can't be shown now (a loading screen is up, say). */
         fun openPanel(): Boolean
+
+        /** LumenDo: the game is an emulator, whose Back opens the Game page. */
+        fun menuOnBack(): Boolean = false
+
+        /** LumenDo: shows the quick panel on its Game page; false when it can't be shown now. */
+        fun openGameMenu(): Boolean = false
 
         /** The game is a stream that ends when it leaves the front (Moonlight): it stays in front, under the panel. */
         fun isStream(): Boolean = false
@@ -105,7 +113,31 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
             if (action == KeyEvent.ACTION_UP) takenKeys.remove(keyCode)
             return true
         }
-        return false
+        return keyCode == KeyEvent.KEYCODE_BACK && action == KeyEvent.ACTION_DOWN && repeatCount == 0 && backOpensMenu()
+    }
+
+    /** LumenDo: Back until this time is the emulator's (its own menu was asked for on the Game page). */
+    private var backPassesUntil = 0L
+
+    /** LumenDo: the emulator's own menu is open, so the player's next Back closes it. */
+    private var emulatorMenuOpen = false
+
+    /** LumenDo: the Back Lumen sends next is for the emulator, and so is the player's first one after it. */
+    fun letBackThrough() {
+        backPassesUntil = clock() + BACK_PASSES_MS
+        emulatorMenuOpen = true
+    }
+
+    private fun backOpensMenu(): Boolean {
+        if (clock() < backPassesUntil) return false
+        if (!host.menuOnBack() || !host.hasGame() || host.isPaused() || host.front() != Front.GAME) return false
+        if (emulatorMenuOpen) {
+            emulatorMenuOpen = false
+            return false
+        }
+        if (!host.openGameMenu()) return false
+        takenKeys += KeyEvent.KEYCODE_BACK
+        return true
     }
 
     /** Called back after [Host.schedule]: a lone Home goes to the system, a held one opens the panel. */
@@ -166,6 +198,7 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
      * panel over Lumen and a Home held in Lumen are no game's, so they stay.
      */
     fun gameGone() {
+        emulatorMenuOpen = false
         if (!panelOverLumen) panel?.close()
         if (home.cancel()) {
             host.cancelSchedule()
@@ -291,6 +324,9 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
     companion object {
         /** Presses this soon after Lumen was opened belong to the same press. */
         const val ENTER_GUARD_MS = 300L
+
+        /** How long a Back sent for the emulator's own menu may take to come by. */
+        const val BACK_PASSES_MS = 600L
 
         /** Keys the panel leaves to the system: volume and power work as always; recents closes the panel. */
         val SYSTEM_KEYS = setOf(

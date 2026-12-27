@@ -160,6 +160,7 @@ private fun Rail(state: QuickPanelState) {
 private fun PageTitle(state: QuickPanelState) {
     LText(
         when (state.tab) {
+            QuickTab.GAME -> "GAME"
             QuickTab.SETTINGS -> "QUICK SETTINGS"
             QuickTab.PERFORMANCE -> "PERFORMANCE"
             QuickTab.BATTERY -> "BATTERY"
@@ -197,6 +198,7 @@ private fun Page(state: QuickPanelState, battery: BatteryInfo?) {
             // with another game to switch to, the one playing and Switch to share one card, side by side (user, 2026-12-10)
             val sideBySide = sideBySideShown(state)
             when (state.tab) {
+                QuickTab.GAME -> Header(state)
                 QuickTab.SETTINGS -> if (sideBySide) PlayingAndSwitch(state, Modifier.tracked(QuickItem.SWITCH_GAME)) else Header(state)
                 QuickTab.BATTERY -> BatteryHero(battery, state.batteryMinutesLeft, state.vitals?.batteryTempTenths, state.chargeMinutesLeft, state.batteryMilliwatts)
                 QuickTab.PERFORMANCE -> PerfCard(state.perf, state.vitals)
@@ -976,6 +978,14 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
     } else {
         RowLook(LumenIcon.REFRESH, "Auto-rotate", ALLOW, why = "Lets LumenDo turn auto-rotate on and off.")
     }
+    QuickItem.RESUME_GAME -> RowLook(LumenIcon.PLAY, "Resume")
+    QuickItem.GO_TO_LUMEN -> RowLook(LumenIcon.HOME, "Go to LumenDo")
+    QuickItem.EMULATOR_MENU -> RowLook(LumenIcon.EMULATION, "Emulator menu")
+    QuickItem.CLOSE_GAME -> RowLook(
+        LumenIcon.CLOSE,
+        if (state.armed == item) "Press A again to close" else "Close game",
+        why = "Unsaved progress is lost.",
+    )
     QuickItem.SLEEP -> RowLook(LumenIcon.SLEEP, "Sleep")
     QuickItem.SWITCH_GAME -> RowLook(LumenIcon.HISTORY, "Switch to", state.switchTargets.getOrNull(state.switchIndex)?.title.orEmpty())
     QuickItem.PERFORMANCE_MODE -> RowLook(LumenIcon.PERFORMANCE, "Performance mode", PERFORMANCE_MODES.labelOf(state.tuning?.performanceMode))
@@ -1041,6 +1051,7 @@ private fun fanOther(mode: Int?): String? = when (mode) {
 }
 
 private fun iconOf(page: QuickTab): LumenIcon = when (page) {
+    QuickTab.GAME -> LumenIcon.EMULATION
     QuickTab.SETTINGS -> LumenIcon.SETTINGS
     QuickTab.PERFORMANCE -> LumenIcon.PERFORMANCE
     QuickTab.BATTERY -> LumenIcon.BATTERY

@@ -254,13 +254,31 @@ interface QuickActions {
 
     /** Switch to [gameId]: Lumen comes forward, the game left is kept suspended and [gameId] comes back. */
     fun switchTo(gameId: String) = Unit
+
+    /** LumenDo: what the Game page offers over this game; null over Lumen or a stream (no page). */
+    fun gameMenu(): GameMenu? = null
+
+    /** LumenDo: Lumen over the paused game, as Home twice. */
+    fun goToLumen() = Unit
+
+    /** LumenDo: the panel goes and the game gets the Back it would have had, which opens the emulator's own menu. */
+    fun emulatorMenu() = Unit
+
+    /** LumenDo: ends the game's app through Android's Force stop, confirmed by the player. */
+    fun closeGame() = Unit
 }
 
+/** LumenDo: the Game page. [emulator]: Back opens the app's own menu, so it is offered; [first]: the panel opens on it. */
+data class GameMenu(val emulator: Boolean, val first: Boolean = false)
+
 /** The pages of the icon column, top to bottom. */
-enum class QuickTab { SETTINGS, PERFORMANCE, BATTERY, APPEARANCE, EXTERNAL_DISPLAY, NOTIFICATIONS, POWER }
+enum class QuickTab { GAME, SETTINGS, PERFORMANCE, BATTERY, APPEARANCE, EXTERNAL_DISPLAY, NOTIFICATIONS, POWER }
 
 /** The panel's items, in their order on screen. */
 enum class QuickItem {
+    // The game (LumenDo)
+    RESUME_GAME, GO_TO_LUMEN, EMULATOR_MENU, CLOSE_GAME,
+
     // Settings
     SWITCH_GAME, VOLUME, MONO_AUDIO, WIFI, BLUETOOTH, DO_NOT_DISTURB, SCREENSHOT, SLEEP,
 
@@ -413,7 +431,8 @@ class QuickPanelState(
     val volumePercent: Int get() = if (volumeSteps <= 0) 0 else (volumeStep * 100f / volumeSteps).roundToInt()
 
     init {
-        if (initialFocus != null) tab = tabOf(initialFocus)
+        val gameFirst = actions.gameMenu()?.first == true
+        if (gameFirst) tab = QuickTab.GAME else if (initialFocus != null) tab = tabOf(initialFocus)
         refresh()
         if (tab !in tabs) tab = QuickTab.SETTINGS
         rows = rowsOf(tab)
@@ -421,6 +440,8 @@ class QuickPanelState(
             ?: QuickItem.VOLUME.takeIf { it in items() }
             ?: items().firstOrNull()
             ?: QuickItem.VOLUME
+        // Back opened it: its rows are ready at once
+        if (gameFirst) railFocused = false
     }
 
     /** Reads every value again (the panel opened, root answered, or something changed while it is open). */
@@ -460,6 +481,7 @@ class QuickPanelState(
     /** The pages there are now; a page shown that went (the external display unplugged) gives way to Settings. */
     private fun rebuildTabs() {
         tabs = buildList {
+            if (rowsOf(QuickTab.GAME).isNotEmpty()) add(QuickTab.GAME)
             add(QuickTab.SETTINGS)
             if (rowsOf(QuickTab.PERFORMANCE).isNotEmpty() || hasRoot) add(QuickTab.PERFORMANCE)
             add(QuickTab.BATTERY)
@@ -496,6 +518,12 @@ class QuickPanelState(
     private fun rowsOf(page: QuickTab): List<List<QuickItem>> = buildList {
         val device = tuning
         when (page) {
+            QuickTab.GAME -> actions.gameMenu()?.let { menu ->
+                add(QuickItem.RESUME_GAME)
+                add(QuickItem.GO_TO_LUMEN)
+                if (menu.emulator) add(QuickItem.EMULATOR_MENU)
+                add(QuickItem.CLOSE_GAME)
+            }
             QuickTab.SETTINGS -> {
                 if (switchTargets.isNotEmpty()) add(QuickItem.SWITCH_GAME)
                 // Sound
@@ -580,9 +608,9 @@ class QuickPanelState(
             InputAction.CONFIRM -> if (!isRepeat) {
                 if (railFocused) leaveRail() else activate(focused)
             }
-            // as Steam: B in a page goes back to the icons, B there closes
+            // as Steam: B in a page goes back to the icons, B there closes; on the Game page B is the way back to the game
             InputAction.BACK -> if (!isRepeat) {
-                if (railFocused || items().isEmpty()) back() else toRail()
+                if (railFocused || tab == QuickTab.GAME || items().isEmpty()) back() else toRail()
             }
             else -> Unit
         }
@@ -754,6 +782,10 @@ class QuickPanelState(
         if (item !in items()) return
         sound(UiSound.CONFIRM)
         when (item) {
+            QuickItem.RESUME_GAME -> actions.close()
+            QuickItem.GO_TO_LUMEN -> actions.goToLumen()
+            QuickItem.EMULATOR_MENU -> actions.emulatorMenu()
+            QuickItem.CLOSE_GAME -> confirmed(item) { actions.closeGame() }
             QuickItem.SWITCH_GAME -> switchTargets.getOrNull(switchIndex)?.let { actions.switchTo(it.gameId) }
             QuickItem.BRIGHTNESS -> if (!canSetBrightness && controls.openBrightnessAccess()) actions.close()
             QuickItem.AUTO_BRIGHTNESS -> if (canSetBrightness) {
@@ -961,6 +993,7 @@ class QuickPanelState(
 
         /** Items that do one thing and close the panel: the next opening starts on a control instead. */
         val ONE_OFF = setOf(
+            QuickItem.RESUME_GAME, QuickItem.GO_TO_LUMEN, QuickItem.EMULATOR_MENU, QuickItem.CLOSE_GAME,
             QuickItem.SWITCH_GAME, QuickItem.SLEEP, QuickItem.SCREENSHOT, QuickItem.OPEN_PULSE, QuickItem.NOTIFICATION_ACCESS,
             QuickItem.RETURN_TO_ANDROID, QuickItem.RESTART, QuickItem.SHUT_DOWN, QuickItem.RESTART_LUMEN,
         )
@@ -972,6 +1005,7 @@ class QuickPanelState(
         const val CONFIRM_MS = 4_000L
 
         fun tabOf(item: QuickItem): QuickTab = when (item) {
+            QuickItem.RESUME_GAME, QuickItem.GO_TO_LUMEN, QuickItem.EMULATOR_MENU, QuickItem.CLOSE_GAME -> QuickTab.GAME
             QuickItem.PERFORMANCE_MODE, QuickItem.FAN, QuickItem.OPEN_PULSE, QuickItem.PERF_OVERLAY, QuickItem.GAME_PROFILE -> QuickTab.PERFORMANCE
             QuickItem.BYPASS_CHARGING, QuickItem.CHARGE_LIMIT, QuickItem.CHARGING_SPEED, QuickItem.BATTERY_SAVER -> QuickTab.BATTERY
             QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.THEME, QuickItem.REDUCED_MOTION,

@@ -44,7 +44,7 @@ class GamePause(
     private val store: FrozenPackages,
     private val audio: PauseAudio,
 ) : GamePausePort, GameFrontSignals {
-    data class Game(val packageName: String, val freezable: Boolean, val title: String? = null)
+    data class Game(val packageName: String, val freezable: Boolean, val title: String? = null, val emulator: Boolean = false)
 
     private val mutex = Mutex()
     private val mutablePaused = MutableStateFlow(false)
@@ -97,7 +97,7 @@ class GamePause(
 
     override fun watch(packageName: String, source: GameSource, title: String?) {
         val previous = game
-        val next = Game(packageName, freezable = source != GameSource.MOONLIGHT, title = title)
+        val next = Game(packageName, freezable = source != GameSource.MOONLIGHT, title = title, emulator = source == GameSource.EMULATION)
         game = next
         // the game is on its way to the front: what came before is not how it leaves next
         homeSent = false

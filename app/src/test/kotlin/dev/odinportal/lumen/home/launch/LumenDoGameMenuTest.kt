@@ -1,0 +1,131 @@
+package dev.odinportal.lumen.home.launch
+
+import android.view.KeyEvent
+import dev.odinportal.lumen.home.input.InputAction
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** LumenDo: Back in an emulator opens the quick panel's Game page instead of the emulator's menu. */
+class LumenDoGameMenuTest {
+    private var now = 10_000L
+    private val actions = FakeQuickActions()
+    private val calls = mutableListOf<String>()
+
+    private var emulator = true
+    private var paused = false
+    private var canShow = true
+    private val panel = object : GameKeys.Panel {
+        override fun onKey(keyCode: Int, action: Int, repeatCount: Int) = Unit
+        override fun systemKeyPassed() = Unit
+        override fun close(immediately: Boolean) = keys.panelClosed(this)
+    }
+    private val keys: GameKeys = GameKeys({ now }, object : GameKeys.Host {
+        override fun hasGame() = true
+        override fun isPaused() = paused
+        override fun front() = GameKeys.Front.GAME
+        override fun enterLumen() = Unit
+        override fun requestResume() = Unit
+        override fun sendSystemHome() = Unit
+        override fun openPanel() = false
+        override fun menuOnBack() = emulator
+        override fun openGameMenu(): Boolean {
+            if (!canShow) return false
+            calls += "menu"
+            openPanel(panel)
+            return true
+        }
+        override fun schedule(delayMillis: Long) = Unit
+        override fun cancelSchedule() = Unit
+    })
+
+    private fun openPanel(open: GameKeys.Panel) = keys.panelOpened(open)
+
+    private fun back(): Boolean {
+        val down = keys.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN, 0)
+        val up = keys.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP, 0)
+        assertEquals("the game gets a whole press or none", down, up)
+        return down
+    }
+
+    private fun page(menu: GameMenu?) = actions.let {
+        it.menu = menu
+        QuickPanelState(FakeQuickControls(), it, "Wind Waker", clock = { now })
+    }
+
+    private fun QuickPanelState.press(action: InputAction) = onAction(action, isRepeat = false)
+
+    @Test
+    fun backInAnEmulatorOpensTheMenuAndNeverReachesIt() {
+        assertTrue(back())
+        assertEquals(listOf("menu"), calls)
+    }
+
+    @Test
+    fun backIsTheGamesWhenItIsNoEmulatorOrThePanelCantShow() {
+        emulator = false
+        assertFalse(back())
+        emulator = true
+        paused = true
+        assertFalse(back())
+        paused = false
+        canShow = false
+        assertFalse(back())
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun theEmulatorsMenuGetsItsBackAndTheOneThatClosesIt() {
+        keys.letBackThrough()
+        assertFalse("the one Lumen sends", back())
+        now += 5_000
+        assertFalse("the player's, closing that menu", back())
+        assertTrue(back())
+        assertEquals(listOf("menu"), calls)
+    }
+
+    @Test
+    fun anotherScreenOfTheEmulatorKeepsItsBack() {
+        val play = "emu/.Play"
+        assertTrue(EmulatorScreens.isPlaying("emu", null, play))
+        assertTrue(EmulatorScreens.isPlaying("emu", play, play))
+        assertFalse(EmulatorScreens.isPlaying("emu", play, "emu/.Settings"))
+        assertTrue("the last game's emulator says nothing about this one", EmulatorScreens.isPlaying("emu", "old/.Play", play))
+    }
+
+    @Test
+    fun openedByBackThePageIsReadyAndBReturnsToTheGame() {
+        val state = page(GameMenu(emulator = true, first = true))
+        assertEquals(QuickTab.GAME, state.tab)
+        assertFalse(state.railFocused)
+        assertEquals(QuickItem.RESUME_GAME, state.focused)
+        assertEquals(
+            listOf(QuickItem.RESUME_GAME, QuickItem.GO_TO_LUMEN, QuickItem.EMULATOR_MENU, QuickItem.CLOSE_GAME),
+            state.rows.flatten(),
+        )
+        state.press(InputAction.BACK)
+        assertEquals(listOf("close"), actions.calls)
+    }
+
+    @Test
+    fun closeGameAsksForASecondA() {
+        val state = page(GameMenu(emulator = true, first = true))
+        repeat(3) { state.press(InputAction.DOWN) }
+        state.press(InputAction.CONFIRM)
+        assertTrue(actions.calls.isEmpty())
+        assertEquals("Press A again to close", rowLook(state, QuickItem.CLOSE_GAME).label)
+        state.press(InputAction.CONFIRM)
+        assertEquals(listOf("close game"), actions.calls)
+    }
+
+    @Test
+    fun homeHeldStillOpensQuickSettingsAndOverLumenThereIsNoGamePage() {
+        val held = page(GameMenu(emulator = false))
+        assertEquals(QuickTab.SETTINGS, held.tab)
+        assertTrue(QuickTab.GAME in held.tabs)
+        held.tapTab(QuickTab.GAME)
+        assertFalse(QuickItem.EMULATOR_MENU in held.rows.flatten())
+        assertFalse(QuickTab.GAME in page(null).tabs)
+    }
+}

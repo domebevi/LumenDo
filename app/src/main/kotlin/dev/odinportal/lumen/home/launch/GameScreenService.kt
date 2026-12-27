@@ -113,9 +113,24 @@ class GameScreenService : AccessibilityService() {
         }
 
         override fun openPanel(): Boolean {
+            return showOverGame(menuFirst = false)
+        }
+
+        override fun menuOnBack(): Boolean {
+            val game = gamePause.game?.takeIf { it.emulator } ?: return false
+            // another screen of the emulator (its settings): Back leaves it, as always
+            return EmulatorScreens.isPlaying(game.packageName, playScreen, frontActivity)
+        }
+
+        override fun openGameMenu(): Boolean = showOverGame(menuFirst = true).also { if (it) playScreen = frontActivity }
+
+        private fun showOverGame(menuFirst: Boolean): Boolean {
             // a loading screen or closing screen is up: it has the keys
             if (keyHandler != null || GameScreenWatch.current != null) return false
-            return quickPanel.show(gamePause.game?.title, runCatching { gamePause.runningArt() }.getOrNull())
+            val game = gamePause.game
+            // a stream ends when it leaves the front: no Game page over it
+            val menu = game?.takeIf { it.freezable }?.let { GameMenu(emulator = it.emulator, first = menuFirst) }
+            return quickPanel.show(game?.title, runCatching { gamePause.runningArt() }.getOrNull(), menu)
                 .also { perfOverlay.refreshVisibility() }
         }
 
@@ -152,6 +167,14 @@ class GameScreenService : AccessibilityService() {
             playFigures = ::playFigures,
             openGames = { gamePause.openGames() },
             onSwitch = gamePause::requestSwitch,
+            onEmulatorMenu = {
+                // once the panel's window is off the screen the game has the focus again, and the Back is its own
+                main.postDelayed({
+                    keys.letBackThrough()
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                }, EMULATOR_MENU_AFTER_MS)
+            },
+            onCloseGame = gamePause::requestClose,
             sound = panelSounds::play,
             lumen = AndroidQuickLumen(
                 this,
@@ -457,6 +480,7 @@ class GameScreenService : AccessibilityService() {
             }
         } else {
             lastTop = null
+            playScreen = null
             guardFront(false)
             // the game ended: its profile, if one was in force, is undone
             if (gameProfiles.gameId != null) gameProfiles.gameEnded()
@@ -540,7 +564,10 @@ class GameScreenService : AccessibilityService() {
         val isActivity = activityClasses.getOrPut("$pkg/$cls") {
             runCatching { packageManager.getActivityInfo(ComponentName(pkg, cls), 0) }.isSuccess
         }
-        if (isActivity) frontPackage = pkg
+        if (isActivity) {
+            frontPackage = pkg
+            frontActivity = "$pkg/$cls"
+        }
     }
 
     /**
@@ -548,6 +575,10 @@ class GameScreenService : AccessibilityService() {
      * stale, and unlike a window's root it needs no call into the app.
      */
     private var frontPackage: String? = null
+
+    /** LumenDo: that activity (`package/class`), and the one the emulator plays in: in front when Back first opened the Game page. */
+    private var frontActivity: String? = null
+    private var playScreen: String? = null
     private val activityClasses = HashMap<String, Boolean>()
 
     /**
@@ -726,6 +757,9 @@ class GameScreenService : AccessibilityService() {
 
         /** A removed overlay window is off the screen within a few frames. */
         private const val OVERLAY_OFF_SCREEN_MS = 80L
+
+        /** The panel's window gone and the game's focused again. */
+        private const val EMULATOR_MENU_AFTER_MS = 150L
         private const val HINT_OFF_SCREEN_MS = 34L
 
         /** Android allows a few screenshots a second; one look per [FRAME_EVERY_MS] while the game is loading. */

@@ -204,6 +204,17 @@ class FakeQuickActions : QuickActions {
     override fun sleep() {
         calls += "sleep"
     }
+    var menu: GameMenu? = null
+    override fun gameMenu() = menu
+    override fun goToLumen() {
+        calls += "lumen"
+    }
+    override fun emulatorMenu() {
+        calls += "emulator menu"
+    }
+    override fun closeGame() {
+        calls += "close game"
+    }
     var games: List<SwitchTarget> = emptyList()
     override fun openGames() = games
     override fun switchTo(gameId: String) {
