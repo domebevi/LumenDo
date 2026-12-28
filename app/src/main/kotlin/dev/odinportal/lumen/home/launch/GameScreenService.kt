@@ -122,11 +122,19 @@ class GameScreenService : AccessibilityService() {
             return EmulatorScreens.isPlaying(game.packageName, playScreen, frontActivity)
         }
 
-        override fun openGameMenu(): Boolean = showOverGame(menuFirst = true).also { if (it) playScreen = frontActivity }
+        override fun canOpenGameMenu(): Boolean = keyHandler == null && GameScreenWatch.current == null
+
+        override fun openGameMenu() {
+            // after this key's answer has gone back to Android: building the panel takes a while
+            main.post {
+                val inGame = hasGame() && !isPaused() && front() == GameKeys.Front.GAME
+                if (inGame && !keys.panelOpen && showOverGame(menuFirst = true)) playScreen = frontActivity
+            }
+        }
 
         private fun showOverGame(menuFirst: Boolean): Boolean {
             // a loading screen or closing screen is up: it has the keys
-            if (keyHandler != null || GameScreenWatch.current != null) return false
+            if (!canOpenGameMenu()) return false
             val game = gamePause.game
             // a stream ends when it leaves the front: no Game page over it
             val menu = game?.takeIf { it.freezable }?.let { GameMenu(emulator = it.emulator, first = menuFirst) }

@@ -30,11 +30,10 @@ class LumenDoGameMenuTest {
         override fun sendSystemHome() = Unit
         override fun openPanel() = false
         override fun menuOnBack() = emulator
-        override fun openGameMenu(): Boolean {
-            if (!canShow) return false
+        override fun canOpenGameMenu() = canShow
+        override fun openGameMenu() {
             calls += "menu"
             openPanel(panel)
-            return true
         }
         override fun schedule(delayMillis: Long) = Unit
         override fun cancelSchedule() = Unit
@@ -60,6 +59,28 @@ class LumenDoGameMenuTest {
     fun backInAnEmulatorOpensTheMenuAndNeverReachesIt() {
         assertTrue(back())
         assertEquals(listOf("menu"), calls)
+    }
+
+    /** Eden goes back on an up alone: the panel is built only once the up is taken, so Android never gives up on it. */
+    @Test
+    fun theMenuWaitsForBackToBeLetGo() {
+        assertTrue(keys.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN, 0))
+        assertTrue("held", keys.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN, 1))
+        assertTrue(calls.isEmpty())
+        assertTrue(keys.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP, 0))
+        assertEquals(listOf("menu"), calls)
+    }
+
+    @Test
+    fun aPanelOpenedWhileBackIsHeldTakesItsUp() {
+        assertTrue(keys.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN, 0))
+        openPanel(panel)
+        assertTrue(keys.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP, 0))
+        // Back closes that panel on its down: its up opens no menu
+        assertTrue(keys.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN, 0))
+        panel.close()
+        assertTrue(keys.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP, 0))
+        assertTrue(calls.isEmpty())
     }
 
     @Test

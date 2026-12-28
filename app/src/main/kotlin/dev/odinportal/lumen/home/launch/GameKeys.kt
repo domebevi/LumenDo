@@ -14,7 +14,7 @@ import android.view.KeyEvent
  *   stream up, and in it Guide only closes it.
  * - Lumen over the paused game: the next Home or Guide goes back to the game.
  * - LumenDo: Back in an emulator Lumen started opens the panel on its Game page, instead of the emulator's own menu
- *   (which that page opens, [letBackThrough]).
+ *   (which that page opens, [letBackThrough]). It opens as Back is let go, see [backOpensMenu].
  * - Panel open: it takes every key but the system's own (volume, power, recents). B closes it, Home closes it, Guide
  *   goes to Lumen. A key that was already down when the panel opened keeps going to the game, its up included, so the
  *   game never sees a button stuck down.
@@ -54,8 +54,11 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
         /** LumenDo: the game is an emulator, whose Back opens the Game page. */
         fun menuOnBack(): Boolean = false
 
-        /** LumenDo: shows the quick panel on its Game page; false when it can't be shown now. */
-        fun openGameMenu(): Boolean = false
+        /** LumenDo: the quick panel can be shown now (no loading screen is up, say). */
+        fun canOpenGameMenu(): Boolean = false
+
+        /** LumenDo: shows the quick panel on its Game page, but only once the key at hand has been answered. */
+        fun openGameMenu() = Unit
 
         /** The game is a stream that ends when it leaves the front (Moonlight): it stays in front, under the panel. */
         fun isStream(): Boolean = false
@@ -110,7 +113,13 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
         if (keyCode == KeyEvent.KEYCODE_HOME || keyCode == KeyEvent.KEYCODE_BUTTON_MODE) return pauseKey(keyCode, action, repeatCount)
         // the rest of a press the panel took before it closed: the game never gets half of it
         if (keyCode in takenKeys) {
-            if (action == KeyEvent.ACTION_UP) takenKeys.remove(keyCode)
+            if (action == KeyEvent.ACTION_UP) {
+                takenKeys.remove(keyCode)
+                if (keyCode == KeyEvent.KEYCODE_BACK && menuBackDown) {
+                    menuBackDown = false
+                    host.openGameMenu()
+                }
+            }
             return true
         }
         return keyCode == KeyEvent.KEYCODE_BACK && action == KeyEvent.ACTION_DOWN && repeatCount == 0 && backOpensMenu()
@@ -128,6 +137,15 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
         emulatorMenuOpen = true
     }
 
+    /** LumenDo: the Back held down now opens the Game page when it is let go. */
+    private var menuBackDown = false
+
+    /**
+     * Takes the Back going down; the page opens on its up. Android waits 500 ms for the service to answer a key, then
+     * gives it to the game. Opening the panel on the down kept the main thread busy as the up came, more so while an
+     * emulator uses the whole CPU; an app with the new back dispatch (enableOnBackInvokedCallback, as Eden) goes back on
+     * an up alone, so Eden's own menu opened as well.
+     */
     private fun backOpensMenu(): Boolean {
         if (clock() < backPassesUntil) return false
         if (!host.menuOnBack() || !host.hasGame() || host.isPaused() || host.front() != Front.GAME) return false
@@ -135,7 +153,8 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
             emulatorMenuOpen = false
             return false
         }
-        if (!host.openGameMenu()) return false
+        if (!host.canOpenGameMenu()) return false
+        menuBackDown = true
         takenKeys += KeyEvent.KEYCODE_BACK
         return true
     }
@@ -176,6 +195,8 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
     /** The panel is up: it takes keys from now on. */
     fun panelOpened(open: Panel) {
         panel = open
+        // a Back still down is the panel's now
+        menuBackDown = false
     }
 
     /** The panel no longer takes keys (closed, or removed because the game left the front). */
@@ -199,6 +220,7 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
      */
     fun gameGone() {
         emulatorMenuOpen = false
+        menuBackDown = false
         if (!panelOverLumen) panel?.close()
         if (home.cancel()) {
             host.cancelSchedule()
