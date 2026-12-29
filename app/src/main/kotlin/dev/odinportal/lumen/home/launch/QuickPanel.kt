@@ -225,10 +225,15 @@ interface QuickLumen {
     fun gameProfile(): Boolean? = null
     fun setGameProfile(on: Boolean, current: TuningProfile) = Unit
 
-    /** LumenDo: whether an external controller plays as the built-in controls; null where it can't (no root). */
+    /** LumenDo: whether external controllers play as Players 1 to 4; null where they can't (no root). */
     fun controllerSeat(): Boolean? = null
     fun setControllerSeat(on: Boolean) = Unit
-    fun controllerSeatState(): SeatState = SeatState.Idle
+
+    /** Who plays now; null while nobody is given a player (turned off, or no game open). */
+    fun controllerSeatState(): SeatState? = null
+
+    /** The controllers of two players change places. */
+    fun moveController(from: Int, to: Int) = Unit
 
     /** A tuning row changed: a profile in force follows it. */
     fun tuningChanged(current: TuningProfile) = Unit
@@ -282,7 +287,7 @@ enum class QuickTab { GAME, SETTINGS, PERFORMANCE, BATTERY, APPEARANCE, EXTERNAL
 /** The panel's items, in their order on screen. */
 enum class QuickItem {
     // The game (LumenDo)
-    RESUME_GAME, GO_TO_LUMEN, EMULATOR_MENU, CONTROLLER_SEAT, CLOSE_GAME,
+    RESUME_GAME, GO_TO_LUMEN, EMULATOR_MENU, CONTROLLER_SEAT, PLAYER_1, PLAYER_2, PLAYER_3, PLAYER_4, CLOSE_GAME,
 
     // Settings
     SWITCH_GAME, VOLUME, MONO_AUDIO, WIFI, BLUETOOTH, DO_NOT_DISTURB, SCREENSHOT, SLEEP,
@@ -303,6 +308,9 @@ enum class QuickItem {
     // External display, Notifications, Power
     SECOND_SCREEN, NOTIFICATION_ACCESS, CLEAR_NOTIFICATIONS, RESTART, SHUT_DOWN, RETURN_TO_ANDROID, RESTART_LUMEN,
 }
+
+/** LumenDo: the players' rows, Player 1's first. */
+internal val PLAYER_ROWS = listOf(QuickItem.PLAYER_1, QuickItem.PLAYER_2, QuickItem.PLAYER_3, QuickItem.PLAYER_4)
 
 /**
  * Quick settings' state: the page, its rows, the focused item and the values shown. Rows without a real control on this
@@ -384,7 +392,7 @@ class QuickPanelState(
         private set
     var controllerSeat: Boolean? by mutableStateOf(null)
         private set
-    var seatState: SeatState by mutableStateOf(SeatState.Idle)
+    var seatState: SeatState? by mutableStateOf(null)
         private set
 
     /** The pages there are: each device page only with something to set on it (Battery with root, for its gauge). */
@@ -509,7 +517,22 @@ class QuickPanelState(
 
     /** LumenDo: which controller has the seat now (called every half second while the panel shows). */
     fun refreshSeat() {
-        seatState = if (controllerSeat == true) lumen.controllerSeatState() else SeatState.Idle
+        val now = lumen.controllerSeatState()
+        if (now == seatState) return
+        seatState = now
+        if (tab != QuickTab.GAME) return
+        // a row for each player there is
+        rows = rowsOf(tab)
+        if (focused !in items()) focused = QuickItem.CONTROLLER_SEAT.takeIf { it in items() } ?: items().firstOrNull() ?: focused
+    }
+
+    /** LumenDo: a player's controller goes to [to], and the focus with it; the one there takes its place. */
+    private fun movePlayer(from: Int, to: Int) {
+        if (from !in seatState?.players.orEmpty() || to !in 1..SeatState.PLAYERS) return
+        lumen.moveController(from, to)
+        refreshSeat()
+        PLAYER_ROWS[to - 1].takeIf { it in items() }?.let { focused = it }
+        sound(UiSound.MOVE)
     }
 
     /** Lumen's own values (Appearance, External display, Notifications, Power), read again after each change. */
@@ -538,7 +561,11 @@ class QuickPanelState(
                 add(QuickItem.RESUME_GAME)
                 add(QuickItem.GO_TO_LUMEN)
                 if (menu.emulator) add(QuickItem.EMULATOR_MENU)
-                if (hasRoot && controllerSeat != null) add(QuickItem.CONTROLLER_SEAT)
+                if (hasRoot && controllerSeat != null) {
+                    add(QuickItem.CONTROLLER_SEAT)
+                    // Player 1 is always there: the built-in controls
+                    seatState?.let { seat -> PLAYER_ROWS.forEachIndexed { i, row -> if (i == 0 || i + 1 in seat.players) add(row) } }
+                }
                 add(QuickItem.CLOSE_GAME)
             }
             QuickTab.SETTINGS -> {
@@ -729,6 +756,10 @@ class QuickPanelState(
             }
             QuickItem.VIBRATION -> adjustVibration(step)
             QuickItem.LIGHT_BRIGHTNESS -> adjustLight(step)
+            in PLAYER_ROWS -> {
+                val player = PLAYER_ROWS.indexOf(focused) + 1
+                if (player in seatState?.players.orEmpty() && player + step <= SeatState.PLAYERS) movePlayer(player, player + step) else atEnd(step)
+            }
             else -> {
                 val choice = choiceRow(focused)
                 if (choice != null) stepChoice(step, choice.choices, choice.current, choice.set) else if (step > 0) enterRail()
@@ -808,6 +839,9 @@ class QuickPanelState(
                 lumen.setControllerSeat(controllerSeat != true)
                 readLumen()
             }
+            // the first player's place, wherever it is now
+            QuickItem.PLAYER_1, QuickItem.PLAYER_2, QuickItem.PLAYER_3, QuickItem.PLAYER_4 ->
+                if (item != QuickItem.PLAYER_1) movePlayer(PLAYER_ROWS.indexOf(item) + 1, 1)
             QuickItem.SWITCH_GAME -> switchTargets.getOrNull(switchIndex)?.let { actions.switchTo(it.gameId) }
             QuickItem.BRIGHTNESS -> if (!canSetBrightness && controls.openBrightnessAccess()) actions.close()
             QuickItem.AUTO_BRIGHTNESS -> if (canSetBrightness) {
@@ -1016,6 +1050,7 @@ class QuickPanelState(
         /** Items that do one thing and close the panel: the next opening starts on a control instead. */
         val ONE_OFF = setOf(
             QuickItem.RESUME_GAME, QuickItem.GO_TO_LUMEN, QuickItem.EMULATOR_MENU, QuickItem.CLOSE_GAME,
+            QuickItem.PLAYER_1, QuickItem.PLAYER_2, QuickItem.PLAYER_3, QuickItem.PLAYER_4,
             QuickItem.SWITCH_GAME, QuickItem.SLEEP, QuickItem.SCREENSHOT, QuickItem.OPEN_PULSE, QuickItem.NOTIFICATION_ACCESS,
             QuickItem.RETURN_TO_ANDROID, QuickItem.RESTART, QuickItem.SHUT_DOWN, QuickItem.RESTART_LUMEN,
         )

@@ -16,6 +16,11 @@
 
 #define LABEL_LEN 24
 #define MAX_PADS 16
+#define NINTENDO_VENDOR 0x057e
+#define PLAYERS 4
+
+// The controllers the seat makes for Players 2 to 4 are named this and their number.
+#define PLAYER_NAME "LumenDo Player "
 
 // An Android key layout (.kl): what each evdev code is to Android.
 struct layout {
@@ -63,7 +68,7 @@ struct pad_entry {
 
 void layout_parse(struct layout *into, const char *text);
 
-// Entries of /proc/bus/input/devices; returns how many.
+// Entries of /proc/bus/input/devices; returns how many. The seat's own controllers are no gamepads to it.
 int pads_parse(struct pad_entry *into, int max, const char *text);
 
 // The built-in controls among [pads] (indexes), -1 when there are none. present[i]: its /dev node is there.
@@ -75,8 +80,14 @@ int pads_external(const struct pad_entry *pads, int count, const bool *present, 
 // The entry whose ids name [index]'s key layout: AYN's firmware shows each controller again under its own ids.
 int pads_real(const struct pad_entry *pads, int count, int index);
 
+// The player (from 0) a new controller becomes: the first free one from [first] on, then the ones before it; -1 for none.
+int player_free(const bool *taken, int first);
+
+// [shown_layout] is the layout of the ids the device is read under (AYN's), for a controller whose axes the firmware moved.
+// [nintendo]: B is the bottom button and A the right one, X the top one and Y the left one.
 // False when the controller's main buttons and stick can't be placed: it is then left alone.
-bool seat_build(struct seat *seat, const struct caps *src, const struct layout *src_layout,
+bool seat_build(struct seat *seat, const struct caps *src, const struct layout *src_layout, const struct layout *shown_layout,
+                bool nintendo,
                 const struct caps *dst, const struct layout *dst_layout);
 
 // What the built-in controls send for a source event, into [out] (room for 4); returns how many.

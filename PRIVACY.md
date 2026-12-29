@@ -86,8 +86,8 @@ Quick settings also allows those for Lumen itself, switches Wi-Fi, Bluetooth, ai
 connected Wi-Fi network's name, reads and sets the device's performance mode, fan mode and vibration strength, and reads the
 frame rate, CPU and GPU load, memory in use and temperatures for its Performance page and overlay. A game's own performance
 profile (its performance mode, fan and refresh rate) is stored on the device for that game only, with the values to put back
-when it closes. With Controller as Player 1 on, while a game is open, that root service runs a small program of LumenDo's
-that reads an external controller's buttons and sticks and plays them as the built-in controls; nothing of them is stored.
+when it closes. With Controllers as players on, while a game is open, that root service runs a small program of LumenDo's
+that reads external controllers' buttons and sticks and plays them as Players 1 to 4; nothing of them is stored.
 It shows your profile's picture and the battery's time left, worked out from Android's battery readings.
 Nothing of this leaves the device.
 

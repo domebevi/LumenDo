@@ -1,8 +1,8 @@
 package dev.odinportal.lumen.privileged
 
 /**
- * LumenDo: starts the controller seat (`src/main/cpp/seat.c`) through PServer: an external controller plays as the
- * built-in controls. Its program is Lumen's own, unpacked by Android beside the APK, and [folder] is Lumen's own too; both
+ * LumenDo: starts the controller seat (`src/main/cpp/seat.c`) through PServer: external controllers play as
+ * Players 1 to 4. Its program is Lumen's own, unpacked by Android beside the APK, and [folder] is Lumen's own too; both
  * come from Android and are checked all the same, so nothing but plain paths reaches PServer (SECURITY.md principle 7).
  */
 internal object ControllerSeatCommand {

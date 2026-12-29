@@ -82,7 +82,7 @@ int pads_parse(struct pad_entry *into, int max, const char *text) {
             sticks = bitmap_has(line + 7, ABS_X) && bitmap_has(line + 7, ABS_Y);
         }
         if ((!line[0] || last) && open) {
-            now.gamepad = buttons && sticks;
+            now.gamepad = buttons && sticks && strncmp(now.name, PLAYER_NAME, strlen(PLAYER_NAME));
             if (count < max) into[count++] = now;
             open = false;
         }
@@ -114,6 +114,14 @@ int pads_external(const struct pad_entry *pads, int count, const bool *present, 
         // an AYN id with no controller behind it is the device's own, never an external one
         if (pads[i].vendor == AYN_VENDOR && pads_real(pads, count, i) == i) continue;
         return i;
+    }
+    return -1;
+}
+
+int player_free(const bool *taken, int first) {
+    for (int i = 0; i < PLAYERS; i++) {
+        int player = (first + i) % PLAYERS;
+        if (!taken[player]) return player;
     }
     return -1;
 }
@@ -156,15 +164,39 @@ static void find_roles(const struct caps *caps, const struct layout *layout, int
     }
 }
 
-bool seat_build(struct seat *seat, const struct caps *src, const struct layout *src_layout,
+static void swap(int *first, int *second) {
+    int kept = *first;
+    *first = *second;
+    *second = kept;
+}
+
+bool seat_build(struct seat *seat, const struct caps *src, const struct layout *src_layout, const struct layout *shown_layout,
+                bool nintendo,
                 const struct caps *dst, const struct layout *dst_layout) {
     static const char *const DPAD[4] = {"DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT"};
     seat->src = *src;
     seat->dst = *dst;
     find_roles(src, src_layout, seat->src_axis);
+    bool moved = false;
+    // AYN's firmware sends a Switch Pro Controller's right stick on Z / RZ, not on the RX / RY of its own layout: where the
+    // controller's layout finds no right stick, the axes are the firmware's, all of them
+    if (seat->src_axis[RIGHT_X] < 0 || seat->src_axis[RIGHT_Y] < 0) {
+        int shown[ROLES];
+        find_roles(src, shown_layout, shown);
+        moved = shown[RIGHT_X] >= 0 && shown[RIGHT_Y] >= 0;
+        if (moved) memcpy(seat->src_axis, shown, sizeof(shown));
+    }
     find_roles(dst, dst_layout, seat->dst_axis);
     for (int i = 0; i < KEY_CNT; i++) {
         seat->key[i] = src->key[i] && src_layout->key[i][0] ? find_key(dst, dst_layout, src_layout->key[i]) : -1;
+    }
+    int a = find_key(src, src_layout, "BUTTON_A"), b = find_key(src, src_layout, "BUTTON_B");
+    int x = find_key(src, src_layout, "BUTTON_X"), y = find_key(src, src_layout, "BUTTON_Y");
+    if (moved && nintendo) {
+        // it sends a Nintendo controller's buttons by name as well (seen on an Odin 2 Portal: the bottom one came out as
+        // B); the player wants them by place
+        if (a >= 0 && b >= 0) swap(&seat->key[a], &seat->key[b]);
+        if (x >= 0 && y >= 0) swap(&seat->key[x], &seat->key[y]);
     }
     for (int side = 0; side < 2; side++) {
         const char *label = side ? "BUTTON_R2" : "BUTTON_L2";
@@ -178,7 +210,6 @@ bool seat_build(struct seat *seat, const struct caps *src, const struct layout *
         // the built-in D-pad is an axis: the keys move it
         if (seat->src_dpad[i] >= 0 && seat->dst_axis[HAT_X] >= 0 && seat->dst_axis[HAT_Y] >= 0) seat->key[seat->src_dpad[i]] = -1;
     }
-    int a = find_key(src, src_layout, "BUTTON_A"), b = find_key(src, src_layout, "BUTTON_B");
     return a >= 0 && b >= 0 && seat->key[a] >= 0 && seat->key[b] >= 0 && seat->src_axis[STICK_X] >= 0 && seat->dst_axis[STICK_X] >= 0 &&
            seat->src_axis[STICK_Y] >= 0 && seat->dst_axis[STICK_Y] >= 0;
 }
