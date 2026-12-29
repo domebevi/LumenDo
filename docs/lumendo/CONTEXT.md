@@ -1,15 +1,19 @@
 # LumenDo: contesto di progetto
 
-Documento di partenza per chi (persona o Claude) lavora su LumenDo. Aggiornato al 12/12/2026, build 19.
+Documento di partenza per chi (persona o Claude) lavora su LumenDo. Aggiornato al 29/12/2026.
 
 ## Cos'è
 
-- **LumenDo** è il fork personale di Domenico (Dome) di [Lumen](https://github.com/mattxslv/Lumen) di Matthew Silva:
-  home screen per handheld Android, controller-first, in Kotlin e Jetpack Compose. Licenza MIT, copyright originale
-  conservato in `LICENSE`.
+- **LumenDo** è il launcher di Domenico (Dome) per handheld Android: controller-first, in Kotlin e Jetpack Compose. È
+  nato dal codice di [Lumen](https://github.com/mattxslv/Lumen) 2.1.1 di Matthew Silva.
+- **Direzione dal 29/12/2026**: LumenDo va per la sua strada. Si continua dal codice attuale, senza riscriverlo, e non si
+  seguono più gli aggiornamenti di Lumen. Prima la pulizia del codice, poi la configurazione degli emulatori e la sync dei
+  salvataggi su Google Drive (in alternativa a RomM) come parti separate. Codice e impostazioni devono restare ordinati e
+  semplici.
+- Licenza MIT: il copyright originale resta in `LICENSE` e non si toglie.
 - Repository: **github.com/domebevi/LumenDo**, pubblico (GitHub non permette fork privati di repo pubblici; scelta
-  confermata: nessun segreto nel codice, Actions gratuite, merge facili da upstream).
-- Branch di default: **main**. Fork fatto da Lumen 2.1.1.
+  confermata: nessun segreto nel codice, Actions gratuite).
+- Branch di default: **main**.
 - Sviluppato soprattutto in vibe coding con Claude (lo dice anche il README).
 
 ## Setup di Dome
@@ -23,9 +27,10 @@ Documento di partenza per chi (persona o Claude) lavora su LumenDo. Aggiornato a
 ## Come si lavora (flusso)
 
 1. Claude non può compilare nel suo ambiente (Gradle e i repository Maven di Google non sono raggiungibili).
-2. Si lavora su un branch, si fa push: il workflow **Fork build** (`.github/workflows/fork-build.yml`) esegue i test di
-   `:core` più i test app filtrati, compila l'APK e lo carica come artifact `lumendo-debug-apk`.
-3. Attenzione: il check run risulta "success" anche quando i test falliscono; contano le annotazioni di tipo
+2. Si lavora su un branch, si fa push: il workflow **Fork build** (`.github/workflows/fork-build.yml`) esegue tutti i
+   test di `:core`, `:app` e `:privileged`, compila l'APK e lo carica come artifact `lumendo-debug-apk`.
+3. GitHub mostra al massimo 10 annotazioni per passo: con più test rossi l'elenco intero è nel log del job.
+   Attenzione: il check run risulta "success" anche quando i test falliscono; contano le annotazioni di tipo
    `failure`. I test falliti diventano annotazioni sul run. Claude legge esito, annotazioni e log da solo:
    `gh api repos/domebevi/LumenDo/commits/<sha>/check-runs`, `.../check-runs/<id>/annotations`,
    `.../actions/jobs/<id>/logs`.
@@ -40,11 +45,13 @@ perde, serve una disinstallazione.
 App id: `dev.odinportal.lumen.home.dev` (si installa accanto a Lumen ufficiale), versione `x.y.z-dev.N` con N = numero del
 run.
 
-Test instabili di Lumen originale, da ignorare se sono gli unici rossi:
-`SteamMetadataRepositoryTest.withInstalledGamesOnlyAGameThatIsNotInstalledGetsNothingUntilTheSwitchIsOff`,
-`PcHostManagerTest.forgettingThePcTakesItsGamesOut`.
+Un push sullo stesso branch annulla il run in corso.
 
-Regole del codice: quelle di `AGENTS.md` di Lumen (controller first, stesso stile, testi brevi, mai rischiare i dati,
+Test instabili, da ignorare se sono gli unici rossi:
+`SteamMetadataRepositoryTest.withInstalledGamesOnlyAGameThatIsNotInstalledGetsNothingUntilTheSwitchIsOff`,
+`PcHostManagerTest.forgettingThePcTakesItsGamesOut`, `PcHostManagerTest.aPcThatIsOffIsWokenAndWaitedFor`.
+
+Regole del codice: quelle di `AGENTS.md` (controller first, stesso stile, testi brevi, mai rischiare i dati,
 migrazioni Room con test, nessun segreto nell'APK, aggiornare `PRIVACY.md`, un test per ogni modifica, modifiche piccole).
 Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce da Lumen.
 
@@ -53,7 +60,7 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
 | Funzione | Dove |
 |---|---|
 | ARMSX2 e ARMSX2 Nightly per PS2 (`com.armsx2.Main`, URI del disco nell'extra `path`) | `core/.../library/Emulation.kt`, test `Armsx2Test` |
-| **Solo Shelf** (12/12): Library (griglia) e Art Book eliminati; qualsiasi layout salvato apre la Shelf; niente riga Layout in Impostazioni né nel menu rapido. Spotlight per ora resta nel codice ma non è raggiungibile | `shell/ShellPorts.kt` (`HomeMode`), `AndroidShellPorts.kt` (`readHomeMode`), test `HomeLayoutPreferenceTest` |
+| **Solo Shelf**: Library, Art Book (12/12) e Spotlight (29/12) eliminati. Le chiavi salvate `spotlight_trailer_delay` e `spotlight_background_shade` tengono il vecchio nome per non perdere la scelta fatta; `BACKGROUND_SHADE` e `TRAILER_DELAY` sono in `LibrarySettingsKeys` | `HomeScreen.kt`, `LibraryMode.kt`, `ShelfAndNotificationSettings.kt` |
 | Shelf minimal: art in un riquadro 16:9 in alto a destra (66% della larghezza, maschera trailer di Selene), sfumatura nera spessa in basso; niente statistiche né trailer in home | `screens/ShelfStage.kt` (`shelfFrame`, `SHELF_FRAME_WIDTH_SHARE`), `LibraryMode.kt` (`shelfShadeBottom`), test `ShelfFrameTest` |
 | A sulla copertina apre i Dettagli; lì parte il trailer (stesso riquadro, dopo il Trailer delay) con la musica del gioco | `DetailsScreen.kt`, `rememberShelfTrailer`, test `ShelfDetailsTrailerTest` |
 | Art, descrizione e trailer delle ROM da RomM, prima di Steam, IGDB e SteamGridDB | `core/.../metadata/ServerArt.kt`, `SteamMetadataRepository.kt` (`withServerArt`, `fetch`, `buildArt`), `core/.../romm/RomMLibrary.kt`, test `RomMArtTest` |
@@ -63,7 +70,11 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
 | Tetto delle art portato a 4 GB | `ArtMath.STORAGE_CAP_BYTES` |
 | **Menù in gioco su Indietro** (27/12): in un emulatore Indietro apre la pagina Game del pannello rapido (Resume, Go to LumenDo, Emulator menu, Close game con seconda A). Si apre al rilascio di Indietro, a tasto già risposto: Android aspetta il servizio 500 ms e poi passa il tasto al gioco, e a Eden (`enableOnBackInvokedCallback`) basta il rilascio per aprire il suo menù. Le altre schermate dell'emulatore tengono il loro Indietro. Close game è l'Arresto forzato di Android | `launch/GameKeys.kt`, `QuickPanel.kt` (`GameMenu`), `EmulatorScreens.kt`, test `LumenDoGameMenuTest` |
 | **Controllers as players** (27/12, posti 2-4 il 29/12): spento di default, si accende dal menù in gioco o dal pannello rapido (serve PServer). Con un gioco aperto ogni controller esterno viene preso in esclusiva (EVIOCGRAB) e diventa un giocatore, nell'ordine scelto nel menù (righe Player 1-4, Sx/Dx spostano, A = Player 1). Player 1 è il nodo dei controlli integrati, condiviso o da soli; Player 2-4 sono controller uinput "LumenDo Player N", con gli ID AYN perché il firmware ripresenta quelli con altri ID, e restano fino alla fine del gioco. I controlli integrati non si possono escludere: passa tutto dal loro nodo. Il firmware AYN ripresenta ogni controller esterno come gemello `2020:0111` con lo stesso nome e toglie il nodo originale; i controlli integrati sono `2020:0112` in modalità Xbox. Provato il 29/12: posto 1 funziona; col Switch Pro il gemello manda i tasti per nome (quello in basso = B) e la levetta destra su Z/RZ, corretto in `seat_build`. Posti 2-4 da provare. Niente vibrazione sui controller esterni, che restano elencati (fermi) da Android | `privileged/src/main/cpp/seat.c`, `seat_map.c`, `ControllerSeatCommand.kt`, `launch/ControllerSeat.kt`, `QuickPanel.kt`, test `seat_map_test.c`, `LumenDoControllerSeatTest`, `ControllerSeatCommandTest` |
-| CI del fork, firma stabile, release, README | `.github/workflows/fork-build.yml`, `README.md` |
+| **Platforms**: una pagina per piattaforma con cartella dei giochi, emulatore, cartella dei salvataggi, sync, logo; cartelle madri Roms e Saves con assegnazione automatica | `PlatformScreen.kt`, `PlatformFolders` in `core`, `shell/ShellFolders.kt`, `shell/ShellPlatforms.kt` |
+| **Salvataggi con RomM** (20/12, non ancora provati sul dispositivo): invio a fine sessione, presa prima dell'avvio se sul server sono più nuovi, backup locale prima di sovrascrivere; se sono cambiati entrambi resta quello del dispositivo. I file di un gioco sono quelli cambiati nella cartella dei salvataggi mentre girava. Spenta di default, si accende per piattaforma | `core/.../saves` (`SaveSync`, `SaveSyncSessions`) |
+| Copertina sincronizzata nei due sensi con RomM; metadata riscaricati con R3 tenuto | `core/.../metadata/CoverSync.kt` |
+| Aggiornamenti dall'app, dalle release di questo repository | `update/` |
+| CI, firma stabile, release, README | `.github/workflows/fork-build.yml`, `README.md` |
 
 ## Cose verificate (da non riscoprire)
 
@@ -75,32 +86,33 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
   metadata accetta solo HTTPS verso host ammessi. Per questo i file di RomM passano dal client RomM (URL con prefisso
   `lumen-server:`).
 - Le credenziali RomM si inseriscono in Impostazioni > Game sources > RomM server; sono salvate cifrate sul dispositivo.
-- Nel CI girano solo i test app elencati in `fork-build.yml`. Molti altri test app di Lumen (Spotlight, impostazioni,
-  layout) descrivono il comportamento originale e oggi fallirebbero: vanno aggiornati o tolti quando si tocca quella parte.
 - I trailer di Lumen arrivano da Steam (se il gioco è su Steam) o da una ricerca YouTube.
 - Wave Launcher non è open source; Lumen originale non sincronizza i salvataggi.
 
+## Com'è diviso il codice
+
+`ShellController` è il punto a cui parlano le schermate; il lavoro sta in file per argomento, tutti in `shell/`:
+
+- `RunningGames`: avvio, gioco in corso, giochi sospesi, chiusura. `LoadingScreenService`: il servizio di accessibilità.
+- `ShellNotices` (avvisi), `ShellCards` (schede di download e fine sessione), `ParentalLock` (PIN), `GameNativeScan`.
+- Funzioni di estensione di `ShellController`: `ShellFolders`, `ShellPlatforms`, `ShellLibrary`, `ShellArtwork`,
+  `ShellAccounts`, `ShellBackup`, `ShellMediaDownloads`, `ShellSupport` (segnalazioni e aggiornamenti).
+- `ShellDependencies` elenca ciò che l'app passa al controller; nei test ci sono i finti (`Fakes.kt`).
+
+In `core/.../metadata`: `SteamMetadataRepository` tiene la coda e il database, `GameSources` interroga i servizi,
+`ArtBuilder` prepara le immagini, `MetadataFetch` scarica.
+
+Resti noti: `tools/qa`, `docs/qa` e la descrizione in `fastlane` parlano ancora di Spotlight e di Lumen. Le schermate Store
+e News esistono ma nessun pulsante le apre dal 12/12: si decide con Dome se rimetterle o toglierle.
+
 ## Da fare
 
-1. **Passo 2 dell'estetica** (prossimo): togliere il codice di Spotlight a pezzi (ShellController, impostazioni,
-   card, notifiche), con build verde a ogni pezzo. Tenere sfumatura sfondo (`BACKGROUND_SHADE`) e `TRAILER_DELAY`,
-   che oggi stanno nelle impostazioni di Spotlight ma servono a Shelf e Dettagli.
-2. **Salvataggi con RomM** (rimandati da Dome il 12/12). Progetto concordato:
-   - pagina **Impostazioni > Salvataggi**: sync attiva o no; per ogni emulatore una cartella scelta col selettore di
-     Android (SAF), un percorso suggerito, uno stato (Pronta, Da scegliere, Non accessibile) e un interruttore; elenco delle
-     ultime sync ed errori;
-   - upload alla fine della sessione (Lumen sa già quando un gioco si chiude), download prima dell'avvio se su RomM c'è un
-     salvataggio più recente, backup locale prima di sovrascrivere, domanda in caso di conflitto;
-   - PS2: le memory card a file `.ps2` non si possono dividere per gioco, servono quelle **a cartella**; i salvataggi del
-     gioco sono le sottocartelle cambiate durante la sessione, caricate come zip e abbinate alla ROM;
-   - Dolphin: la cartella di default è in `Android/data`, illeggibile senza Shizuku (che Lumen supporta in modo opzionale).
-     Alternative: spostare la cartella utente di Dolphin, o la modalità GCI folder. Da verificare;
-   - ordine: ARMSX2, poi Dolphin, poi Eden (salvataggi in `/data/data`, il caso più difficile).
-   - Per partire serve sapere da Dome dove salva ARMSX2 e se usa memory card a file o a cartella.
-3. Eventuale dimensione regolabile delle copertine nella Shelf.
-4. Allineamento periodico con Lumen upstream (merge su main): con i layout eliminati, aspettarsi conflitti in
-   `HomeScreen.kt` e nelle impostazioni.
-5. Eventuale PR a Lumen originale per ARMSX2.
+1. Colori, sfondi e disposizione delle impostazioni: prima una proposta visiva, poi il codice.
+2. Dividere `SettingsScreen.kt` insieme al nuovo ordine delle impostazioni.
+3. Configurazione completa degli emulatori.
+4. Sync dei salvataggi su Google Drive, in alternativa a RomM. Quella con RomM va provata sul dispositivo.
+   - PS2: le memory card a file `.ps2` non si possono dividere per gioco, servono quelle **a cartella**.
+   - Eden tiene i salvataggi in `/data/data`: il caso più difficile.
 
 ## Preferenze di Dome
 

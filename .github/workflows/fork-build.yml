@@ -1,6 +1,6 @@
 name: Fork build
 
-# LumenDo: builds every branch and runs the core unit tests. With the DEBUG_KEYSTORE_B64 secret (a debug keystore,
+# LumenDo: builds every branch and runs every unit test. With the DEBUG_KEYSTORE_B64 secret (a debug keystore,
 # base64), every build is signed with that same key, so it installs over the last one; builds of main are then also
 # published as a GitHub release, for Obtainium.
 on:
