@@ -113,15 +113,6 @@ class DetailsScreenTest {
         assertEquals("left $leftGap vs right $rightGap", leftGap, rightGap, 3f)
     }
 
-    /** QA 2026-12-05: with no captures band, "Your activity" starts at the left margin like Screenshots, not mid-screen. */
-    @Test
-    fun yourActivityStartsAtTheLeftMarginWithoutCaptures() {
-        start(FakeSteamAccount(), "g2", mapOf("g2" to GameMetadata("g2", screenshotUris = listOf("/art/shot1.jpg"))))
-        val activity = compose.onNodeWithTag(DetailsKeys.ACTIVITY).fetchSemanticsNode().positionInRoot.x
-        val screenshots = compose.onNodeWithText("Screenshots").fetchSemanticsNode().positionInRoot.x
-        assertEquals(screenshots, activity, 1f)
-    }
-
     @Test
     fun onlyOpeningAndClosingTheGamePageUseItsOwnFade() {
         assertEquals(true, detailsSwitch(Destination.Home, Destination.Details("g1"), forward = true))

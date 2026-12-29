@@ -76,10 +76,10 @@ class EmptyTabHeroTest {
         compose.waitForIdle()
     }
 
-    /** Tabs: Android, All, Moonlight. */
+    /** Tabs: Android, All, Moonlight; the home opens on the first and L1 goes round to the last. */
     private fun openMoonlightTab() {
         start(setOf(GameSource.MOONLIGHT))
-        press(KeyEvent.KEYCODE_BUTTON_R1)
+        press(KeyEvent.KEYCODE_BUTTON_L1)
     }
 
     private val current get() = controller.navigator.current.destination
@@ -175,8 +175,7 @@ class EmptyTabHeroTest {
     @Test
     fun theSteamCodeOnAnEmptyTabIsCompact() {
         start(setOf(GameSource.GAMENATIVE))
-        // tabs: GameNative, All, Android
-        press(KeyEvent.KEYCODE_BUTTON_L1)
+        // tabs: GameNative (the home opens on it), All, Android
         compose.onNodeWithText("Add your Steam games").assertExists()
         val code = compose.onNodeWithTag(SteamSignInKeys.QR).fetchSemanticsNode()
         val screen = compose.onRoot().fetchSemanticsNode().size

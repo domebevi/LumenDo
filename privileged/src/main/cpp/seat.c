@@ -336,6 +336,22 @@ static void move_players(const struct pad_entry *builtin) {
     if (players[b].taken) resync(b);
 }
 
+// The controllers whose A and B the player wants swapped, by name: the "swap" file's lines.
+static void swap_buttons(void) {
+    static char text[4096];
+    char path[300];
+    snprintf(path, sizeof(path), "%s/swap", folder);
+    if (!read_file(path, text, sizeof(text))) text[0] = 0;
+    for (int p = 0; p < PLAYERS; p++) {
+        if (!players[p].taken) continue;
+        bool on = names_have(text, players[p].name);
+        if (players[p].seat.ab_swapped == on) continue;
+        send(to[p], outs, seat_release(&players[p].seat, outs));
+        seat_swap_ab(&players[p].seat, on);
+        resync(p);
+    }
+}
+
 // Looks at which controllers there are, seats the new ones and says who plays.
 static void look(void) {
     static char text[65536], state[2048];
@@ -383,6 +399,7 @@ static void look(void) {
         if (result == FAILED) error = strerror(errno);
         if (result == UNKNOWN) refused[event] = true;
     }
+    swap_buttons();
     int at = snprintf(state, sizeof(state), "error\t%s\n", error);
     for (int p = 0; p < PLAYERS; p++) {
         if (players[p].taken) at += snprintf(state + at, sizeof(state) - (size_t)at, "player\t%d\t%s\n", p + 1, players[p].name);

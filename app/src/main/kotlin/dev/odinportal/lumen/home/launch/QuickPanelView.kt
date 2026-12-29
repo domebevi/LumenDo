@@ -987,14 +987,15 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
     QuickItem.PLAYER_1, QuickItem.PLAYER_2, QuickItem.PLAYER_3, QuickItem.PLAYER_4 -> {
         val player = PLAYER_ROWS.indexOf(item) + 1
         val controller = state.seatState?.players?.get(player)
+        val swapped = controller != null && controller in state.seatState?.abSwapped.orEmpty()
         RowLook(
             LumenIcon.EMULATION,
             "Player $player",
             value = controller ?: "Built-in controls",
             why = when {
                 controller == null -> null
-                player == 1 -> "Shared with the built-in controls. Right makes it Player 2."
-                else -> "Left / Right change player, A makes it Player 1."
+                swapped -> "A and B swapped in this emulator. Press A to undo, Left / Right to change player."
+                else -> "Press A to swap A and B in this emulator, Left / Right to change player."
             },
         )
     }

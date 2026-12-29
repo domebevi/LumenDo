@@ -123,7 +123,7 @@ class GameOptionsTest {
         start(native.id)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_BUTTON_A) // Favourite on
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 8)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 7)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals("Remove Game 1?", controller.dialog?.title)
         assertEquals("It stays installed, and Hidden games in Settings brings it back.", controller.dialog?.body)
@@ -141,7 +141,7 @@ class GameOptionsTest {
     @Test
     fun keepItLeavesTheGameInTheLibrary() {
         start(native.id)
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 9)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 8)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals("Remove Game 1?", controller.dialog?.title)
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -170,7 +170,7 @@ class GameOptionsTest {
     fun metadataSourceOpensALevelWithCrumbsAndBStepsBackToTheRowThatOpenedIt() {
         start(native.id)
         compose.onNodeWithTag(GAME_OPTIONS_CRUMBS_TAG).assertTextEquals("GAME OPTIONS")
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 7) // Play, Favourite, Add to collection, Move, Rename, Hidden, Show on home, Metadata source
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 6) // Play, Favourite, Add to collection, Rename, Hidden, Show on home, Metadata source
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithTag(GAME_OPTIONS_CRUMBS_TAG).assertTextEquals("GAME 1")
         compose.onNodeWithText("Metadata source").assertExists()
@@ -192,7 +192,7 @@ class GameOptionsTest {
     @Test
     fun refreshScreenshotsFetchesTheGameAgain() {
         start(native.id)
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 7)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 6)
         press(KeyEvent.KEYCODE_BUTTON_A)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(listOf(native.id), shell.metadata.ingestRequests.last())

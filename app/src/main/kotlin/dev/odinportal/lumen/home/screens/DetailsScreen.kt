@@ -97,7 +97,6 @@ object DetailsKeys {
     val PILLS = listOf(PLAY, OPTIONS)
     const val ACHIEVEMENTS_STAT = "details:achievements"
     const val TITLE = "details:title"
-    const val ACTIVITY = "details:activity"
     fun media(index: Int) = "details:media:$index"
     fun more(index: Int) = "details:more:$index"
 }

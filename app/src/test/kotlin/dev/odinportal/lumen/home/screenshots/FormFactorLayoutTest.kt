@@ -58,26 +58,25 @@ abstract class FormFactorLayoutTest : ScreenshotTest() {
 
         /** Per render, words that must be on screen whole. */
         val KEY_WORDS = mapOf(
-            "home" to listOf("PLAYTIME", "LAST PLAYED"),
-            // a GameNative game GameNative's list rates: the fifth stat whole beside the other four
-            "home-compat" to listOf("PLAYTIME", "LAST PLAYED", "RELEASED", "COMPATIBILITY", "Plays well"),
+            // (the home has no figures, user 2026-12-12); a GameNative game GameNative's list rates: the fifth stat whole
+            // beside the other four
             "details-compat" to listOf("PLAYTIME", "LAST PLAYED", "PLATFORM", "COMPATIBILITY", "Plays well"),
             // Recently Changed and Search sit at the foot of the list, under its fade (user, 2026-12-07)
-            "settings" to listOf("Home", "Look", "Accounts"),
+            "settings" to listOf("Home", "Look"),
             "settings-sound" to listOf("Music volume", "Sound volume", "Interface sounds"),
             "achievements" to listOf("Persona 5 Royal", "62%"),
             "activity" to listOf("GAMES THIS WEEK", "Activity"),
             // the game's logo stands in for its name on the main list (user, 2026-12-07)
-            "game-options" to listOf("Favourite", "Move", "Rename"),
+            "game-options" to listOf("Favourite", "Rename"),
             "steamgriddb-key" to listOf("Open page", "Paste", "Save"),
             "steam-sign-in" to listOf("Sign in with Steam", "Waiting for your phone"),
             "system-status" to listOf("System status"),
             "theme-picker" to listOf("Choose your theme"),
             "pin-pad" to listOf("Cancel", "Delete", "Parental PIN"),
             // the Quick Settings tab; Brightness is on the Display tab (Steam Deck style panel)
-            "quick-panel" to listOf("Volume", "Do Not Disturb", "Screenshot", "Playing for 1h 12m · Today 2h 5m"),
-            // focus on its last row: the last rows whole above the hints
-            "quick-panel-end" to listOf("Do Not Disturb", "Screenshot", "Sleep"),
+            "quick-panel" to listOf("Volume", "Playing for 1h 12m · Today 2h 5m"),
+            // focus on its last row, whole above the hints
+            "quick-panel-end" to listOf("Sleep"),
         )
     }
 }

@@ -127,7 +127,9 @@ class GameScreenService : AccessibilityService() {
             // after this key's answer has gone back to Android: building the panel takes a while
             main.post {
                 val inGame = hasGame() && !isPaused() && front() == GameKeys.Front.GAME
-                if (inGame && !keys.panelOpen && showOverGame(menuFirst = true)) playScreen = frontActivity
+                // Start and Select open it over the emulator's settings too, which are not where it plays
+                val playing = menuOnBack()
+                if (inGame && !keys.panelOpen && showOverGame(menuFirst = true) && playing) playScreen = frontActivity
             }
         }
 
@@ -426,7 +428,7 @@ class GameScreenService : AccessibilityService() {
     private fun updatePauseKeys() {
         val game = gamePause.game
         val paused = gamePause.paused.value
-        controllerSeat.gameOpen(game != null)
+        controllerSeat.gameOpen(game != null, game?.packageName)
         if (!paused) lumenSeenWhilePaused = false
         if (game != null) {
             val top = currentTop()

@@ -17,7 +17,7 @@ internal class PServerReadCommand private constructor(val key: SnapshotKey) {
 }
 
 /**
- * A command that mutates state (an app cgroup freeze, ADR-0021), whose text is built only from validated inputs — a
+ * A command that mutates state (an app cgroup freeze, ADR-0021; LumenDo: a leftover process ended), whose text is built only from validated inputs — a
  * package name matched to [AppFreezePolicy]'s strict pattern, or an integers-only app uid. There is no public String
  * constructor, so no caller text ever reaches PServer.
  */
@@ -25,6 +25,7 @@ internal class PServerExecCommand private constructor(val text: String) {
     companion object {
         fun resolveCgroup(packageName: String) = PServerExecCommand(AppCgroupFreeze.resolveCommand(packageName))
         fun taskOf(packageName: String) = PServerExecCommand(AppTaskLookup.command(packageName))
+        fun endLeftover(packageName: String) = PServerExecCommand(AppLeftover.command(packageName))
         fun gameNativeContainer() = PServerExecCommand(GameNativeContainer.COMMAND)
         fun freeze(uid: String, freeze: Boolean) = PServerExecCommand(AppCgroupFreeze.freezeCommand(uid, freeze))
         fun controllerSeat(paths: ControllerSeatCommand.Paths, pid: Int) = ControllerSeatCommand.start(paths, pid)?.let(::PServerExecCommand)

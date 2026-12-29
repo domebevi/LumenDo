@@ -258,7 +258,7 @@ class TrailerControllerTest {
     }
 
     @Test
-    fun spotlightCardLoopsForAsLongAsItsTileStaysSelected() = runTest {
+    fun aTrailerLoopsForAsLongAsItsGameStaysSelected() = runTest {
         val trailers = controller()
         trailers.request(owner, request("a", TrailerSlot.LIBRARY_BOX))
         advance(2_500 + 120_000)
@@ -280,9 +280,9 @@ class TrailerControllerTest {
     }
 
     @Test
-    fun spotlightFollowsTheSettingAndR3FlipsIt() = runTest {
+    fun theViewerFollowsTheSettingAndR3FlipsIt() = runTest {
         val trailers = controller()
-        trailers.request(owner, request("a", TrailerSlot.LIBRARY_BOX))
+        trailers.request(owner, request("a", TrailerSlot.VIEWER))
         advance(2_500)
         val player = players.created.single()
         assertEquals(true, player.muted)
@@ -290,7 +290,7 @@ class TrailerControllerTest {
         assertEquals(false, player.muted)
         assertTrue(trailers.toggleSound())
         assertEquals(true, player.muted)
-        trailers.request(owner, request("b", TrailerSlot.LIBRARY_BOX))
+        trailers.request(owner, request("b", TrailerSlot.VIEWER))
         advance(2_500)
         assertEquals(true, player.muted)
     }
@@ -318,7 +318,7 @@ class TrailerControllerTest {
         val trailers = controller()
         trailers.setPreviewSound(true)
         assertFalse("no trailer", trailers.withSound)
-        trailers.request(owner, request("a", TrailerSlot.LIBRARY_BOX))
+        trailers.request(owner, request("a", TrailerSlot.VIEWER))
         assertTrue(trailers.state is TrailerState.Waiting)
         assertTrue(trailers.withSound)
         assertFalse("not heard yet", trailers.soundOn)

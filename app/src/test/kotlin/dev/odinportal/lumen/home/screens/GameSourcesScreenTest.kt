@@ -301,7 +301,7 @@ class GameSourcesScreenTest {
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         card(GameSourcesKeys.SHORTCUTS).assertIsSelected()
-        shown("LUMEN ISN'T HOME")
+        shown("LUMENDO ISN'T HOME")
         compose.onNodeWithText(SHORTCUTS_NEED_HOME).assertExists()
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertTrue("A lists Lumen among the home apps", alias.isEnabled())

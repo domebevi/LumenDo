@@ -219,7 +219,7 @@ class PcStreamingTest {
             launchExtras = mapOf(Integrations.MOONLIGHT_EXTRA_UUID to "uuid", Integrations.MOONLIGHT_EXTRA_NAME to "gaming-pc", Integrations.MOONLIGHT_EXTRA_APP_ID to "5"),
             hostOffline = true,
         )
-        start(null, games = listOf(game))
+        start(Destination.Details(game.id), games = listOf(game))
         compose.onAllNodesWithText(PC_OFFLINE).onFirst().assertExists()
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(PC_OFFLINE, controller.notice?.title)
