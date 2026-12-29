@@ -12,6 +12,8 @@ data class SeatState(
     /** Their buttons couldn't be placed: they stay controllers of their own. */
     val unsupported: List<String> = emptyList(),
     val error: String? = null,
+    /** The controllers whose A and B are swapped in this emulator. */
+    val abSwapped: Set<String> = emptySet(),
 ) {
     /** Two players change places; an empty place is one too. */
     fun swapped(from: Int, to: Int): SeatState {
@@ -58,6 +60,9 @@ class ControllerSeat(
     private val on = File(folder, "on")
     private val stateFile = File(folder, "state")
     private var gameOpen = false
+
+    /** The app the open game runs in: A and B are swapped for a controller in it, and no other. */
+    private var playedIn: String? = null
     private var startFailed = false
 
     /** What a move just asked for, shown until the program has done it. */
@@ -70,7 +75,7 @@ class ControllerSeat(
         get() = when {
             !active -> SeatState()
             startFailed -> SeatState(error = "no root")
-            else -> expected?.takeIf { clock() < expectedUntil } ?: read()
+            else -> expected?.takeIf { clock() < expectedUntil } ?: read().copy(abSwapped = swaps())
         }
 
     /** The players are the seat's now: it is on and a game is open. */
@@ -89,11 +94,34 @@ class ControllerSeat(
         update()
     }
 
-    /** A game Lumen started is open (in front or paused), or no longer. */
-    fun gameOpen(open: Boolean) {
-        if (open == gameOpen) return
-        gameOpen = open
-        update()
+    /** A game Lumen started is open (in front or paused) in the app [packageName], or no longer. */
+    fun gameOpen(open: Boolean, packageName: String? = null) {
+        val otherApp = open && packageName != playedIn
+        playedIn = packageName
+        if (open != gameOpen) {
+            gameOpen = open
+            update()
+        } else if (otherApp && active) {
+            expected = null
+            runCatching { write(File(folder, "swap"), swaps().joinToString("\n")) }
+        }
+    }
+
+    private fun swapsKey() = "$KEY_SWAPS$playedIn"
+
+    private fun swaps(): Set<String> = prefs.getStringSet(swapsKey(), null).orEmpty().toSet()
+
+    /**
+     * A and B of [player]'s controller change places, or go back, in this game's app only: emulators disagree on which is
+     * which (user, 2026-12-29: right in the others, swapped in PPSSPP). Kept for the next time.
+     */
+    fun swapAb(player: Int) {
+        val controller = state.players[player] ?: return
+        val now = swaps()
+        val next = if (controller in now) now - controller else now + controller
+        if (runCatching { write(File(folder, "swap"), next.joinToString("\n")) }.isFailure) return
+        prefs.edit().putStringSet(swapsKey(), next).apply()
+        expected = expected?.copy(abSwapped = next)
     }
 
     /** The controllers of two players change places (one of them may have none). */
@@ -132,6 +160,7 @@ class ControllerSeat(
             folder.mkdirs()
             stateFile.delete()
             File(folder, "move").delete()
+            write(File(folder, "swap"), swaps().joinToString("\n"))
             write(on, firstPlayer())
         }.isSuccess
         if (!ready) {
@@ -149,6 +178,7 @@ class ControllerSeat(
         const val PREFS = "controller_seat"
         private const val KEY = "enabled"
         private const val KEY_BUILT_IN_ALONE = "built_in_alone"
+        private const val KEY_SWAPS = "swap_ab:"
 
         /** The program looks for a move four times a second. */
         private const val MOVE_MS = 700L

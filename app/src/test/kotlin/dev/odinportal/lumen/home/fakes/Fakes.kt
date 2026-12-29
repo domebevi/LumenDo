@@ -882,6 +882,15 @@ class FakeGameProcesses(var clock: Long = 1_000_000L) : dev.odinportal.lumen.hom
 
     override suspend fun taskId(packageName: String): Int? = taskIds[packageName]
 
+    /** LumenDo: what ending an emulator's leftover process finds, and which were asked for. */
+    var leftover = dev.odinportal.lumen.privileged.LeftoverEnd.UNKNOWN
+    val leftoversEnded = mutableListOf<String>()
+
+    override suspend fun endLeftover(packageName: String): dev.odinportal.lumen.privileged.LeftoverEnd {
+        leftoversEnded += packageName
+        return leftover
+    }
+
     var gameNativeContainer: String? = null
 
     override suspend fun gameNativeContainer(): String? = gameNativeContainer

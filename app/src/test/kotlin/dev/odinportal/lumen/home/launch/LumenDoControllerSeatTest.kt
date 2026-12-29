@@ -111,6 +111,30 @@ class LumenDoControllerSeatTest {
         assertFalse(File(files.root, "seat/move").exists())
     }
 
+    @Test
+    fun aAndBAreSwappedForOneControllerInOneEmulator() {
+        val seat = seat()
+        val swap = File(files.root, "seat/swap")
+        seat.setEnabled(true)
+        seat.gameOpen(true, "org.ppsspp.ppsspp")
+        File(files.root, "seat/state").writeText("error\t\nplayer\t1\tPro Controller\n")
+        assertEquals("", swap.readText())
+
+        seat.swapAb(1)
+        assertEquals("Pro Controller", swap.readText())
+        assertEquals(setOf("Pro Controller"), seat.state.abSwapped)
+
+        seat.gameOpen(true, "dev.eden.eden_emulator")
+        assertEquals("another emulator, straight from the first", "", swap.readText())
+        assertEquals(emptySet<String>(), seat.state.abSwapped)
+        seat.gameOpen(false)
+        seat.gameOpen(true, "org.ppsspp.ppsspp")
+        assertEquals("kept for the next time", "Pro Controller", swap.readText())
+        File(files.root, "seat/state").writeText("error\t\nplayer\t1\tPro Controller\n")
+        seat.swapAb(1)
+        assertEquals("", swap.readText())
+    }
+
     /** The menu: a row for each player there is, moved with Left and Right. */
     @Test
     fun theGamePageShowsWhoPlaysAndMovesThem() {
@@ -125,6 +149,9 @@ class LumenDoControllerSeatTest {
             override fun moveController(from: Int, to: Int) {
                 now = now.swapped(from, to)
             }
+            override fun swapAb(player: Int) {
+                now = now.copy(abSwapped = now.abSwapped + now.players.getValue(player))
+            }
         }
         val actions = FakeQuickActions().apply { menu = GameMenu(emulator = true, first = true) }
         val state = QuickPanelState(FakeQuickControls(root = true), actions, "Wind Waker", lumen = lumen, clock = { now })
@@ -136,7 +163,11 @@ class LumenDoControllerSeatTest {
         assertEquals("2 external controllers connected.", rowLook(state, QuickItem.CONTROLLER_SEAT).why)
 
         state.tap(QuickItem.PLAYER_2)
-        assertEquals("A makes it Player 1", listOf("DualSense", "Pro Controller"), players())
+        assertEquals("A swaps its A and B", setOf("DualSense"), lumen.now.abSwapped)
+        assertTrue(rowLook(state, QuickItem.PLAYER_2).why!!.startsWith("A and B swapped in this emulator."))
+        assertFalse(rowLook(state, QuickItem.PLAYER_1).why!!.startsWith("A and B swapped"))
+        state.onAction(InputAction.LEFT, isRepeat = false)
+        assertEquals(listOf("DualSense", "Pro Controller"), players())
         assertEquals(QuickItem.PLAYER_1, state.focused)
         state.onAction(InputAction.RIGHT, isRepeat = false)
         state.onAction(InputAction.RIGHT, isRepeat = false)

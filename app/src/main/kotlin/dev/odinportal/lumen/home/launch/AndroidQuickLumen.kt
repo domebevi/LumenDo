@@ -153,6 +153,9 @@ internal class AndroidQuickLumen(
     override fun moveController(from: Int, to: Int) {
         seat?.move(from, to)
     }
+    override fun swapAb(player: Int) {
+        seat?.swapAb(player)
+    }
 
     override fun perfOverlay(): Int = settings.perfOverlay
     override fun setPerfOverlay(level: Int) = update { it.copy(perfOverlay = level.coerceIn(0, 4)) }

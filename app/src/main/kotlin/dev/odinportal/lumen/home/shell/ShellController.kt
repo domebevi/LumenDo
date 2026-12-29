@@ -1371,6 +1371,41 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
     /** Starts [game] behind the loading screen; [resume] uses the intent that brings back the game's task if it has one. */
     private fun play(game: GameEntry, resume: Boolean) {
+        if (!dev.odinportal.lumen.core.library.Emulation.needsFreshProcess(game.packageName)) {
+            playWithSaves(game, resume)
+            return
+        }
+        // LumenDo: a second Play meanwhile does nothing
+        if (endingLeftover?.isActive == true) return
+        endingLeftover = deps.scope.launch {
+            val found = withTimeoutOrNull(LEFTOVER_MILLIS) { deps.processes.endLeftover(game.packageName) }
+            when {
+                found == dev.odinportal.lumen.privileged.LeftoverEnd.ENDED -> playWithSaves(game, resume = false)
+                found == dev.odinportal.lumen.privileged.LeftoverEnd.OPEN && !resume -> playOverUnknownGame(game)
+                else -> playWithSaves(game, resume)
+            }
+        }
+    }
+
+    /** LumenDo: an emulator's leftover process being ended before a game starts in it ([play]). */
+    private var endingLeftover: Job? = null
+
+    /**
+     * LumenDo: [game]'s emulator is open, though Lumen knows of no game in it (Lumen restarted, or the player opened it).
+     * The last game played in it comes back as it is; for another one the player is asked, as unsaved progress would go.
+     */
+    private fun playOverUnknownGame(game: GameEntry) {
+        val last = deps.library.games.value
+            .filter { it.packageName == game.packageName && it.lastPlayedAtMillis != null }
+            .maxByOrNull { it.lastPlayedAtMillis ?: 0L }
+        if (last == null || last.id == game.id) {
+            playWithSaves(game, resume = true)
+            return
+        }
+        askToCloseForRunner(last, game) { closeGame(last, last.packageName) { play(game, resume = false) } }
+    }
+
+    private fun playWithSaves(game: GameEntry, resume: Boolean) {
         // LumenDo: a fresh start of a game whose saves sync first takes the server's when newer (user, 2026-12-20)
         val system = game.launchExtras[dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM]
         if (!resume && game.id.startsWith("rom:") && system != null && system in deps.saveSync.systems.value) {
@@ -1736,12 +1771,14 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     }
 
     /**
-     * Another game open in the same hosted runner as [game] (GameNative runs one game at a time): the game in front or a
+     * Another game open in the same hosted runner as [game] (GameNative, and Eden, run one game at a time): the game in front or a
      * suspended one. Starting [game] would either bring that other game back (its live task) or hang the runner on a second
      * launch, so the player is asked to close it first.
      */
     private fun otherGameInHostedRunner(game: GameEntry): GameEntry? {
-        if (!GameExit.isHosted(game.source, game.packageName)) return null
+        val oneAtATime = GameExit.isHosted(game.source, game.packageName) ||
+            dev.odinportal.lumen.core.library.Emulation.needsFreshProcess(game.packageName)
+        if (!oneAtATime) return null
         val open = listOfNotNull(runningGameId) + suspendedGames.map { it.gameId }
         return open.asSequence()
             .filter { it != game.id }
@@ -1790,7 +1827,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             ShellDialog(
                 icon = LumenIcon.CLOSE,
                 title = "Close ${open.title}?",
-                body = "GameNative runs one game at a time. Unsaved progress in ${open.title} is lost.",
+                body = "${if (GameExit.isHosted(game.source, game.packageName)) "GameNative" else dev.odinportal.lumen.core.library.Emulation.emulatorName(game.packageName)} runs one game at a time. Unsaved progress in ${open.title} is lost.",
                 yesLabel = "Close and play",
                 noLabel = "Cancel",
                 warning = true,
@@ -3240,6 +3277,9 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
         /** A privileged look slower than this tells nothing (Shizuku still connecting, a busy system). */
         private const val PRIVILEGED_LOOK_MILLIS = 1_500L
+
+        /** LumenDo: an emulator's leftover process not ended by then: the game starts as it is. */
+        private const val LEFTOVER_MILLIS = 3_000L
 
         /** LumenDo: how long a start waits for the server's saves before the game starts anyway. */
         private const val SAVE_FETCH_MILLIS = 15_000L

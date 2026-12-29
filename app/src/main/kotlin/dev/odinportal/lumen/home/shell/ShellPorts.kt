@@ -285,6 +285,10 @@ interface GameProcesses {
     /** The id of [packageName]'s open task, read by a privileged backend; null when none or no backend can read it. */
     suspend fun taskId(packageName: String): Int? = null
 
+    /** LumenDo: ends the process [packageName] keeps with no task of its own left (root); one with a task is left alone. */
+    suspend fun endLeftover(packageName: String): dev.odinportal.lumen.privileged.LeftoverEnd =
+        dev.odinportal.lumen.privileged.LeftoverEnd.UNKNOWN
+
     /** The container of the game GameNative has open (`STEAM_1145360`), read as root; null when it can't be read. */
     suspend fun gameNativeContainer(): String? = null
 }

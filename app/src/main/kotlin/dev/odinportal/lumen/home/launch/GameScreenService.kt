@@ -465,7 +465,7 @@ class GameScreenService : AccessibilityService() {
     private fun updatePauseKeys() {
         val game = gamePause.game
         val paused = gamePause.paused.value
-        controllerSeat.gameOpen(game != null)
+        controllerSeat.gameOpen(game != null, game?.packageName)
         if (!paused) lumenSeenWhilePaused = false
         if (game != null) {
             val top = currentTop()

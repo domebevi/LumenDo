@@ -142,6 +142,12 @@ object Emulation {
         EmulatorLaunch.Saf(it, "org.yuzu.yuzu_emu.activities.EmulationActivity", "android.nfc.action.TECH_DISCOVERED", extensions = SWITCH_DUMPS)
     }
 
+    /**
+     * LumenDo: whether [packageName] plays one game per process: Eden keeps the last game's session in its process, and a
+     * game started in it while that is still there closes at once (user, 2026-12-29).
+     */
+    fun needsFreshProcess(packageName: String): Boolean = EDEN_FAMILY.any { it.packageName == packageName }
+
     // Kenji-NX (ES-DE's KENJI-NX rule): its own action, the ROM's document URI in `bootPath`
     private const val KENJI_NX = "org.kenjinx.android"
     private val KENJI = EmulatorLaunch.Saf(KENJI_NX, "$KENJI_NX.MainActivity", "org.kenjinx.android.LAUNCH_GAME", "bootPath", extensions = setOf("nsp", "xci"))

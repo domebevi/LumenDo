@@ -802,6 +802,9 @@ class AndroidGameProcesses(
 
     override suspend fun taskId(packageName: String): Int? = privileged?.taskIdOf(packageName)
 
+    override suspend fun endLeftover(packageName: String): dev.odinportal.lumen.privileged.LeftoverEnd =
+        privileged?.endLeftover(packageName) ?: dev.odinportal.lumen.privileged.LeftoverEnd.UNKNOWN
+
     override suspend fun gameNativeContainer(): String? = privileged?.gameNativeContainer()
 
     override fun now(): Long = System.currentTimeMillis()

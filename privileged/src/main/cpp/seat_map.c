@@ -187,11 +187,17 @@ bool seat_build(struct seat *seat, const struct caps *src, const struct layout *
         if (moved) memcpy(seat->src_axis, shown, sizeof(shown));
     }
     find_roles(dst, dst_layout, seat->dst_axis);
+    // no Nintendo controller has triggers with a travel; AYN's firmware shows the axes all the same, and they stay still
+    seat->digital_triggers = nintendo;
+    seat->trigger_moved[0] = seat->trigger_moved[1] = false;
     for (int i = 0; i < KEY_CNT; i++) {
         seat->key[i] = src->key[i] && src_layout->key[i][0] ? find_key(dst, dst_layout, src_layout->key[i]) : -1;
     }
     int a = find_key(src, src_layout, "BUTTON_A"), b = find_key(src, src_layout, "BUTTON_B");
     int x = find_key(src, src_layout, "BUTTON_X"), y = find_key(src, src_layout, "BUTTON_Y");
+    seat->src_ab[0] = a;
+    seat->src_ab[1] = b;
+    seat->ab_swapped = false;
     if (moved && nintendo) {
         // it sends a Nintendo controller's buttons by name as well (seen on an Odin 2 Portal: the bottom one came out as
         // B); the player wants them by place
@@ -212,6 +218,22 @@ bool seat_build(struct seat *seat, const struct caps *src, const struct layout *
     }
     return a >= 0 && b >= 0 && seat->key[a] >= 0 && seat->key[b] >= 0 && seat->src_axis[STICK_X] >= 0 && seat->dst_axis[STICK_X] >= 0 &&
            seat->src_axis[STICK_Y] >= 0 && seat->dst_axis[STICK_Y] >= 0;
+}
+
+void seat_swap_ab(struct seat *seat, bool on) {
+    if (seat->ab_swapped == on) return;
+    seat->ab_swapped = on;
+    swap(&seat->key[seat->src_ab[0]], &seat->key[seat->src_ab[1]]);
+}
+
+bool names_have(const char *lines, const char *name) {
+    size_t size = strlen(name);
+    while (*lines) {
+        size_t len = strcspn(lines, "\n");
+        if (len == size && !memcmp(lines, name, len)) return true;
+        lines += len + (lines[len] == '\n');
+    }
+    return false;
 }
 
 static int put(struct out *out, int count, int type, int code, int value) {
@@ -237,7 +259,7 @@ static int rest(const struct seat *seat, int role) {
     return (int)(((long long)seat->dst.min[axis] + seat->dst.max[axis] + 1) / 2);
 }
 
-int seat_event(const struct seat *seat, int type, int code, int value, struct out *out) {
+int seat_event(struct seat *seat, int type, int code, int value, struct out *out) {
     int count = 0;
     if (type == EV_KEY) {
         // the kernel repeats keys by itself
@@ -253,7 +275,8 @@ int seat_event(const struct seat *seat, int type, int code, int value, struct ou
         for (int side = 0; side < 2; side++) {
             int role = side ? TRIGGER_R : TRIGGER_L;
             // a trigger that is only a button pulls the built-in one all the way
-            if (code == seat->src_trigger_key[side] && seat->src_axis[role] < 0 && seat->dst_axis[role] >= 0) {
+            bool button_only = seat->src_axis[role] < 0 || seat->digital_triggers || !seat->trigger_moved[side];
+            if (code == seat->src_trigger_key[side] && button_only && seat->dst_axis[role] >= 0) {
                 count = put(out, count, EV_ABS, seat->dst_axis[role], value ? seat->dst.max[seat->dst_axis[role]] : rest(seat, role));
             }
         }
@@ -262,8 +285,12 @@ int seat_event(const struct seat *seat, int type, int code, int value, struct ou
     if (type != EV_ABS) return 0;
     for (int role = 0; role < ROLES; role++) {
         if (seat->src_axis[role] != code) continue;
-        if (seat->dst_axis[role] >= 0) count = put(out, count, EV_ABS, seat->dst_axis[role], scale(seat, role, value));
         int side = role == TRIGGER_L ? 0 : role == TRIGGER_R ? 1 : -1;
+        if (side >= 0) {
+            if (value > seat->src.min[code]) seat->trigger_moved[side] = true;
+            if (seat->digital_triggers) value = value > seat->src.min[code] ? seat->src.max[code] : seat->src.min[code];
+        }
+        if (seat->dst_axis[role] >= 0) count = put(out, count, EV_ABS, seat->dst_axis[role], scale(seat, role, value));
         // one that is only an axis presses the built-in button too, half way down
         if (side >= 0 && seat->src_trigger_key[side] < 0 && seat->dst_trigger_key[side] >= 0) {
             long long half = ((long long)seat->src.min[code] + seat->src.max[code]) / 2;
