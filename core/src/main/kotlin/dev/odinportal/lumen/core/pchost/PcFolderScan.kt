@@ -223,6 +223,8 @@ class PcFolderScan(private val files: PcFiles, private val maxListings: Int = 15
             .trim()
             .ifEmpty { name.trim() }
 
+        private fun parentName(path: String): String = path.substringBeforeLast('\\').substringAfterLast('\\')
+
         private fun quote(path: String) = "\"$path\""
 
         internal fun key(name: String): String = cleanName(name).lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), "")
@@ -267,4 +269,7 @@ object Emulators {
 
     fun forFolder(name: String): Kind? = Kind.entries.firstOrNull { name.lowercase() in it.folderNames }
 
+    /** Switch updates and DLC sit beside the game ("[v65536]", "Update", "DLC"): not games of their own. */
+    fun isUpdateOrDlc(name: String): Boolean =
+        Regex("""\[v[1-9]\d*]|\bupdate\b|\bdlc\b""", RegexOption.IGNORE_CASE).containsMatchIn(name)
 }

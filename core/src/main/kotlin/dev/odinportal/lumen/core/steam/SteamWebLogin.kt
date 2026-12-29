@@ -29,6 +29,7 @@ object SteamWebLogin {
     /** The sign-in page hosts [SteamHttp.browser] may call; nothing else. */
     val HOSTS = setOf(LOGIN_HOST, COMMUNITY_HOST, STORE_HOST)
 
+    const val ORIGIN = "https://$COMMUNITY_HOST"
     const val FINALIZE_URL = "https://$LOGIN_HOST/jwt/finalizelogin"
     const val REDIRECT = "https://$COMMUNITY_HOST/login/home/?goto="
     const val ASYNC_CONFIG_URL = "https://$STORE_HOST/pointssummary/ajaxgetasyncconfig"
