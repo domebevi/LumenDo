@@ -112,7 +112,7 @@ class ProblemReportTest {
             "Android: 15 (SDK 35), Odin3Portal_V1.0.0.256",
             "Fingerprint: AYN/odin3/odin3:15/AQ3A/256:user/release-keys",
             "Screen: 1920x1080, 320 dpi",
-            "Theme: midnight, background: own",
+            "Look: accent ICE, base BLACK, background GAME_ART, picture own",
             "Changed settings: high_contrast, swap_ab",
             "Games: Android 0, GameNative 2, Moonlight 0, DroidDeck 0, ROMs 1; hidden 1",
             "Steam yes", "RetroAchievements yes", "Steam Web API key yes", "SteamGridDB key yes", "own art server yes", "GameNative alerts no",

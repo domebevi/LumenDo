@@ -61,8 +61,7 @@ abstract class FormFactorLayoutTest : ScreenshotTest() {
             // (the home has no figures, user 2026-12-12); a GameNative game GameNative's list rates: the fifth stat whole
             // beside the other four
             "details-compat" to listOf("PLAYTIME", "LAST PLAYED", "PLATFORM", "COMPATIBILITY", "Plays well"),
-            // Recently Changed and Search sit at the foot of the list, under its fade (user, 2026-12-07)
-            "settings" to listOf("Home", "Look"),
+            "settings" to listOf("Look", "System"),
             "settings-sound" to listOf("Music volume", "Sound volume", "Interface sounds"),
             "achievements" to listOf("Persona 5 Royal", "62%"),
             "activity" to listOf("GAMES THIS WEEK", "Activity"),
@@ -71,7 +70,6 @@ abstract class FormFactorLayoutTest : ScreenshotTest() {
             "steamgriddb-key" to listOf("Open page", "Paste", "Save"),
             "steam-sign-in" to listOf("Sign in with Steam", "Waiting for your phone"),
             "system-status" to listOf("System status"),
-            "theme-picker" to listOf("Choose your theme"),
             "pin-pad" to listOf("Cancel", "Delete", "Parental PIN"),
             // the Quick Settings tab; Brightness is on the Display tab (Steam Deck style panel)
             "quick-panel" to listOf("Volume", "Playing for 1h 12m · Today 2h 5m"),
