@@ -1,8 +1,6 @@
 package dev.odinportal.lumen.home.shell
 
 import dev.odinportal.lumen.core.settings.ButtonGuide
-import dev.odinportal.lumen.core.settings.IdleScreenAfter
-import dev.odinportal.lumen.core.settings.SpotlightSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -14,8 +12,6 @@ data class IdlePolicy(
     val hintHideMillis: Long = 2_500,
     val calmMillis: Long = 45_000,
     val dimMillis: Long = 120_000,
-    val idleScreenMillis: Long = 600_000,
-    val idleScreenCapMillis: Long = 20 * 60_000L,
     val orbitStepMillis: Long = 120_000,
 )
 
@@ -26,9 +22,6 @@ data class IdleState(
     /** Top bar dims to 60 % after the calm threshold. */
     val chromeDimmed: Boolean = false,
     val screenDimmed: Boolean = false,
-    val idleScreen: Boolean = false,
-    /** The idle screen ran for its cap; draw plain black. */
-    val idleScreenExpired: Boolean = false,
     val orbitStep: Int = 0,
 )
 
@@ -46,15 +39,9 @@ class IdleController(
 
     private var lastInputAt = clock()
 
-    /** How long since the last input. */
-    val quietMillis: Long get() = clock() - lastInputAt
     private var lastOrbitAt = lastInputAt
     private var job: Job? = null
     private var running = false
-
-    // Selene's idle screen (the screensaver) is off (user, 2026-12-05): the device turns its screen off after a minute
-    private var idleScreenEnabled = false
-    private var idleScreenMillis = policy.idleScreenMillis
 
     // the button guide: gone [IdlePolicy.hintHideMillis] after the last input, always shown, or never shown
     private var buttonGuide = ButtonGuide.AUTO_HIDE
@@ -76,27 +63,6 @@ class IdleController(
         ButtonGuide.ALWAYS -> true
         ButtonGuide.OFF -> false
         ButtonGuide.AUTO_HIDE -> elapsed < policy.hintHideMillis
-    }
-
-    /**
-     * Selene's Idle screen setting (`idle`): the idle screen after that long without input, or never. The shipped choice is
-     * the policy's time (Selene's 10 minutes). The dim and the other thresholds stay. Takes effect at once, counted from the
-     * last input.
-     */
-    fun setIdleScreenAfter(after: IdleScreenAfter) {
-        val enabled = after != IdleScreenAfter.NEVER
-        val millis = if (after == SHIPPED_IDLE_SCREEN) policy.idleScreenMillis else after.millis ?: policy.idleScreenMillis
-        setIdleScreenMillis(enabled, millis)
-    }
-
-    private fun setIdleScreenMillis(enabled: Boolean, after: Long) {
-        if (enabled == idleScreenEnabled && after == idleScreenMillis) return
-        idleScreenEnabled = enabled
-        idleScreenMillis = after
-        if (running) {
-            job?.cancel()
-            job = scope.launch { runTimer() }
-        }
     }
 
     /** Called on every input, including input that only wakes the screen. */
@@ -131,13 +97,13 @@ class IdleController(
         }
     }
 
-    /** Records input. Returns true if the screen was dimmed or showing the idle screen (the input only wakes). */
+    /** Records input. Returns true if the screen was dimmed (the input only wakes). */
     fun onInput(): Boolean {
         onAnyInput()
         val now = clock()
         lastInputAt = now
         val before = mutableState.value
-        val wasAsleep = before.screenDimmed || before.idleScreen
+        val wasAsleep = before.screenDimmed
         var orbit = before.orbitStep
         if (now - lastOrbitAt >= policy.orbitStepMillis) {
             orbit += 1
@@ -168,14 +134,11 @@ class IdleController(
             orbit += 1
             lastOrbitAt = clock()
         }
-        val idleScreen = idleScreenEnabled && elapsed >= idleScreenMillis
         val next = IdleState(
             hintsVisible = hintsVisibleAfter(elapsed),
             ambientActive = elapsed < policy.calmMillis,
             chromeDimmed = elapsed >= policy.calmMillis,
             screenDimmed = dimmed,
-            idleScreen = idleScreen,
-            idleScreenExpired = idleScreen && elapsed >= idleScreenMillis + policy.idleScreenCapMillis,
             orbitStep = orbit,
         )
         if (next != current) mutableState.value = next
@@ -183,14 +146,7 @@ class IdleController(
             if (buttonGuide == ButtonGuide.AUTO_HIDE) add(policy.hintHideMillis)
             add(policy.calmMillis)
             add(policy.dimMillis)
-            if (idleScreenEnabled) {
-                add(idleScreenMillis)
-                add(idleScreenMillis + policy.idleScreenCapMillis)
-            }
         }
         return thresholds.filter { it > elapsed }.minOrNull()
     }
 }
-
-/** The choice that means the policy's own time (Selene's 10 minutes); the idle screen itself is off by default. */
-private val SHIPPED_IDLE_SCREEN = IdleScreenAfter.MIN_10

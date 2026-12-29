@@ -15,7 +15,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import kotlinx.coroutines.CoroutineScope
@@ -60,7 +59,6 @@ class LibraryAchievementsTest {
     private fun start(steam: FakeSteamAccount) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { this.scope = it }
         val shell = FakeShell(games = listOf(steamGame, fakeGame(2)), scope = scope, steam = steam)
-        shell.preferences.setHomeMode(HomeMode.SHELF)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
         router.sink = controller

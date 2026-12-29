@@ -11,7 +11,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.sound.UiSound
@@ -43,7 +42,6 @@ class ControlCenterTest {
     private fun start(controls: FakeDeviceControls = FakeDeviceControls()) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         shell = FakeShell(games = (1..3).map { fakeGame(it) }, scope = scope, deviceControls = controls)
-        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
         router.sink = controller
@@ -87,19 +85,6 @@ class ControlCenterTest {
         assertEquals(4, menu.openIndex(menu.items()))
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Destination.Settings, controller.navigator.current.destination)
-    }
-
-    /** User, 2026-12-07: the layout is chosen in Settings > Home Screen > Layout only, never from the menu. */
-    @Test
-    fun theMenuHasNoLayoutItemInAnyLayout() {
-        start()
-        for (mode in HomeMode.entries) {
-            compose.runOnUiThread { controller.setHomeMode(mode) }
-            compose.waitForIdle()
-            assertTrue("$mode", ControlCenter(controller).items().none { it.key == LAYOUT_ITEM })
-        }
-        press(KeyEvent.KEYCODE_BUTTON_START)
-        compose.onNodeWithText("Layout").assertDoesNotExist()
     }
 
     @Test

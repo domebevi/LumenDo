@@ -427,7 +427,6 @@ private const val SEARCH_WIDTH = 520f
 private const val HEADER_TOP = 46f
 /** Between rows: room for the focused tile's name under it. */
 private const val ROW_GAP = 18f // the same as GAP
-private const val NAME_GAP = 12f
 /** Room inside the clipped window for the focused tile's growth, ring and glow. */
 private const val GRID_PAD = 36f
 private const val TILE = 290f

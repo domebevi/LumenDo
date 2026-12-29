@@ -6,7 +6,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
@@ -15,7 +14,6 @@ import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +50,6 @@ class LumenDoHomeButtonsTest {
     fun setUp() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         shell = FakeShell(games = (1..4).map { fakeGame(it) }, scope = scope)
-        shell.preferences.setHomeMode(HomeMode.SHELF)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { shell.preferences.swapConfirmBack.value })
         router.sink = controller

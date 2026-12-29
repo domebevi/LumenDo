@@ -61,7 +61,6 @@ import dev.odinportal.lumen.home.theme.LumenEasing
 import dev.odinportal.lumen.home.theme.LumenFocus
 import dev.odinportal.lumen.home.theme.LumenSpacing
 import dev.odinportal.lumen.home.images.rememberAppIcon
-import dev.odinportal.lumen.home.shell.tapAction
 import dev.odinportal.lumen.home.ui.drawHandheld
 import dev.odinportal.lumen.home.ui.lerpColor
 import dev.odinportal.lumen.home.ui.lumenDropShadow
@@ -71,7 +70,6 @@ import dev.odinportal.lumen.home.ui.drawGamepad
 
 object SetupKeys {
     const val CONTINUE = "setup:continue"
-    const val ACTION = "setup:action"
     fun card(key: String) = "setup:card:$key"
 }
 
@@ -588,14 +586,12 @@ private fun PanelCard(
 private const val SETUP_CARD_MAX_SU = 256f
 private const val SETUP_CARD_HEIGHT_SU = 180f
 private const val SETUP_CARD_NARROW_SU = 200f
-private const val SETUP_CARD_RADIUS_SU = 22f
 private const val SETUP_CARD_ICON_SU = 64f
 private const val SETUP_PANEL_ICON_SU = 84f
 private const val SETUP_PANEL_SU = 1040f
 private const val SETUP_GAP_SU = 22f
 private const val SETUP_GAP_NARROW_SU = 14f
 private const val SETUP_MARGIN_NARROW_SU = 40f
-private const val SETUP_TILE_ROUNDING = 0.24f
 private const val SETUP_TILE_GLYPH = 0.52f
 
 /** The panel's fixed height, so the rows below don't move as the focus changes. */

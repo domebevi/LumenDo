@@ -22,7 +22,7 @@ class LumenDoSettingsGroupsTest {
     @Test
     fun theBackgroundRowsAreTogetherWithTheShadeAndTrailersLast() {
         val background = SETTINGS_LAYOUT.getValue(SettingsGroup.LOOK).single { it.title == "Background" }.keys
-        assertEquals(listOf(SpotlightSettingsKeys.BACKGROUND_SHADE, "play_trailers", SpotlightSettingsKeys.TRAILER_DELAY), background.takeLast(3))
+        assertEquals(listOf(LibrarySettingsKeys.BACKGROUND_SHADE, "play_trailers", LibrarySettingsKeys.TRAILER_DELAY), background.takeLast(3))
         for (key in listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS)) {
             assertEquals(key, "Info", settingsSectionOf(key))
         }
@@ -128,10 +128,9 @@ class LumenDoSettingsGroupsTest {
         assertEquals(SettingsGroup.GAMES, settingsGroupOf(PlatformKeys.row("gc")))
         assertEquals(SettingsGroup.GAMES, settingsGroupOf("launch_cover"))
         assertEquals(SettingsGroup.GAMES, settingsGroupOf("wallpapers_folder"))
-        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionSettingsKeys.ROMM))
+        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.ROMM)))
         assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.STEAMGRIDDB)))
         assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.ART_SERVER)))
-        assertEquals(ConnectionSettingsKeys.ROMM, ConnectionKeys.row(ConnectionKeys.ROMM))
         assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.PROFILES))
         // user, 2026-12-20
         assertEquals(SettingsGroup.ADVANCED, settingsGroupOf("use_as_home"))

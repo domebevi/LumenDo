@@ -51,7 +51,7 @@ abstract class FormFactorLayoutTest : ScreenshotTest() {
          * Renders whose texts lie over others by design: a menu, dialog or PIN pad over the screen, a crossfade's hidden side, and
          * Activity, whose second row of covers passes under the hint bar (as on the device; formfactor.md FF-R1).
          */
-        val LAYERED = setOf("spotlight", "spotlight-compat", "start-menu", "media-consent", "notice", "launch-cover", "activity", "pin-pad")
+        val LAYERED = setOf("start-menu", "media-consent", "notice", "launch-cover", "activity", "pin-pad")
 
         /** Renders whose lower bands pass under the hint bar veiled by design: their texts may lie under a hint there. */
         val VEILED_UNDER_HINTS = setOf("details", "details-plain", "details-compat")
@@ -61,7 +61,6 @@ abstract class FormFactorLayoutTest : ScreenshotTest() {
             "home" to listOf("PLAYTIME", "LAST PLAYED"),
             // a GameNative game GameNative's list rates: the fifth stat whole beside the other four
             "home-compat" to listOf("PLAYTIME", "LAST PLAYED", "RELEASED", "COMPATIBILITY", "Plays well"),
-            "spotlight-compat" to listOf("PLAYTIME", "LAST PLAYED", "PLATFORM", "COMPATIBILITY", "Plays well"),
             "details-compat" to listOf("PLAYTIME", "LAST PLAYED", "PLATFORM", "COMPATIBILITY", "Plays well"),
             // Recently Changed and Search sit at the foot of the list, under its fade (user, 2026-12-07)
             "settings" to listOf("Home", "Look", "Accounts"),
@@ -88,7 +87,7 @@ abstract class FormFactorLayoutTest : ScreenshotTest() {
 class FormFactorNearSquareLayoutTest : FormFactorLayoutTest() {
     override val panel = Panel.NEAR_SQUARE
     override val checked = setOf(
-        "home", "spotlight", "details", "homeCompat", "spotlightCompat", "detailsCompat", "gameOptions", "settings", "settingsSoundSection", "achievements", "achievementsHub",
+        "home", "details", "homeCompat", "detailsCompat", "gameOptions", "settings", "settingsSoundSection", "achievements", "achievementsHub",
         "activity", "apps", "steamSignIn", "steamGridDbKey", "themePicker", "systemStatus", "store", "search", "startMenu",
         "onboarding", "mediaConsent", "notice", "launchCover",
     )

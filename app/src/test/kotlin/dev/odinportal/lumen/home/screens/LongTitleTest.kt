@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onRoot
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import kotlinx.coroutines.CoroutineScope
@@ -33,10 +32,9 @@ class LongTitleTest {
     private lateinit var shell: FakeShell
     private lateinit var controller: ShellController
 
-    private fun start(mode: HomeMode, destination: Destination? = null) {
+    private fun start(destination: Destination? = null) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         shell = FakeShell(games = listOf(fakeGame(1).copy(title = LONG)) + (2..3).map { fakeGame(it) }, scope = scope)
-        shell.preferences.setHomeMode(mode)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         destination?.let(controller::navigate)
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
@@ -60,25 +58,19 @@ class LongTitleTest {
 
     @Test
     fun collection() {
-        start(HomeMode.SHELF)
+        start()
         assertTitleOnScreen("Collection")
     }
 
     @Test
-    fun spotlight() {
-        start(HomeMode.SPOTLIGHT)
-        assertTitleOnScreen("Spotlight")
-    }
-
-    @Test
     fun details() {
-        start(HomeMode.SHELF, Destination.Details("g1"))
+        start(Destination.Details("g1"))
         assertTitleOnScreen("Details")
     }
 
     @Test
     fun gameOptions() {
-        start(HomeMode.SHELF, Destination.GameOptions("g1"))
+        start(Destination.GameOptions("g1"))
         assertTitleOnScreen("Game options")
     }
 

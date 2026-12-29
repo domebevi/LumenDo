@@ -27,7 +27,6 @@ import dev.odinportal.lumen.home.fakes.FakeMetadataRepository
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import java.io.File
@@ -119,7 +118,6 @@ class LibraryHeaderScrimTest {
         steam.achievementsFor = { GameAchievements(listOf(achievement("a", true), achievement("b", false)), playerKnown = true, playerError = null) }
         val metadata = mapOf(game.id to GameMetadata(game.id, heroUri = whiteHero(), releaseDate = "2019-11-08", genres = listOf("Survival", "Simulation")))
         val shell = FakeShell(games = listOf(game, fakeGame(2)), scope = scope, steam = steam, metadata = FakeMetadataRepository(metadata))
-        shell.preferences.setHomeMode(HomeMode.SHELF)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         compose.setContent {
             val density = LocalDensity.current

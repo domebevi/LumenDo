@@ -81,8 +81,6 @@ class ScreenFocus(private val entry: BackStackEntry, private val onMoved: () -> 
         }
     }
 
-    fun isRegistered(key: String): Boolean = requesters.containsKey(key)
-
     fun focus(key: String): Boolean {
         val requester = requesters[key] ?: return false
         requester.requestFocus()

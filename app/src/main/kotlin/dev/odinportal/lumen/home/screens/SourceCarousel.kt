@@ -305,15 +305,6 @@ private fun sourceGlyph(tab: SourceTab): (Color) -> (DrawScope.() -> Unit) {
 }
 
 /**
- * [tab]'s glyph drawn straight at [sizeSu] (vector paths, sharp at any size), for logos too large for [SourceLogoGlyph]'s
- * bitmaps (made at launcher-icon size, they blur blown up: Art Book's panels, user 2026-12-07).
- */
-@Composable
-internal fun SourceVectorGlyph(tab: SourceTab, color: Color, sizeSu: Float, modifier: Modifier = Modifier) {
-    GlyphIcon(sizeSu, modifier, draw = sourceGlyph(tab)(color))
-}
-
-/**
  * A platform the player made, in place of a logo: its console icon ([platformShape]: the one picked, else one its name
  * suggests), drawn like the sources' logos; the caption names it.
  */
@@ -326,7 +317,7 @@ internal fun PlatformGlyph(platform: dev.odinportal.lumen.home.shell.GameCollect
 /** A console silhouette fills its square more than a logo does: drawn a little smaller to look as big. */
 private const val PLATFORM_GLYPH = 0.82f
 
-/** The game's source as its logo, for the stat rows (Spotlight's Source, Details' and Collection's Platform). */
+/** The game's source as its logo, for the stat rows (Details' Platform). */
 @Composable
 internal fun SourceStatLogo(source: GameSource, packageName: String?) {
     val tab = SourceTab.entries.first { it.source == source }

@@ -1,13 +1,10 @@
 package dev.odinportal.lumen.home.screens
 
 import android.app.Application
-import android.view.KeyEvent
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.test.core.app.ApplicationProvider
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.metadata.GameMetadata
 import dev.odinportal.lumen.core.settings.LibrarySettings
@@ -15,26 +12,19 @@ import dev.odinportal.lumen.core.steam.GameAchievement
 import dev.odinportal.lumen.core.steam.GameAchievements
 import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.core.steam.SteamAchievementInfo
-import dev.odinportal.lumen.home.SharedPrefsShellPreferences
 import dev.odinportal.lumen.home.fakes.FakeMetadataRepository
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.FakeSourceApps
 import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
-import dev.odinportal.lumen.home.shell.HOME_START_LAST_USED
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
-import dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -68,13 +58,11 @@ class HomeStartAndLibrarySettingsTest {
     }
 
     private fun start(
-        mode: HomeMode = HomeMode.SHELF,
         steam: FakeSteamAccount = FakeSteamAccount(),
         metadata: FakeMetadataRepository = FakeMetadataRepository(),
         before: (FakeShell) -> Unit = {},
     ) {
         shell = FakeShell(games = games, scope = scope, sourceApps = FakeSourceApps(emptySet()), steam = steam, metadata = metadata)
-        shell.preferences.setHomeMode(mode)
         before(shell)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false }).also { it.sink = controller }
@@ -102,44 +90,6 @@ class HomeStartAndLibrarySettingsTest {
     fun asShippedTheHomeOpensOnAllWithEveryGame() {
         start()
         assertShown(steamGame.id, "g2", "g3")
-    }
-
-    @Test
-    fun theHomeOpensOnTheChosenSource() {
-        start { it.preferences.setHomeStartTab(SourceTab.MOONLIGHT.name) }
-        assertShown("g3")
-        compose.onNodeWithTag("cover:g3").assertIsFocused()
-    }
-
-    @Test
-    fun lastUsedOpensOnTheSourceTheHomeWasLastOnAndAShoulderButtonRemembersIt() {
-        start {
-            it.preferences.setHomeStartTab(HOME_START_LAST_USED)
-            it.preferences.setLastHomeTab(SourceTab.ANDROID.name)
-        }
-        assertShown("g2")
-        // tabs: GameNative, All, Android, Moonlight
-        press(KeyEvent.KEYCODE_BUTTON_R1)
-        assertShown("g3")
-        assertEquals(SourceTab.MOONLIGHT.name, shell.preferences.lastHomeTab.value)
-    }
-
-    @Test
-    fun theStartChoicesAreKeptInTheShellPreferences() {
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        val first = SharedPrefsShellPreferences(context)
-        assertEquals(ShellPreferenceDefaults.HOME_START_TAB, first.homeStartTab.value)
-        assertEquals(ShellPreferenceDefaults.HOME_START_FILTER, first.homeStartFilter.value)
-        assertTrue(first.startUpAnimation.value)
-        first.setHomeStartTab(HOME_START_LAST_USED)
-        first.setLastHomeTab(SourceTab.EMULATION.name)
-        first.setHomeStartFilter("INSTALLED")
-        first.setStartUpAnimation(false)
-        val read = SharedPrefsShellPreferences(context)
-        assertEquals(HOME_START_LAST_USED, read.homeStartTab.value)
-        assertEquals(SourceTab.EMULATION.name, read.lastHomeTab.value)
-        assertEquals("INSTALLED", read.homeStartFilter.value)
-        assertFalse(read.startUpAnimation.value)
     }
 
     @Test

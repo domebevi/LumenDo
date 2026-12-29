@@ -71,7 +71,6 @@ object GameSourcesKeys {
     const val ROMM = "romm"
     const val ROMS_EXTRA_PREFIX = "roms:"
     fun extraRoms(folder: String) = ROMS_EXTRA_PREFIX + folder
-    const val ADD_ROMS = "add_roms"
     fun card(key: String) = "sources:card:$key"
     fun button(id: String) = "sources:button:$id"
     const val PRIMARY = "primary"

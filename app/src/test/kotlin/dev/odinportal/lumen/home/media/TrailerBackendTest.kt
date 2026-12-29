@@ -15,12 +15,12 @@ class TrailerBackendTest {
 
     @Test
     fun steamStreamsPlayOnExoPlayerAndYouTubeVideosInTheWebView() {
-        assertEquals(TrailerBackend.EXOPLAYER, trailerBackend(steamMp4))
-        assertEquals(TrailerBackend.EXOPLAYER, trailerBackend(steamDash))
-        assertEquals(TrailerBackend.WEBVIEW, trailerBackend(youtube))
+        assertEquals(TrailerBackend.EXOPLAYER, pickTrailerSource(steamMp4)?.format?.backend)
+        assertEquals(TrailerBackend.EXOPLAYER, pickTrailerSource(steamDash)?.format?.backend)
+        assertEquals(TrailerBackend.WEBVIEW, pickTrailerSource(youtube)?.format?.backend)
         assertEquals(TrailerSource("HLUY1nICQRY", TrailerFormat.YOUTUBE), pickTrailerSource(youtube))
         assertEquals("a Steam stream wins", TrailerFormat.DASH, pickTrailerSource(steamDash.copy(youtubeId = "HLUY1nICQRY"))!!.format)
-        assertNull(trailerBackend(youtube.copy(youtubeId = " ")))
+        assertNull(pickTrailerSource(youtube.copy(youtubeId = " "))?.format?.backend)
     }
 
     @Test

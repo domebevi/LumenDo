@@ -16,7 +16,6 @@ import coil3.memoryCacheMaxSizePercentWhileInBackground
 import coil3.request.Options
 import coil3.request.allowHardware
 import coil3.size.Dimension
-import dev.odinportal.lumen.core.library.GameEntry
 import dev.odinportal.lumen.core.metadata.ArtProcessor
 
 object LumenImages {
@@ -46,10 +45,6 @@ object LumenImages {
             add(coil3.gif.AnimatedImageDecoder.Factory())
         }
         .build()
-
-    /** Icon model for a game: core's icon URI if present, else the package icon through [ICON_SCHEME] (not the emulator's for a ROM). */
-    fun iconModel(game: GameEntry): String? =
-        game.artwork.iconUri ?: game.packageName.takeIf { it.isNotBlank() && game.source != dev.odinportal.lumen.core.library.GameSource.EMULATION }?.let { "$ICON_SCHEME://$it" }
 
     fun appTileModel(packageName: String): String = "$APP_TILE_SCHEME://$packageName"
 

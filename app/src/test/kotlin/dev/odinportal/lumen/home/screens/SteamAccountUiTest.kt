@@ -150,12 +150,11 @@ class SteamAccountUiTest {
     }
 
     private fun twoProfiles() = dev.odinportal.lumen.home.shell.MemoryProfileStore().apply {
-        val mode = dev.odinportal.lumen.home.shell.HomeMode.SPOTLIGHT
         write(
             dev.odinportal.lumen.home.shell.ProfileBook(
                 listOf(
-                    dev.odinportal.lumen.home.shell.Profile("p1", "Ana", "selene", emptySet(), mode),
-                    dev.odinportal.lumen.home.shell.Profile("p2", "Ben", "selene", emptySet(), mode),
+                    dev.odinportal.lumen.home.shell.Profile("p1", "Ana", "selene", emptySet()),
+                    dev.odinportal.lumen.home.shell.Profile("p2", "Ben", "selene", emptySet()),
                 ),
                 activeId = "p1",
             ),

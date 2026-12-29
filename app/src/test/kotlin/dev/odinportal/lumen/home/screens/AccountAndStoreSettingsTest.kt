@@ -94,7 +94,7 @@ class AccountAndStoreSettingsTest {
         assertFalse(shell.settings.state.value.steamAutoSync)
         compose.runOnUiThread { controller.refreshLibrary() }
         assertEquals("no automatic fetch", listOf(false), steam.syncs)
-        assertTrue(SettingsKeys.STEAM_AUTO_SYNC in changedSpotlightAndNotifications(shell.settings.state.value))
+        assertTrue(SettingsKeys.STEAM_AUTO_SYNC in changedShelfAndNotifications(shell.settings.state.value))
 
         // A on the account still reloads them
         compose.runOnUiThread { controller.reloadSteamGames() }

@@ -52,7 +52,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Games shown", listOf(SettingsKeys.HIDDEN_GAMES)),
         SettingsSection("Top bar", listOf(SettingsKeys.TOP_BAR_CLOCK, SettingsKeys.CLOCK_24_HOUR, SettingsKeys.TOP_BAR_BATTERY, "battery_percent")),
         SettingsSection("Profiles", listOf(SettingsKeys.PROFILES, SettingsKeys.PROFILE_EDIT, SettingsKeys.WHO_AT_START)),
-        SettingsSection("Start-up", listOf(SettingsKeys.START_UP_ANIMATION, SettingsKeys.START_UP_SOUND)),
+        SettingsSection("Start-up", listOf(SettingsKeys.START_UP_SOUND)),
     ),
     SettingsGroup.LOOK to listOf(
         SettingsSection(
@@ -65,7 +65,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         // LumenDo: the background's rows together, the shade and the trailers last (user, 2026-12-17)
         SettingsSection(
             "Background",
-            listOf(SettingsKeys.BACKGROUND, "wallpaper_picture", "wallpapers_clear", "shuffle_wallpapers", SpotlightSettingsKeys.BACKGROUND_SHADE, "play_trailers", SpotlightSettingsKeys.TRAILER_DELAY),
+            listOf(SettingsKeys.BACKGROUND, "wallpaper_picture", "wallpapers_clear", "shuffle_wallpapers", LibrarySettingsKeys.BACKGROUND_SHADE, "play_trailers", LibrarySettingsKeys.TRAILER_DELAY),
         ),
     ),
     SettingsGroup.SOUND to listOf(

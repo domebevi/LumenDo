@@ -12,7 +12,6 @@ object Integrations {
 
     const val MOONLIGHT_PACKAGE = "com.limelight"
     const val MOONLIGHT_TRAMPOLINE = "com.limelight.ShortcutTrampoline"
-    const val MOONLIGHT_POSTER_AUTHORITY = "poster.com.limelight"
 
     /**
      * Moonlight and its Artemis fork (ClassicOldSong/moonlight-android: `com.limelight` + `.noir`, the root build

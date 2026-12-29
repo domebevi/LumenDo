@@ -7,10 +7,8 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.scale
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,7 +43,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.PlatformTextStyle
@@ -84,7 +80,7 @@ private class ActivityRow(val title: String, val about: String?, val games: List
 /**
  * Selene's Activity (`ActivityScreen`): the numbers under the title, the focused game at the right (its logo and
  * numbers), then rows of covers: this month so far, most played (with its share), played last, games to pick up again
- * and the ones still waiting. The focused game's art fades in behind. A shows it on Spotlight, X plays it, B goes back.
+ * and the ones still waiting. The focused game's art fades in behind. A shows it on the home, X plays it, B goes back.
  * Selene's week chart is left out (user, 2026-12-05).
  */
 @Composable
@@ -224,7 +220,7 @@ fun ActivityScreen(controller: ShellController, entry: BackStackEntry) {
         entry,
         HintSet(
             left = listOf(Hint(InputAction.BACK, "Back")),
-            right = if (rows.isEmpty()) emptyList() else listOf(Hint(InputAction.INFO, "Play"), Hint(InputAction.CONFIRM, "Show on Spotlight")),
+            right = if (rows.isEmpty()) emptyList() else listOf(Hint(InputAction.INFO, "Play"), Hint(InputAction.CONFIRM, "Show on home")),
         ),
     )
 

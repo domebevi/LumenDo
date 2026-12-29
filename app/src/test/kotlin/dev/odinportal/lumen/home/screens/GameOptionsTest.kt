@@ -26,7 +26,6 @@ import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -328,29 +327,9 @@ class GameOptionsTest {
     }
 
     @Test
-    fun moveTakesTheGameBackToSpotlightPickedUp() {
-        start(native.id)
-        compose.onNodeWithText("Move").assertExists()
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 3)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals(Destination.Home, controller.navigator.current.destination)
-        assertNull("Spotlight took the move", controller.gameToMove)
-        assertTrue("moving", compose.onAllNodesWithText("Drop", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-    }
-
-    @Test
-    fun moveIsOnlyOfferedInTheLastPlayedOrder() {
-        start(native.id)
-        compose.runOnUiThread { shell.preferences.order.value = dev.odinportal.lumen.home.shell.SpotlightOrder.NAME }
-        compose.runOnUiThread { controller.navigator.popToRoot(); controller.navigate(Destination.GameOptions(native.id)) }
-        compose.waitForIdle()
-        compose.onNodeWithText("Move").assertDoesNotExist()
-    }
-
-    @Test
     fun renameGivesTheGameItsOwnNameEverywhereAndEmptyGivesTheFoundNameBack() {
         start(native.id)
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 4)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 3)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Destination.GameName(native.id), controller.navigator.current.destination)
         compose.onNodeWithTag(GAME_NAME_FIELD).performTextClearance()

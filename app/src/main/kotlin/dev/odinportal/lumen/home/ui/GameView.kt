@@ -27,7 +27,7 @@ data class GameView(val entry: GameEntry, val meta: GameMetadata?) {
     val heroArt: String? = localArt(meta?.heroUri) ?: localArt(entry.artwork.heroUri)
     val logoArt: String? = localArt(meta?.logoUri) ?: localArt(entry.artwork.logoUri)
 
-    /** Spotlight tile: square art, else the cover, else the hero, cropped to the square. */
+    /** Square art for a small tile: square art, else the cover, else the hero, cropped to the square. */
     val tileArt: String? = localArt(meta?.squareUri) ?: coverArt ?: heroArt
     val screenshots: List<String> = meta?.screenshotUris.orEmpty().mapNotNull(::localArt)
 

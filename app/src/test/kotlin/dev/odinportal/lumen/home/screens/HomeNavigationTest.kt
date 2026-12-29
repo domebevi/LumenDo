@@ -13,7 +13,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import java.time.Duration
@@ -46,7 +45,6 @@ class HomeNavigationTest {
     fun setUp() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         shell = FakeShell(games = (1..6).map { fakeGame(it) }, scope = scope)
-        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { shell.preferences.swapConfirmBack.value })
         router.sink = controller
@@ -69,45 +67,27 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun spotlightOpensOnTheFirstGameWithTheCardsBesideIt() {
-        compose.onNodeWithTag("tile:g1").assertIsFocused()
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        compose.onNodeWithTag(HomeKeys.card(SpotlightCard.SURPRISE.key)).assertIsFocused()
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("tile:g1").assertIsFocused()
-    }
-
-    @Test
     fun dpadRightMovesFocusAlongTheRow() {
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("tile:g2").assertIsFocused()
+        compose.onNodeWithTag("cover:g2").assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("tile:g3").assertIsFocused()
+        compose.onNodeWithTag("cover:g3").assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_LEFT)
-        compose.onNodeWithTag("tile:g2").assertIsFocused()
+        compose.onNodeWithTag("cover:g2").assertIsFocused()
     }
 
     @Test
-    fun theSectionCardsStayAtTheFrontOfAFilteredRow() {
-        press(KeyEvent.KEYCODE_BUTTON_L2) // All games -> Recently played
-        press(KeyEvent.KEYCODE_BUTTON_L2) // -> Installed: every fake game
-        compose.onNodeWithTag(HomeKeys.card(SpotlightCard.SURPRISE.key)).assertExists()
-        compose.onNodeWithTag("tile:g1").assertIsFocused()
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        compose.onNodeWithTag(HomeKeys.card(SpotlightCard.SURPRISE.key)).assertIsFocused()
-    }
-
-    @Test
-    fun buttonALaunchesTheFocusedGame() {
+    fun buttonAOpensTheFocusedGamesPage() {
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals(listOf("g2"), shell.launcher.launched.map { it.id })
+        assertEquals(Destination.Details("g2"), controller.navigator.current.destination)
     }
 
     @Test
     fun failedLaunchShowsANotice() {
         shell.launcher.result = LaunchResult.Failed("activity not found")
-        press(KeyEvent.KEYCODE_BUTTON_A)
+        compose.runOnUiThread { controller.launch(shell.library.games.value.first { it.id == "g1" }) }
+        compose.waitForIdle()
         assertEquals("Game 1", controller.notice?.title)
         compose.onNodeWithText("Couldn't start").assertExists()
     }
@@ -116,14 +96,13 @@ class HomeNavigationTest {
     fun upStaysInTheRowBecauseTheSourcesChangeWithTheShouldersOnly() {
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         press(KeyEvent.KEYCODE_DPAD_UP)
-        compose.onNodeWithTag("tile:g2").assertIsFocused()
+        compose.onNodeWithTag("cover:g2").assertIsFocused()
     }
 
     @Test
-    fun viewOpensSearchAndLeavesTheLayoutAlone() {
+    fun viewOpensSearch() {
         press(KeyEvent.KEYCODE_BUTTON_SELECT)
         assertEquals(Destination.Search, controller.navigator.current.destination)
-        assertEquals(HomeMode.SPOTLIGHT, shell.preferences.homeMode.value)
     }
 
     @Test
@@ -133,38 +112,12 @@ class HomeNavigationTest {
         compose.runOnUiThread { router.onKeyUp(KeyEvent.KEYCODE_BUTTON_SELECT) }
         compose.waitForIdle()
         assertEquals(Destination.Surprise, controller.navigator.current.destination)
-        assertEquals(HomeMode.SPOTLIGHT, shell.preferences.homeMode.value)
     }
 
     @Test
     fun theViewHintReadsSearchWithSurpriseMeHeld() {
         compose.onNodeWithText("Search").assertExists()
         compose.onNodeWithText("Hold: Surprise me", substring = true).assertExists()
-    }
-
-    /** Settings > Home Screen > Layout, then B back to the home. */
-    private fun layoutFromSettings(mode: HomeMode) {
-        compose.runOnUiThread { controller.navigate(Destination.Settings) }
-        compose.waitForIdle()
-        compose.runOnUiThread { controller.setHomeMode(mode) }
-        compose.waitForIdle()
-        press(KeyEvent.KEYCODE_BUTTON_B)
-    }
-
-    @Test
-    fun aLayoutChangeFromSettingsKeepsTheGame() {
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("tile:g3").assertIsFocused()
-
-        layoutFromSettings(HomeMode.SHELF)
-        assertEquals(Destination.Home, controller.navigator.current.destination)
-        compose.onNodeWithTag("cover:g3").assertIsFocused()
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("cover:g4").assertIsFocused()
-
-        layoutFromSettings(HomeMode.SPOTLIGHT)
-        compose.onNodeWithTag("tile:g4").assertIsFocused()
     }
 
     @Test

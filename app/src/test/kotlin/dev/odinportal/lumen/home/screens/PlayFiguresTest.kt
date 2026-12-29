@@ -10,8 +10,6 @@ import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.shell.CollectionOrder
 import dev.odinportal.lumen.home.ui.GameView
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -55,12 +53,11 @@ class PlayFiguresTest {
     @Test
     fun thisWeekNeverExceedsAllPlayTime() {
         val games = oneCopyPerGame(library().map { GameView(it, null) })
-        val activity = PlayActivity.from(sessions, today, zone, shownGameIdFor(games))
-        val stats = cardInfo(SpotlightCard.ACTIVITY, games, activity).stats.toMap()
-
         // every session here is this week: the two figures are the same sessions
-        assertEquals("54m", stats["PLAYED THIS WEEK"])
-        assertEquals("54m", stats["ALL PLAYTIME"])
+        val activity = PlayActivity.from(sessions, today, zone, shownGameIdFor(games))
+        assertEquals(minutes(54), activity.weekMillis.sum())
+        assertEquals(minutes(54), games.sumOf { it.entry.totalPlayMillis })
+
         // DroidDeck's sessions count for the copy All shows (GameNative's), so the month row's tiles add up to its total
         assertEquals(mapOf("gamenative:STEAM:620" to minutes(40), "g1" to minutes(14)), activity.monthByGame)
         assertEquals(2, activity.facts.getValue("gamenative:STEAM:620").count)

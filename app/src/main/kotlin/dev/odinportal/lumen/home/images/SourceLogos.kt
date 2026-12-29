@@ -43,7 +43,7 @@ sealed interface SourceLogo {
  * Each package is rendered once per process.
  */
 object SourceLogos {
-    // large enough to stay sharp at Art Book's panel size, not only the tab bar's (user, 2026-12-07: blurry)
+    // large enough to stay sharp at any size, not only the tab bar's (user, 2026-12-07: blurry)
     private const val LAYER_PX = 648
     private const val SAFE_ZONE_PX = LAYER_PX * 66 / 108
     private const val SOLID_ALPHA = 128

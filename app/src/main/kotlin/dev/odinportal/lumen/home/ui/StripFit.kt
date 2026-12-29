@@ -9,7 +9,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Screenshot strips (Spotlight's, a game page's screenshots and captures) sit symmetrically: they start at the page's margin
+ * Screenshot strips (a game page's screenshots and captures) sit symmetrically: they start at the page's margin
  * and end at the same margin on the right, with only whole shots between (user, 2026-12-05). Every other row (Store, News,
  * "More like this", the cards' pictures) keeps its next item peeking in on the right, so it's clear it scrolls on.
  */

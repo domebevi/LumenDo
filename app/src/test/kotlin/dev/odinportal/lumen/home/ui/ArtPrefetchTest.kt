@@ -13,7 +13,6 @@ import coil3.size.Size
 import dev.odinportal.lumen.core.library.GameArtwork
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.fakes.fakeGame
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.LumenFocus
 import dev.odinportal.lumen.home.theme.LumenScale
@@ -65,7 +64,7 @@ class ArtPrefetchTest {
             LumenTheme(UiSettings(reducedMotion = true), reducedMotion = true) {
                 scale = Lumen.scale
                 // (each background has come in at once)
-                ArtPrefetch(games, selection.value, HomeMode.SHELF, enqueue = { request ->
+                ArtPrefetch(games, selection.value, enqueue = { request ->
                     sent += request
                     FakeDisposable().also { disposables += it }
                 }, backdropLoaded = { selection.value })
@@ -108,7 +107,7 @@ class ArtPrefetchTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             LumenTheme(UiSettings(reducedMotion = true), reducedMotion = true) {
-                ArtPrefetch(games, "g3", HomeMode.SPOTLIGHT, enqueue = { request -> sent += request; FakeDisposable() }, backdropLoaded = { loaded.value })
+                ArtPrefetch(games, "g3", enqueue = { request -> sent += request; FakeDisposable() }, backdropLoaded = { loaded.value })
             }
         }
         compose.mainClock.advanceTimeBy(ART_PREFETCH_SETTLE_MS + 300)
@@ -130,7 +129,7 @@ class ArtPrefetchTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             LumenTheme(UiSettings(reducedMotion = true), reducedMotion = true) {
-                ArtPrefetch(games, "g3", HomeMode.SHELF, enqueue = { request -> sent += request; FakeDisposable() }, backdropLoaded = { null })
+                ArtPrefetch(games, "g3", enqueue = { request -> sent += request; FakeDisposable() }, backdropLoaded = { null })
             }
         }
         compose.mainClock.advanceTimeBy(ART_PREFETCH_SETTLE_MS + ART_PREFETCH_BACKDROP_WAIT_MS - 200)
@@ -139,16 +138,4 @@ class ArtPrefetchTest {
         assertTrue(sent.isNotEmpty())
     }
 
-    @Test
-    fun spotlightWarmsTheTileArtAtTheTilesSize() {
-        compose.setContent {
-            LumenTheme(UiSettings(reducedMotion = true), reducedMotion = true) {
-                val scale = Lumen.scale
-                val warm = artToWarm(games.take(1), HomeMode.SPOTLIGHT, scale, 1920, 1080)
-                val px = decodePx(scale, LumenSpacing.SPOTLIGHT_TILE, LumenFocus.tile.scale)
-                assertEquals(listOf(ArtWarm("/art/hero0.jpg", 1920, 1080), ArtWarm("/art/cover0.jpg", px, px)), warm)
-            }
-        }
-        compose.waitForIdle()
-    }
 }

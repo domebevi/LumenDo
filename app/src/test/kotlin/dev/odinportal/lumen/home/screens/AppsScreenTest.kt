@@ -11,7 +11,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.InstalledApp
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
@@ -45,7 +44,6 @@ class AppsScreenTest {
     private fun start(count: Int) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         shell = FakeShell(games = (1..3).map { fakeGame(it) }, scope = scope)
-        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         shell.systemActions.apps = (1..count).map(::app)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })

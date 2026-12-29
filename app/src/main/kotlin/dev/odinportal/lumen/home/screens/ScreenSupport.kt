@@ -122,3 +122,17 @@ fun formatLastPlayed(lastPlayedAtMillis: Long?, nowMillis: Long = System.current
         else -> played.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
     }
 }
+
+/** Selene's GameFacts.Hours: "Not played", "Under a minute", "42m", "3h 5m", and "123 h" from a hundred hours. */
+fun playHours(millis: Long): String {
+    if (millis <= 0L) return "Not played"
+    val seconds = millis / 1000
+    if (seconds < 60) return "Under a minute"
+    val hours = seconds / 3600
+    val minutes = seconds % 3600 / 60
+    return when {
+        hours >= 100 -> "$hours h"
+        hours >= 1 -> "${hours}h ${minutes}m"
+        else -> "${minutes}m"
+    }
+}

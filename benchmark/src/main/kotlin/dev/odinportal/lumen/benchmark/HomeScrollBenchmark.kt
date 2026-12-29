@@ -12,12 +12,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class SpotlightScrollBenchmark {
+class HomeScrollBenchmark {
     @get:Rule
     val benchmarkRule = MacrobenchmarkRule()
 
     @Test
-    fun spotlightDpadFrameTiming() = benchmarkRule.measureRepeated(
+    fun homeDpadFrameTiming() = benchmarkRule.measureRepeated(
         packageName = BenchmarkTargets.LUMEN_PACKAGE,
         metrics = listOf(FrameTimingMetric()),
         compilationMode = CompilationMode.DEFAULT,
@@ -26,15 +26,15 @@ class SpotlightScrollBenchmark {
         setupBlock = {
             pressHome()
             startActivityAndWait()
-            reachSpotlight()
+            reachHome()
         },
     ) {
-        scrollSpotlightRow()
+        scrollHomeRow()
     }
 
     @OptIn(ExperimentalMetricApi::class)
     @Test
-    fun spotlightMemory() = benchmarkRule.measureRepeated(
+    fun homeMemory() = benchmarkRule.measureRepeated(
         packageName = BenchmarkTargets.LUMEN_PACKAGE,
         metrics = listOf(MemoryUsageMetric(MemoryUsageMetric.Mode.Last), MemoryUsageMetric(MemoryUsageMetric.Mode.Max)),
         compilationMode = CompilationMode.DEFAULT,
@@ -43,7 +43,7 @@ class SpotlightScrollBenchmark {
         setupBlock = { pressHome() },
     ) {
         startActivityAndWait()
-        reachSpotlight()
-        scrollSpotlightRow()
+        reachHome()
+        scrollHomeRow()
     }
 }

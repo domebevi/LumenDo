@@ -6,7 +6,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import dev.odinportal.lumen.core.library.GameArtwork
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import kotlinx.coroutines.CoroutineScope
@@ -39,7 +38,6 @@ class NowPlayingExitTest {
     fun setUp() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         shell = FakeShell(games = listOf(game), scope = scope)
-        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         // usage access keeps saying the game is open after it finished its activity
         shell.processes.running["pkg.one"] = true
         controller = ShellController(shell.deps, startWithOnboarding = false)

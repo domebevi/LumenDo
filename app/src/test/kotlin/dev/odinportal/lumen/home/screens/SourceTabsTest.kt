@@ -12,15 +12,12 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.test.core.app.ApplicationProvider
 import dev.odinportal.lumen.core.library.GameSource
-import dev.odinportal.lumen.home.SharedPrefsShellPreferences
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.FakeSourceApps
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import kotlinx.coroutines.CoroutineScope
@@ -65,9 +62,8 @@ class SourceTabsTest {
         scope.cancel()
     }
 
-    private fun start(installed: Set<GameSource> = emptySet(), mode: HomeMode = HomeMode.SPOTLIGHT) {
+    private fun start(installed: Set<GameSource> = emptySet()) {
         shell = FakeShell(games = games, scope = scope, sourceApps = FakeSourceApps(installed))
-        shell.preferences.setHomeMode(mode)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false }).also { it.sink = controller }
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
@@ -83,7 +79,7 @@ class SourceTabsTest {
         compose.waitForIdle()
     }
 
-    private fun assertShown(vararg ids: String, prefix: String = "tile:") {
+    private fun assertShown(vararg ids: String, prefix: String = "cover:") {
         games.forEach { game ->
             val node = compose.onNodeWithTag("$prefix${game.id}")
             if (game.id in ids) node.assertExists() else node.assertDoesNotExist()
@@ -109,7 +105,7 @@ class SourceTabsTest {
         // tabs: GameNative, All, Android, Moonlight (All in the middle)
         press(KeyEvent.KEYCODE_BUTTON_R1)
         assertShown("g1", "g4")
-        compose.onNodeWithTag("tile:g1").assertIsFocused()
+        compose.onNodeWithTag("cover:g1").assertIsFocused()
         press(KeyEvent.KEYCODE_BUTTON_R1)
         assertShown("g3")
         press(KeyEvent.KEYCODE_BUTTON_R1)
@@ -122,18 +118,18 @@ class SourceTabsTest {
 
     @Test
     fun shouldersMoveTheCarouselSelection() {
-        start(installed = setOf(GameSource.DROIDDECK), mode = HomeMode.SHELF)
+        start(installed = setOf(GameSource.DROIDDECK))
         compose.onNodeWithContentDescription("All").assertIsSelected()
         // tabs: GameNative, DroidDeck, All, Android, Moonlight
         press(KeyEvent.KEYCODE_BUTTON_R1)
         compose.onNodeWithContentDescription("Android").assertIsSelected()
         compose.onNodeWithContentDescription("All").assertIsNotSelected()
-        assertShown("g1", "g4", prefix = "cover:")
+        assertShown("g1", "g4")
         press(KeyEvent.KEYCODE_BUTTON_L1)
         press(KeyEvent.KEYCODE_BUTTON_L1)
         press(KeyEvent.KEYCODE_BUTTON_L1)
         compose.onNodeWithContentDescription("GameNative").assertIsSelected()
-        assertShown("g2", prefix = "cover:")
+        assertShown("g2")
     }
 
     @Test
@@ -163,7 +159,7 @@ class SourceTabsTest {
 
     @Test
     fun upInLibraryModeStaysOnTheCovers() {
-        start(mode = HomeMode.SHELF)
+        start()
         compose.onNodeWithTag("cover:g1").assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_UP)
         compose.onNodeWithTag("cover:g1").assertIsFocused()
@@ -172,7 +168,7 @@ class SourceTabsTest {
     /** Focus is never stranded on the sources (user, 2026-12-05: Left / Right did nothing in Collection). */
     @Test
     fun leftOrRightOnTheSourcesGoesBackToTheRow() {
-        start(mode = HomeMode.SHELF)
+        start()
         compose.onNodeWithContentDescription("All").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
         compose.waitForIdle()
         compose.onNodeWithContentDescription("All").assertIsFocused()
@@ -201,7 +197,7 @@ class SourceTabsTest {
 
     @Test
     fun emptyTabInLibraryModeShowsTheSameHeroAndKeepsItsActionFocused() {
-        start(installed = setOf(GameSource.DROIDDECK), mode = HomeMode.SHELF)
+        start(installed = setOf(GameSource.DROIDDECK))
         shell.folderPicker.result = "content://tree/droiddeck"
         press(KeyEvent.KEYCODE_BUTTON_L1)
         compose.onNodeWithText("Add your Steam games").assertExists()
@@ -214,12 +210,4 @@ class SourceTabsTest {
         assertEquals(Destination.GameSources, controller.navigator.current.destination)
     }
 
-    @Test
-    fun homeModePersistsInTheShellPreferences() {
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        val first = SharedPrefsShellPreferences(context)
-        assertEquals("Spotlight is the first home mode", HomeMode.SPOTLIGHT, first.homeMode.value)
-        first.setHomeMode(HomeMode.SHELF)
-        assertEquals(HomeMode.SHELF, SharedPrefsShellPreferences(context).homeMode.value)
-    }
 }

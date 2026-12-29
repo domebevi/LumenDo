@@ -43,7 +43,6 @@ import dev.odinportal.lumen.core.steam.SteamPlayerErrors
 import dev.odinportal.lumen.core.retro.RaAccountState
 import dev.odinportal.lumen.home.display.RefreshPolicy
 import dev.odinportal.lumen.home.input.InputAction
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.Hint
@@ -53,7 +52,6 @@ import dev.odinportal.lumen.home.ui.LumenIcon
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.shell.ShellDialog
 import dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
-import dev.odinportal.lumen.home.shell.SpotlightOrder
 import dev.odinportal.lumen.home.shell.CollectionOrder
 import dev.odinportal.lumen.home.shell.formatBytes
 import dev.odinportal.lumen.home.shell.label
@@ -71,7 +69,6 @@ import dev.odinportal.lumen.home.ui.ChoicePickerState
 
 private fun TextSize.label(): String = "${(multiplier * 100).toInt()}%"
 
-private fun HomeMode.label(): String = label
 
 /** LumenDo: rows now in the Connections panel (Steam, RetroAchievements, SteamGridDB, LumenGridDB) or gone (Game sources). */
 internal val IN_CONNECTIONS_PANEL = setOf(
@@ -113,13 +110,9 @@ object SettingsKeys {
     const val START_UP_SOUND = "start_up_sound"
     const val WHO_AT_START = "who_at_start"
     const val HOME_START_TAB = "home_start_tab"
-    const val HOME_START_FILTER = "home_start_filter"
-    const val START_UP_ANIMATION = "start_up_animation"
     const val COLLECTION_ORDER = "collection_order"
     const val COLLECTIONS = "collections"
-    const val PLATFORMS = "platforms"
     const val STORE_START_TAB = "store_start_tab"
-    const val IMPORT_ES_DE = "import_es_de"
     const val REPORT_PROBLEM = "report_problem"
     const val STEAM_AUTO_SYNC = "steam_auto_sync"
     const val STORE_HIDE_OWNED = "store_hide_owned"
@@ -350,17 +343,12 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     val songsWithoutTrailers by deps.preferences.songsWithoutTrailers.collectAsStateWithLifecycle()
     val musicVolume by deps.preferences.musicVolume.collectAsStateWithLifecycle()
     val backgroundMusic by deps.preferences.backgroundMusic.collectAsStateWithLifecycle()
-    val spotlightOrder by deps.preferences.spotlightOrder.collectAsStateWithLifecycle()
     val collectionOrder by deps.preferences.collectionOrder.collectAsStateWithLifecycle()
     val tabOrder by deps.preferences.tabOrder.collectAsStateWithLifecycle()
     val collections by controller.collections.all.collectAsStateWithLifecycle()
     val platforms by controller.platforms.all.collectAsStateWithLifecycle()
     val batterySaver by deps.preferences.batterySaver.collectAsStateWithLifecycle()
     val refreshPolicy by deps.preferences.refreshPolicy.collectAsStateWithLifecycle()
-    val homeMode by deps.preferences.homeMode.collectAsStateWithLifecycle()
-    val homeStartTab by deps.preferences.homeStartTab.collectAsStateWithLifecycle()
-    val homeStartFilter by deps.preferences.homeStartFilter.collectAsStateWithLifecycle()
-    val startUpAnimation by deps.preferences.startUpAnimation.collectAsStateWithLifecycle()
     val loadingScreen by deps.preferences.loadingScreen.collectAsStateWithLifecycle()
     val steamGridDbKey by deps.artworkKeys.steamGridDbKey.collectAsStateWithLifecycle()
     val artServer by deps.artworkKeys.artServer.collectAsStateWithLifecycle()
@@ -416,15 +404,12 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     val openSteamSignIn = { controller.navigate(Destination.SteamSignIn) }
     val changed = changedSettings(
         settings, downloads, swap, interfaceSounds, soundVolume, trailerSound, storeTrailers.takeIf { deps.store != null },
-        gameSongs, songsWithoutTrailers, musicVolume, spotlightOrder, batterySaver, refreshPolicy, homeMode,
+        gameSongs, songsWithoutTrailers, musicVolume, batterySaver, refreshPolicy,
         askAtStart = controller.profiles.book.askAtStart,
         backgroundMusic = backgroundMusic,
         systemEmulators = emulatorChoices.systems,
         collectionOrder = collectionOrder,
         storeStartTab = storeStartTab.takeIf { deps.store != null },
-        homeStartTab = homeStartTab,
-        homeStartFilter = homeStartFilter,
-        startUpAnimation = startUpAnimation,
         loadingScreen = loadingScreen,
     )
     val usesWallpaper = showsWallpaperRows(settings)
@@ -626,7 +611,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             checked = loadingScreen && launchCoverOn,
             onToggle = { on -> if (on) controller.turnOnLoadingScreen() else deps.preferences.setLoadingScreen(false) },
         ),
-        // LumenDo: no Layout or Spotlight order rows, the Shelf is the only home (user, 2026-12-12)
+        // LumenDo: no Layout row, the Shelf is the only home (user, 2026-12-12)
         SettingsItem.Choice(
             key = SettingsKeys.COLLECTION_ORDER,
             // LumenDo: named like Tab order (user, 2026-12-20)
@@ -644,29 +629,8 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             trailingText = if (tabOrder.isEmpty() && deps.preferences.hiddenTabs.value.isEmpty()) null else "Custom",
             trailingColor = Lumen.colors.ink70,
         ),
-        // LumenDo: no Opens on (the first tab) nor Starting filter (no filters), user 2026-12-17
-        *startUpItems(
-            homeStartTab, homeStartFilter, startUpAnimation,
-            setTab = deps.preferences::setHomeStartTab,
-            setFilter = deps.preferences::setHomeStartFilter,
-            setAnimation = deps.preferences::setStartUpAnimation,
-        ).filter { it.key != SettingsKeys.HOME_START_TAB && it.key != SettingsKeys.HOME_START_FILTER }.toTypedArray(),
-        // LumenDo: the Shelf's figures are off the home (user, 2026-12-12), so no Stats row; its Trailers row is one with
-        // Look > Game page > Trailers, which switches both (user, 2026-12-13)
-        *libraryItems(settings.library) { transform -> controller.updateSettings { it.copy(library = transform(it.library)) } }
-            .filter { it.key != LibrarySettingsKeys.STATS && it.key != LibrarySettingsKeys.TRAILERS }.toTypedArray(),
-        *spotlightItems(
-            settings.spotlight,
-            cardAvailable = { card ->
-                when (card) {
-                    SpotlightCard.STORE -> deps.store != null
-                    SpotlightCard.NEWS -> deps.news != null
-                    else -> true
-                }
-            },
-            change = { transform -> controller.updateSettings { it.copy(spotlight = transform(it.spotlight)) } },
-        // LumenDo: of Spotlight's rows only the two the Shelf and the game's page still use (Spotlight is gone from the home)
-        ).filter { it.key in SHELF_SPOTLIGHT_KEYS }.toTypedArray(),
+        // LumenDo: no Trailers row here, it is one with Look > Trailers, which switches both (user, 2026-12-13)
+        *shelfItems(settings.library) { transform -> controller.updateSettings { it.copy(library = transform(it.library)) } }.toTypedArray(),
         *notificationItems(
             settings.notifications,
             updates = deps.updates != null,
@@ -1146,13 +1110,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     fun openChoice(item: SettingsItem.Choice) {
         if (item.slider || item.options.isEmpty()) return
         controller.sounds.play(UiSound.CONFIRM)
-        // Layout shows a sketch of each layout as it is highlighted (user 2026-12-07)
-        val preview: (@Composable (Int) -> Unit)? = if (item.key == "home_view") {
-            { i -> HomeMode.entries.getOrNull(i)?.let { dev.odinportal.lumen.home.ui.HomeLayoutPreview(it) } }
-        } else {
-            null
-        }
-        picker = ChoicePickerState(item.key, item.options, item.selected, preview)
+        picker = ChoicePickerState(item.key, item.options, item.selected)
     }
 
     fun pick(index: Int) {
@@ -1294,7 +1252,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
 
     // Back before the screen on top had covered Settings (it was still sliding in): Settings was never rebuilt, so nothing
     // restores its focus, and when the leaving screen's focused element goes Android hands focus to the first row it finds.
-    // The row left takes it back, scrolled to first when it's further down (as the Spotlight home does, 2026-12-10).
+    // The row left takes it back, scrolled to first when it's further down (2026-12-10).
     val shown = controller.navigator.current === entry
     val leftRow = remember { arrayOfNulls<String>(1) }
     LaunchedEffect(shown) {
@@ -1335,17 +1293,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         if (searching) return@ScreenInput searchInput(action)
         picker?.let { open ->
             when (action) {
-                InputAction.UP, InputAction.DOWN -> if (open.preview == null && open.move(if (action == InputAction.DOWN) 1 else -1)) controller.sounds.play(UiSound.MOVE)
-                // a full-screen preview's options sit in a row along the bottom
-                InputAction.LEFT, InputAction.RIGHT -> if (open.preview != null && open.move(if (action == InputAction.RIGHT) 1 else -1)) controller.sounds.play(UiSound.MOVE)
-                // X: a new screenshot of the highlighted layout, the next time it is on screen (with the game then focused)
-                InputAction.INFO -> if (open.key == "home_view") {
-                    HomeMode.entries.getOrNull(open.index)?.let { layout ->
-                        scope.launch { dev.odinportal.lumen.home.ui.LayoutSnapshots.forget(context, layout) }
-                        controller.sounds.play(UiSound.KEY)
-                        controller.showNotice(layout.label(), "A new preview is taken next time it's on screen")
-                    }
-                }
+                InputAction.UP, InputAction.DOWN -> if (open.move(if (action == InputAction.DOWN) 1 else -1)) controller.sounds.play(UiSound.MOVE)
                 InputAction.CONFIRM -> pick(open.index)
                 InputAction.BACK -> closePicker()
                 else -> Unit
@@ -1535,10 +1483,7 @@ internal fun resetLumenSettings(controller: ShellController) {
             buttonGuide = ui.buttonGuide,
             shuffleWallpapers = ui.shuffleWallpapers,
             startUpSound = ui.startUpSound,
-            spotlight = ui.spotlight,
             library = ui.library,
-            gameLibrary = ui.gameLibrary,
-            artBook = ui.artBook,
             notifications = ui.notifications,
             steamAutoSync = ui.steamAutoSync,
             storeHideOwned = ui.storeHideOwned,
@@ -1561,15 +1506,10 @@ internal fun resetLumenSettings(controller: ShellController) {
         setSongsWithoutTrailers(defaults.SONGS_WITHOUT_TRAILERS)
         setMusicVolume(defaults.MUSIC_VOLUME)
         setBackgroundMusic(defaults.BACKGROUND_MUSIC)
-        setSpotlightOrder(defaults.SPOTLIGHT_ORDER)
         setCollectionOrder(defaults.COLLECTION_ORDER)
         setTabOrder(emptyList())
         setBatterySaver(defaults.BATTERY_SAVER)
         setRefreshPolicy(defaults.REFRESH_POLICY)
-        setHomeMode(defaults.HOME_MODE)
-        setHomeStartTab(defaults.HOME_START_TAB)
-        setHomeStartFilter(defaults.HOME_START_FILTER)
-        setStartUpAnimation(defaults.START_UP_ANIMATION)
         setLoadingScreen(defaults.LOADING_SCREEN)
     }
     if (!controller.profiles.book.askAtStart) controller.profiles.setAskAtStart(true)
@@ -1595,18 +1535,13 @@ internal fun changedSettings(
     gameSongs: Boolean,
     songsWithoutTrailers: Boolean,
     musicVolume: Int,
-    spotlightOrder: SpotlightOrder,
     batterySaver: BatterySaver,
     refreshPolicy: RefreshPolicy,
-    homeMode: HomeMode,
     askAtStart: Boolean = true,
     backgroundMusic: Boolean = ShellPreferenceDefaults.BACKGROUND_MUSIC,
     systemEmulators: Map<String, String> = emptyMap(),
     collectionOrder: CollectionOrder = ShellPreferenceDefaults.COLLECTION_ORDER,
     storeStartTab: Int? = null,
-    homeStartTab: String = ShellPreferenceDefaults.HOME_START_TAB,
-    homeStartFilter: String = ShellPreferenceDefaults.HOME_START_FILTER,
-    startUpAnimation: Boolean = ShellPreferenceDefaults.START_UP_ANIMATION,
     loadingScreen: Boolean = ShellPreferenceDefaults.LOADING_SCREEN,
 ): Set<String> = buildSet {
     val ui = UiSettings()
@@ -1622,7 +1557,7 @@ internal fun changedSettings(
     if (settings.clock24Hour != ui.clock24Hour) add(SettingsKeys.CLOCK_24_HOUR)
     if (settings.buttonGuide != ui.buttonGuide) add(SettingsKeys.HINTS_AUTO_HIDE)
     if (settings.shuffleWallpapers != ui.shuffleWallpapers) add("shuffle_wallpapers")
-    addAll(changedSpotlightAndNotifications(settings))
+    addAll(changedShelfAndNotifications(settings))
     val defaults = ShellPreferenceDefaults
     if (swap != defaults.SWAP_CONFIRM_BACK) add("swap_ab")
     if (interfaceSounds != defaults.INTERFACE_SOUNDS) add(SettingsKeys.INTERFACE_SOUNDS)
@@ -1633,14 +1568,9 @@ internal fun changedSettings(
     if (songsWithoutTrailers != defaults.SONGS_WITHOUT_TRAILERS) add("songs_without_trailers")
     if (musicVolume != defaults.MUSIC_VOLUME) add("music_volume")
     if (backgroundMusic != defaults.BACKGROUND_MUSIC) add(SettingsKeys.BACKGROUND_MUSIC)
-    if (spotlightOrder != defaults.SPOTLIGHT_ORDER) add("spotlight_order")
     if (collectionOrder != defaults.COLLECTION_ORDER) add(SettingsKeys.COLLECTION_ORDER)
     if (batterySaver != defaults.BATTERY_SAVER) add("battery_saver")
-    if (homeMode != defaults.HOME_MODE) add("home_view")
     if (!askAtStart) add(SettingsKeys.WHO_AT_START)
-    if (homeStartTab != defaults.HOME_START_TAB) add(SettingsKeys.HOME_START_TAB)
-    if (homeStartFilter != defaults.HOME_START_FILTER) add(SettingsKeys.HOME_START_FILTER)
-    if (startUpAnimation != defaults.START_UP_ANIMATION) add(SettingsKeys.START_UP_ANIMATION)
     if (loadingScreen != defaults.LOADING_SCREEN) add("launch_cover")
     systemEmulators.keys.forEach { add(SettingsKeys.emulator(it)) }
     if (downloads != null) {
@@ -1697,9 +1627,6 @@ internal fun stickLightDelayLabel(ms: Int): String = when {
     ms % 1000 == 0 -> "${ms / 1000} seconds"
     else -> "${ms / 1000.0} seconds"
 }
-
-/** LumenDo: the Spotlight settings still in use: the art's shade (the Shelf) and the trailer delay (the game's page). */
-private val SHELF_SPOTLIGHT_KEYS = setOf(SpotlightSettingsKeys.BACKGROUND_SHADE, SpotlightSettingsKeys.TRAILER_DELAY)
 
 /** LumenDo: the game page's trailers play only when both switches Lumen kept for them are on; one row shows them. */
 internal fun trailersOn(settings: UiSettings): Boolean = settings.playTrailers && settings.library.trailers

@@ -39,9 +39,6 @@ sealed interface Destination {
     /** Game sources > RomM: the server's address and login. */
     data object RomMLogin : Destination
 
-    /** An owned Steam game GameNative hasn't installed: offers to open GameNative. */
-    data class NotInstalled(val gameId: String) : Destination
-
     /** A game's options (Selene's Game options), Y on a game on the home. */
     /** [playWith]: opens on Play with (a failed launch's way out); Back still lands on the options. */
     /** [playOn]: opens on Play on, the list of the places a game in several sources can start from. */
@@ -52,19 +49,19 @@ sealed interface Destination {
     data object About : Destination
     data object Onboarding : Destination
 
-    /** Selene's Activity (the Activity card on Spotlight). */
+    /** Selene's Activity. */
     data object Activity : Destination
 
     /** Every Steam game's achievements together (Selene's AchievementsHub; opened from the profile menu). */
     data object AchievementsHub : Destination
 
-    /** Selene's News: the headlines from the followed feeds (its card on Spotlight). */
+    /** Selene's News: the headlines from the followed feeds. */
     data object News : Destination
 
     /** The feeds News follows (Y in News). */
     data object NewsFeeds : Destination
 
-    /** Selene's Store: free games, sales and new releases (its card on Spotlight). */
+    /** Selene's Store: free games, sales and new releases. */
     data object Store : Destination
 
     /** One game from the Store, by its store and id. */
@@ -91,7 +88,7 @@ sealed interface Destination {
     /** A newer Lumen and one press to install it (Selene's UpdateScreen). */
     data object Update : Destination
 
-    /** Selene's Surprise me (its card on Spotlight). */
+    /** Selene's Surprise me. */
     data object Surprise : Destination
 
     /** Selene's theme and background steps (the menu's Theme, Settings > Theme, a profile's Next), for the signed-in setup or (with [profileId]) one person's profile. */
@@ -123,9 +120,6 @@ sealed interface Destination {
 
     /** The player's own collections, renamed and removed (Settings > Games > Collections). */
     data object Collections : Destination
-
-    /** The player's own platforms, made, renamed and removed (Settings > Games > Platforms). */
-    data object Platforms : Destination
 
     /**
      * A collection's name on the system keyboard: a new one ([collectionId] null, holding [gameId] if given, from a game's

@@ -11,7 +11,6 @@ import android.view.Display
 import dev.odinportal.lumen.core.settings.HomeBackground
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.display.MainDisplayLaunch
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.ShellPreferences
 import dev.odinportal.lumen.home.theme.SelenePalettes
 import kotlinx.coroutines.CoroutineScope
@@ -53,8 +52,6 @@ internal class AndroidQuickLumen(
     }
 
     // LumenDo: no Home layout row in the quick menu, the Shelf is the only home (user, 2026-12-12)
-    override fun homeLayout(): HomeMode? = null
-    override fun setHomeLayout(mode: HomeMode) = shell.setHomeMode(mode)
     override fun homeBackground(): HomeBackground = settings.homeBackground
     override fun setHomeBackground(background: HomeBackground) = update { it.copy(homeBackground = background) }
     override fun themes(): List<Pair<String, String>> = SelenePalettes.all.map { it.id to it.name }

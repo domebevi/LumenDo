@@ -5,7 +5,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.ScreenInputHandler
 import dev.odinportal.lumen.home.shell.ShellController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -118,14 +117,6 @@ class UiSoundMappingTest {
         shell.takePlayed()
         controller.finishOnboarding()
         assertEquals(listOf(UiSound.LOGIN_SELECT), shell.takePlayed())
-    }
-
-    @Test
-    fun viewSwitchPlaysOpenPanelOnce() = runTest {
-        val (shell, controller) = shell()
-        controller.setHomeMode(HomeMode.SPOTLIGHT)
-        controller.setHomeMode(HomeMode.SPOTLIGHT)
-        assertEquals(listOf(UiSound.OPEN_PANEL), shell.takePlayed())
     }
 
     @Test

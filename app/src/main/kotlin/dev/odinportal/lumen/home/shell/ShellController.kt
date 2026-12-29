@@ -347,7 +347,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     val profiles = ProfileManager(deps, collections = { collections.all.value }) { profile ->
         val wallpaper = shuffledWallpaper(profile.id, profile.wallpaper) ?: profile.wallpaper
         deps.uiSettingsRepository.update { it.copy(themeId = profile.themeId, wallpaper = wallpaper, homeBackground = profile.homeBackground) }
-        deps.preferences.setHomeMode(profile.homeMode)
         deps.library.games.value.forEach { game ->
             val wanted = game.id in profile.favourites
             if (game.isFavourite != wanted) deps.libraryActions.setFavourite(game.id, wanted)
@@ -363,7 +362,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     private var moveInFlight = false
     private var launchedSinceResume = false
 
-    /** Called when input only woke the screen from dim or the idle screen; the input is swallowed. */
+    /** Called when input only woke the screen from dim; the input is swallowed. */
     var onWake: () -> Unit = {}
 
     /** The system keyboard came up or went away; it may have taken a held key's release, so held directions are dropped. */
@@ -442,9 +441,8 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         }
         trailers.setPreviewSound(deps.preferences.trailerSound.value)
         deps.scope.launch { deps.preferences.trailerSound.collect { trailers.setPreviewSound(it) } }
-        // Settings > Spotlight's Trailer delay and Idle screen
-        deps.scope.launch { deps.uiSettings.map { it.spotlight.trailerDelay }.distinctUntilChanged().collect(trailers::setAutoplayDelay) }
-        deps.scope.launch { deps.uiSettings.map { it.spotlight.idleScreen }.distinctUntilChanged().collect(deps.idle::setIdleScreenAfter) }
+        // Settings > Look > Trailer delay
+        deps.scope.launch { deps.uiSettings.map { it.library.trailerDelay }.distinctUntilChanged().collect(trailers::setAutoplayDelay) }
         deps.scope.launch { deps.uiSettings.map { it.buttonGuide }.distinctUntilChanged().collect(deps.idle::setButtonGuide) }
         deps.scope.launch {
             // an app pinned to Home isn't a game: its own icon, no game art looked up for its name
@@ -491,7 +489,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 .collect { (on, volume) -> ambient.update { it.copy(enabled = on, volume = volume) } }
         }
         deps.scope.launch { deps.gamePause.paused.collect { paused -> ambient.update { it.copy(gamePaused = paused) } } }
-        deps.scope.launch { deps.idle.state.collect { idle -> ambient.update { it.copy(idle = idle.screenDimmed || idle.idleScreen) } } }
+        deps.scope.launch { deps.idle.state.collect { idle -> ambient.update { it.copy(idle = idle.screenDimmed) } } }
         // Shizuku connected (started after the first frame, or just allowed in setup): the loading screen can go on now
         deps.scope.launch {
             deps.privileged.state.map { it is PrivilegedState.Connected }.distinctUntilChanged().collect { connected ->
@@ -524,7 +522,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 snapshotFlow { !batterySaving && lumenInFront && navigator.current.destination.let { it == Destination.Home || it is Destination.Details } },
                 deps.idle.state,
             ) { browsing, idle ->
-                browsing && !idle.screenDimmed && !idle.idleScreen
+                browsing && !idle.screenDimmed
             }.collect(music::setActive)
         }
     }
@@ -1682,32 +1680,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         gameToShow = null
     }
 
-    /** A game to move along Spotlight's row once the home shows it (Selene's Game options > Move). */
-    var gameToMove by mutableStateOf<String?>(null)
-        private set
-
-    /**
-     * Whether games can be moved on Spotlight: only in its last-played order, where the player's own order applies (Selene:
-     * not while a tab has its own sort). Game options offers Move only then.
-     */
-    // LumenDo: moving a game on Spotlight goes with Spotlight (the Shelf is the only home, user 2026-12-12)
-    fun canMoveGamesOnHome(): Boolean = false
-
-    /**
-     * Back to Spotlight with [gameId] picked up for a move (Selene's "Move" / "Change its place on Spotlight."): All, with
-     * no filter, so the order made is the one every view keeps. Left / Right move it, A drops it, B leaves it where it was.
-     */
-    fun moveGameOnHome(gameId: String) {
-        if (!canMoveGamesOnHome()) return
-        gameToMove = gameId
-        if (deps.preferences.homeMode.value != HomeMode.SPOTLIGHT) setHomeMode(HomeMode.SPOTLIGHT)
-        navigator.popToRoot()
-    }
-
-    fun gameMoveTaken() {
-        gameToMove = null
-    }
-
     /** Home presses (Lumen as HOME); the home closes its menu on each. */
     var homePresses by mutableIntStateOf(0)
         private set
@@ -2143,14 +2115,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         navigator.back()
     }
 
-    fun setHomeMode(requested: HomeMode) {
-        // LumenDo: the Shelf is the only home (user, 2026-12-12)
-        val mode = HomeMode.SHELF
-        if (deps.preferences.homeMode.value == mode) return
-        sounds.play(UiSound.OPEN_PANEL)
-        deps.preferences.setHomeMode(mode)
-    }
-
     /** A game was played and Lumen is back: Selene's "Session ended" card for the longest session just closed. */
     fun showSessionEnded(ended: List<EndedSession>) {
         if (!notifications.sessionCard) return
@@ -2174,7 +2138,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         val prefs = deps.preferences
         return SettingsBackup(
             swapConfirmBack = prefs.swapConfirmBack.value,
-            homeMode = prefs.homeMode.value,
             interfaceSounds = prefs.interfaceSounds.value,
             soundVolume = prefs.soundVolume.value,
             trailerSound = prefs.trailerSound.value,
@@ -2184,13 +2147,9 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             songsWithoutTrailers = prefs.songsWithoutTrailers.value,
             musicVolume = prefs.musicVolume.value,
             backgroundMusic = prefs.backgroundMusic.value,
-            spotlightOrder = prefs.spotlightOrder.value,
             collectionOrder = prefs.collectionOrder.value,
             batterySaver = prefs.batterySaver.value,
             refreshPolicy = prefs.refreshPolicy.value,
-            homeStartTab = prefs.homeStartTab.value,
-            homeStartFilter = prefs.homeStartFilter.value,
-            startUpAnimation = prefs.startUpAnimation.value,
             loadingScreen = prefs.loadingScreen.value,
             ui = deps.uiSettings.value,
             downloads = deps.mediaStorage.downloads.value,
@@ -2254,7 +2213,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     fun applyBackup(backup: SettingsBackup) {
         val prefs = deps.preferences
         prefs.setSwapConfirmBack(backup.swapConfirmBack)
-        prefs.setHomeMode(backup.homeMode)
         prefs.setInterfaceSounds(backup.interfaceSounds)
         prefs.setSoundVolume(backup.soundVolume)
         prefs.setTrailerSound(backup.trailerSound)
@@ -2264,13 +2222,9 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         prefs.setSongsWithoutTrailers(backup.songsWithoutTrailers)
         prefs.setMusicVolume(backup.musicVolume)
         prefs.setBackgroundMusic(backup.backgroundMusic)
-        prefs.setSpotlightOrder(backup.spotlightOrder)
         prefs.setCollectionOrder(backup.collectionOrder)
         prefs.setBatterySaver(backup.batterySaver)
         prefs.setRefreshPolicy(backup.refreshPolicy)
-        prefs.setHomeStartTab(backup.homeStartTab)
-        prefs.setHomeStartFilter(backup.homeStartFilter)
-        prefs.setStartUpAnimation(backup.startUpAnimation)
         prefs.setLoadingScreen(backup.loadingScreen)
         collections.replaceAll(backup.collections)
         // the backup's PIN (its hash) only where none is set: a restore never replaces the PIN in use

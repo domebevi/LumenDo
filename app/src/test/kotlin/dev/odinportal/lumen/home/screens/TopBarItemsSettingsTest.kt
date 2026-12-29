@@ -13,11 +13,9 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.shell.BatteryInfo
 import dev.odinportal.lumen.home.shell.BatterySaver
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.SettingsBackup
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
-import dev.odinportal.lumen.home.shell.SpotlightOrder
 import dev.odinportal.lumen.home.theme.LumenTheme
 import dev.odinportal.lumen.home.ui.ChromeState
 import dev.odinportal.lumen.home.ui.LocalBattery
@@ -56,7 +54,7 @@ class TopBarItemsSettingsTest {
         val d = ShellPreferenceDefaults
         return changedSettings(
             ui, null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, null, d.GAME_SONGS,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
+            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.BATTERY_SAVER, d.REFRESH_POLICY,
         )
     }
 
@@ -80,8 +78,8 @@ class TopBarItemsSettingsTest {
     @Test
     fun theyRoundTripThroughABackup() {
         val backup = SettingsBackup(
-            swapConfirmBack = false, homeMode = HomeMode.SPOTLIGHT, interfaceSounds = true, soundVolume = 80, trailerSound = false,
-            gameSongs = true, songsWithoutTrailers = false, musicVolume = 50, spotlightOrder = SpotlightOrder.LAST_PLAYED,
+            swapConfirmBack = false, interfaceSounds = true, soundVolume = 80, trailerSound = false,
+            gameSongs = true, songsWithoutTrailers = false, musicVolume = 50,
             batterySaver = BatterySaver.WHEN_LOW, refreshPolicy = RefreshPolicy.DYNAMIC, ui = UiSettings(), downloads = MediaDownloads(),
             favourites = emptySet(), hidden = emptySet(),
         )

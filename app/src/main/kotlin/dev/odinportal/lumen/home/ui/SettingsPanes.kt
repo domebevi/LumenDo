@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,7 +63,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -134,8 +132,6 @@ private fun Modifier.rise(clock: Animatable<Float, AnimationVector1D>, endMs: Fl
  */
 private const val SIDE_SU = 120f
 private const val SIDE_NARROW_SU = 48f
-private const val GROUP_COLUMN_SU = 400f
-private const val GROUP_COLUMN_NARROW_SU = 300f
 private const val GROUP_COLUMN_FIXED_SU = 422f
 private const val GROUP_COLUMN_GAPS_SU = 440f
 
@@ -431,8 +427,6 @@ class ChoicePickerState(
     val key: String,
     val options: List<String>,
     val current: Int,
-    /** A picture of the highlighted option beside the list (Settings > Layout's sketch of each layout). */
-    val preview: (@Composable (Int) -> Unit)? = null,
 ) {
     var index by mutableIntStateOf(current.coerceIn(0, (options.size - 1).coerceAtLeast(0)))
 
@@ -473,68 +467,8 @@ private fun ChoiceListHost(picker: ChoicePickerState?, origin: Offset, onPick: (
     val shown = (if (open) picker else last.value) ?: return
     val anchor = shown.anchor ?: return
     // (read when tapped: a list fading out takes no taps)
-    if (shown.preview != null) {
-        PreviewPicker(shown, modal, onPick = { if (modal.entering) onPick(it) })
-    } else {
-        ChoiceList(shown, anchor.translate(-origin), modal, onPick = { if (modal.entering) onPick(it) }, onClose = { if (modal.entering) onClose() })
-    }
+    ChoiceList(shown, anchor.translate(-origin), modal, onPick = { if (modal.entering) onPick(it) }, onClose = { if (modal.entering) onClose() })
 }
-
-/**
- * A choice shown as itself (Settings > Layout, user 2026-12-07: "lets not even make it a dropdown since this is a
- * fullscreen"): the highlighted option's preview fills the screen, the options in a row of pills along the bottom,
- * Left / Right move, A picks, B closes. A tap on a pill picks it.
- */
-@Composable
-private fun PreviewPicker(state: ChoicePickerState, modal: ModalState, onPick: (Int) -> Unit) {
-    val colors = Lumen.colors
-    val glide = rememberGlideHighlight()
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = modal.shown }) {
-        state.preview?.invoke(state.index)
-        // a shade at the foot so the row reads over any screenshot
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(PREVIEW_SHADE_SU.su)
-                .background(Brush.verticalGradient(0f to Color.Transparent, 1f to colors.scrimAt(0.85f))),
-        )
-        Row(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = (LumenSpacing.HINT_BAR_HEIGHT + PREVIEW_ROW_LIFT_SU).su)
-                .background(colors.panelGlassOverControls, RoundedCornerShape(PREVIEW_ROW_RADIUS_SU.su))
-                .border(1.dp, colors.inkAt(0.12f), RoundedCornerShape(PREVIEW_ROW_RADIUS_SU.su))
-                .glideHost(glide, SETTINGS_OUTLINE_RADIUS_SU)
-                .padding(CHOICE_PAD_SU.su)
-                .testTag(ChoiceListKeys.LIST),
-            horizontalArrangement = Arrangement.spacedBy(6.su),
-        ) {
-            state.options.forEachIndexed { i, name ->
-                val on = i == state.index
-                Row(
-                    Modifier
-                        .height(CHOICE_ROW_SU.su)
-                        .glideTarget(glide, i, on)
-                        .pointerInput(i) { detectTapGestures { onPick(i) } }
-                        .testTag(ChoiceListKeys.option(i))
-                        .padding(horizontal = 22.su),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (i == state.current) {
-                        TickGlyph(colors.ink, Modifier.testTag(ChoiceListKeys.CHECK))
-                        Spacer(Modifier.width(8.su))
-                    }
-                    LText(name, Lumen.typography.label, color = if (on) colors.ink else colors.inkAt(0.75f))
-                }
-            }
-        }
-    }
-}
-
-private const val PREVIEW_SHADE_SU = 320f
-private const val PREVIEW_ROW_LIFT_SU = 24f
-private const val PREVIEW_ROW_RADIUS_SU = 14f
 
 @Composable
 private fun ChoiceList(state: ChoicePickerState, anchor: Rect, modal: ModalState, onPick: (Int) -> Unit, onClose: () -> Unit) {
@@ -594,9 +528,6 @@ private fun ChoiceList(state: ChoicePickerState, anchor: Rect, modal: ModalState
         layout(constraints.maxWidth, constraints.maxHeight) { panel.place(left.toInt(), clamped.toInt()) }
     }
 }
-
-/** Between a dropdown and its preview. */
-private const val PREVIEW_GAP_SU = 28f
 
 /** How dark everything but an open dropdown goes. */
 private const val CHOICE_DIM = 0.6f
@@ -722,26 +653,6 @@ internal fun scrollShare(state: androidx.compose.foundation.ScrollState): Pair<F
     if (max <= 0 || max == Int.MAX_VALUE) return null
     val view = state.viewportSize.toFloat()
     return view / (view + max) to state.value.toFloat() / max
-}
-
-/** A grid's thumb from its laid-out tiles, a row being [columns] tiles (as [lazyScrollShare]). */
-internal fun lazyGridScrollShare(state: androidx.compose.foundation.lazy.grid.LazyGridState, columns: Int): Pair<Float, Float>? {
-    if (!state.canScrollForward && !state.canScrollBackward) return null
-    val info = state.layoutInfo
-    val visible = info.visibleItemsInfo
-    if (visible.isEmpty() || info.totalItemsCount == 0 || columns < 1) return null
-    val pitch = visible.first().size.height + info.mainAxisItemSpacing
-    val rows = (info.totalItemsCount + columns - 1) / columns
-    val content = (pitch * rows - info.mainAxisItemSpacing + info.beforeContentPadding + info.afterContentPadding).toFloat()
-    val view = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
-    if (content <= view || pitch <= 0) return null
-    val scrolled = (state.firstVisibleItemIndex / columns) * pitch + state.firstVisibleItemScrollOffset
-    val at = when {
-        !state.canScrollForward -> 1f
-        !state.canScrollBackward -> 0f
-        else -> (scrolled / (content - view)).coerceIn(0f, 0.98f)
-    }
-    return (view / content) to at
 }
 
 /** A lazy list's thumb from its laid-out rows (their average height stands in for the rows not laid out). */

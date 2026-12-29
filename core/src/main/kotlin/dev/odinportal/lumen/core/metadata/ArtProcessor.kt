@@ -149,27 +149,6 @@ object ArtProcessor {
         return out
     }
 
-    /** A square picture at [side], whole: a square one is only scaled, a not-quite-square one fitted on its blurred self. */
-    fun fitSquare(source: Bitmap, side: Int): Bitmap {
-        val ratio = source.width.toFloat() / source.height
-        if (ratio in 0.98f..1.02f) return Bitmap.createScaledBitmap(source, side, side, true)
-        return coverTile(source, side)
-    }
-
-    /** A square tile from a portrait [cover] when there is no key art: the whole cover, name and all, on its blurred self. */
-    fun coverTile(cover: Bitmap, side: Int): Bitmap {
-        val out = blurred(cover, side / 8, side / 8, 2).let { Bitmap.createScaledBitmap(it, side, side, true) }.copy(Bitmap.Config.ARGB_8888, true)
-        val canvas = Canvas(out)
-        canvas.drawColor(android.graphics.Color.argb(70, 0, 0, 0))
-        val scale = minOf(side.toFloat() / cover.width, side.toFloat() / cover.height)
-        val drawWidth = (cover.width * scale).roundToInt().coerceAtLeast(1)
-        val drawHeight = (cover.height * scale).roundToInt().coerceAtLeast(1)
-        val left = (side - drawWidth) / 2
-        val top = (side - drawHeight) / 2
-        canvas.drawBitmap(cover, null, Rect(left, top, left + drawWidth, top + drawHeight), filterPaint)
-        return out
-    }
-
     /** A cover or square made from an icon or a wide picture: [art] centred on its own [backdrop]. */
     fun composed(art: Bitmap, width: Int, height: Int, tint: Int?, artWidthFraction: Float): Bitmap {
         val out = backdrop(art, width, height, tint)

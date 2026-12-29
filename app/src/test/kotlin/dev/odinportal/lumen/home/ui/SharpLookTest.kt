@@ -14,7 +14,6 @@ class SharpLookTest {
     fun tilesGoSharpButCirclesAndSpotlightCardsKeepTheirCorner() {
         assertEquals(LumenShapes.SHARP_SU, LumenShapes.tileRadiusSu(16f, 230f, 150f), 0f)
         assertEquals("an avatar stays round", 48f, LumenShapes.tileRadiusSu(48f, 96f, 96f), 0f)
-        assertEquals("Spotlight's card keeps its corner", 14f, LumenShapes.tileRadiusSu(14f, 300f, 160f, keepRound = true), 0f)
         assertEquals("already sharper stays", 0f, LumenShapes.tileRadiusSu(0f, 100f, 100f), 0f)
         assertTrue(LumenShapes.SHARP_SU <= 2f)
     }

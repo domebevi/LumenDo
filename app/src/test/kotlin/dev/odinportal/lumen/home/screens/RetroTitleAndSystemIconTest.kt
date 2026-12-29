@@ -13,12 +13,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -32,7 +28,6 @@ import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.theme.BatteryDigits
@@ -45,7 +40,6 @@ import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.BATTERY_NUB_GAP
 import dev.odinportal.lumen.home.ui.BATTERY_NUB_WIDTH
 import dev.odinportal.lumen.home.ui.PillBattery
-import dev.odinportal.lumen.home.ui.SYSTEM_ICON_TAG
 import dev.odinportal.lumen.home.ui.StatRow
 import dev.odinportal.lumen.home.ui.SystemShape
 import dev.odinportal.lumen.home.ui.batteryTextStyle
@@ -89,10 +83,9 @@ class RetroTitleAndSystemIconTest {
     private fun rom(title: String, system: String = "nds"): GameEntry =
         fakeGame(1, GameSource.EMULATION).copy(title = title, launchExtras = mapOf(Emulation.EXTRA_SYSTEM to system))
 
-    private fun start(game: GameEntry, mode: HomeMode): ShellController {
+    private fun start(game: GameEntry): ShellController {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope = it }
         val shell = FakeShell(games = listOf(game), scope = scope)
-        shell.preferences.setHomeMode(mode)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
         compose.waitForIdle()
@@ -121,33 +114,14 @@ class RetroTitleAndSystemIconTest {
     }
 
     @Test
-    fun aRomWithoutALogoShowsItsNameInTheRetroFaceOnSpotlight() {
-        start(rom("Pokémon Émeraude", system = "gba"), HomeMode.SPOTLIGHT)
-        val name = layout(HomeKeys.SPOTLIGHT_NAME)
-        assertEquals(PixelifySans, name.layoutInput.style.fontFamily)
-        // (Spotlight's layout result reports an overflow for any name, Noto Sans too: check the line itself)
-        assertEquals(1, name.lineCount)
-        assertFalse("the name isn't cut off", name.isLineEllipsized(0))
-        assertTrue(name.size.height <= name.layoutInput.constraints.maxHeight)
-        shot("retro-spotlight-2x")
-    }
-
-    @Test
-    fun anAndroidGameKeepsNotoSans() {
-        start(fakeGame(1).copy(title = "Pokémon Émeraude"), HomeMode.SPOTLIGHT)
-        val n = layout(HomeKeys.SPOTLIGHT_NAME)
-        assertEquals(NotoSans, n.layoutInput.style.fontFamily)
-    }
-
-    @Test
     fun anAndroidGameKeepsNotoSansInCollection() {
-        start(fakeGame(1).copy(title = "Ori and the Blind Forest: Definitive Edition"), HomeMode.SHELF)
+        start(fakeGame(1).copy(title = "Ori and the Blind Forest: Definitive Edition"))
         assertEquals(NotoSans, layout(LIBRARY_NAME_TAG).layoutInput.style.fontFamily)
     }
 
     @Test
     fun aLongRomNameFitsTwoLinesInCollectionAndOnTheGamePage() {
-        val controller = start(rom("Pokémon Mystery Dungeon: Explorers of Sky", system = "gba"), HomeMode.SHELF)
+        val controller = start(rom("Pokémon Mystery Dungeon: Explorers of Sky", system = "gba"))
         val library = layout(LIBRARY_NAME_TAG)
         assertEquals(PixelifySans, library.layoutInput.style.fontFamily)
         assertFalse(library.hasVisualOverflow)
@@ -160,22 +134,6 @@ class RetroTitleAndSystemIconTest {
         assertFalse(details.hasVisualOverflow)
         assertTrue(details.lineCount <= 2)
         shot("retro-details-2x")
-    }
-
-    @Test
-    @Config(qualifiers = "w960dp-h540dp-land-mdpi")
-    fun romHeroAt1x() {
-        start(rom("Pokémon Émeraude", system = "gba"), HomeMode.SPOTLIGHT)
-        assertEquals(PixelifySans, layout(HomeKeys.SPOTLIGHT_NAME).layoutInput.style.fontFamily)
-        shot("retro-spotlight-1x")
-    }
-
-    @Test
-    @Config(qualifiers = "w960dp-h540dp-land-xxhdpi")
-    fun romHeroAt3x() {
-        start(rom("Pokémon Émeraude", system = "gba"), HomeMode.SPOTLIGHT)
-        assertEquals(PixelifySans, layout(HomeKeys.SPOTLIGHT_NAME).layoutInput.style.fontFamily)
-        shot("retro-spotlight-3x")
     }
 
     @Test
@@ -200,23 +158,6 @@ class RetroTitleAndSystemIconTest {
         assertEquals("Emulators", sourceStat("Platform", GameSource.EMULATION, null, null).value)
         // a system id only counts for a ROM
         assertNotEquals("Game Boy Color", sourceStat("Platform", GameSource.ANDROID_NATIVE, null, "gbc").value)
-    }
-
-    @Test
-    fun collectionsPlatformStatShowsTheSystemWithItsFullName() {
-        start(rom("Pokémon Crystal", system = "gbc"), HomeMode.SHELF)
-        compose.onNodeWithTag(SYSTEM_ICON_TAG, useUnmergedTree = true).fetchSemanticsNode()
-        val described = compose.onAllNodes(
-            hasContentDescription("Platform Game Boy Color") and hasAnyAncestor(hasTestTag(LIBRARY_STATS_TAG)),
-            useUnmergedTree = true,
-        ).fetchSemanticsNodes()
-        assertEquals(1, described.size)
-    }
-
-    @Test
-    fun anUnknownSystemKeepsTheGenericGlyph() {
-        start(rom("Some Game", system = "vectrex"), HomeMode.SHELF)
-        assertTrue(compose.onAllNodesWithTag(SYSTEM_ICON_TAG, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
     }
 
     @Test

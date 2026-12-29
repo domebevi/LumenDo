@@ -56,13 +56,11 @@ private val STEPS = listOf(55L, 55L, 60L, 65L, 70L, 80L, 90L, 105L, 125L, 150L, 
 /** The pools while Lumen runs, and the games already picked (no repeats until every game came up). */
 private var rememberedPool = -1
 
-/** A game the next spin lands on (a Surprise me picture on Spotlight: Selene's SurpriseScreen(game)). */
-internal var surpriseLandOn: String? = null
 private val seen = HashSet<String>()
 
 /**
  * Selene's Surprise me (`SurpriseScreen`): not sure what to play? Covers flick past and slow down on one of your games,
- * its art glowing behind. A plays it (or installs it), X shows it on Spotlight, Y spins again, L1 / R1 pick where it draws
+ * its art glowing behind. A plays it (or installs it), X shows it on the home, Y spins again, L1 / R1 pick where it draws
  * from (installed games, games you haven't played yet, all of them), B goes back.
  */
 @Composable
@@ -110,8 +108,7 @@ fun SurpriseScreen(controller: ShellController, entry: BackStackEntry) {
             shown = null
             return@LaunchedEffect
         }
-        val chosen = surpriseLandOn?.let { id -> all.firstOrNull { it.id == id } } ?: candidates.random()
-        surpriseLandOn = null
+        val chosen = candidates.random()
         seen += chosen.id
         val pass = List(if (candidates.size > 1) STEPS.size - 1 else 0) { candidates.random() } + chosen
         pass.forEachIndexed { i, game ->
@@ -152,7 +149,7 @@ fun SurpriseScreen(controller: ShellController, entry: BackStackEntry) {
         }
         true
     }
-    // Play and Show on Spotlight are in the button guide once it lands; Play also keeps its button (user, 2026-12-07)
+    // Play and Show on home are in the button guide once it lands; Play also keeps its button (user, 2026-12-07)
     val landedOn = pick?.takeIf { landed }
     ScreenHints(
         controller,
@@ -161,7 +158,7 @@ fun SurpriseScreen(controller: ShellController, entry: BackStackEntry) {
             left = listOf(Hint(InputAction.BACK, "Back")),
             right = listOfNotNull(
                 Hint(InputAction.ALT, "Spin again"),
-                landedOn?.let { Hint(InputAction.INFO, "Show on Spotlight") },
+                landedOn?.let { Hint(InputAction.INFO, "Show on home") },
                 landedOn?.let { Hint(InputAction.CONFIRM, if (it.entry.installState == InstallState.NOT_INSTALLED) "Install" else "Play") },
             ),
         ),
@@ -242,7 +239,7 @@ fun SurpriseScreen(controller: ShellController, entry: BackStackEntry) {
                             }
                             LText(parts.joinToString("  ·  "), type.label, Modifier.padding(top = 8.su), color = colors.ink70)
                         }
-                        // the Play button stays, without the A inside it; Show on Spotlight is X in the guide (user, 2026-12-07)
+                        // the Play button stays, without the A inside it; Show on home is X in the guide (user, 2026-12-07)
                         Rising(delayMillis = 180, fromSu = 10f, millis = 300) {
                             SeleneActionPill(
                                 InputAction.CONFIRM,

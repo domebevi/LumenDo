@@ -441,12 +441,6 @@ class SteamMetadataRepository(
         retryAt = Long.MAX_VALUE
     }
 
-    /** Applies [IngestPolicy.pauseReason]: paused while a game is in front, and with the screen off unless charging. */
-    fun updateDeviceState(gameInForeground: Boolean, screenOn: Boolean, charging: Boolean) {
-        val reason = IngestPolicy.pauseReason(gameInForeground, screenOn, charging)
-        setPaused(reason != null, reason.orEmpty())
-    }
-
     /** Stores the user's SteamGridDB key (or removes it with null) and refetches games Steam could not match. */
     suspend fun setSteamGridDbKey(key: String?) {
         credentials.setSteamGridDbKey(key)
@@ -480,8 +474,6 @@ class SteamMetadataRepository(
         return SgdbAccess.resolve(credentials.steamGridDbKey(), server)
     }
 
-    suspend fun hasSteamGridDbKey(): Boolean = credentials.steamGridDbState() == CredentialState.PRESENT
-
     /** [CredentialState.NEEDS_REENTRY] when a stored key can no longer be decrypted (e.g. after a device restore). */
     suspend fun steamGridDbKeyState(): CredentialState = credentials.steamGridDbState()
 
@@ -498,11 +490,6 @@ class SteamMetadataRepository(
                 updatedAt = clock(),
             ),
         )
-        requestIngest(listOf(gameId), force = true)
-    }
-
-    suspend fun clearManualMatch(gameId: String) {
-        metadataDao.deleteMatch(gameId)
         requestIngest(listOf(gameId), force = true)
     }
 

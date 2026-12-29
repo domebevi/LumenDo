@@ -20,7 +20,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import kotlinx.coroutines.CoroutineScope
@@ -64,7 +63,6 @@ class LibraryActionsTest {
 
     private fun start(games: List<GameEntry> = (1..6).map { fakeGame(it) }, destination: Destination? = null) {
         shell = FakeShell(games = games, scope = scope)
-        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         if (destination != null) controller.navigate(destination)
         router = InputRouter(scope, swapConfirmBack = { false })
@@ -91,9 +89,9 @@ class LibraryActionsTest {
     fun favouritesLeadTheSpotlightRow() {
         start(games = (1..6).map { fakeGame(it) }.map { if (it.id == "g4") it.copy(isFavourite = true) else it })
         // Spotlight opens on the first game: the favourite
-        compose.onNodeWithTag("tile:g4").assertIsFocused()
+        compose.onNodeWithTag("cover:g4").assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("tile:g1").assertIsFocused()
+        compose.onNodeWithTag("cover:g1").assertIsFocused()
     }
 
     @Test
