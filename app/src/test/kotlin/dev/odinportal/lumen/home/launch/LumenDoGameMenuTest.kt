@@ -16,6 +16,7 @@ class LumenDoGameMenuTest {
     private var emulator = true
     private var paused = false
     private var canShow = true
+    private var stream = false
     private val panel = object : GameKeys.Panel {
         override fun onKey(keyCode: Int, action: Int, repeatCount: Int) = Unit
         override fun systemKeyPassed() = Unit
@@ -30,6 +31,7 @@ class LumenDoGameMenuTest {
         override fun sendSystemHome() = Unit
         override fun openPanel() = false
         override fun menuOnBack() = emulator
+        override fun isStream() = stream
         override fun canOpenGameMenu() = canShow
         override fun openGameMenu() {
             calls += "menu"
@@ -46,6 +48,11 @@ class LumenDoGameMenuTest {
         val up = keys.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP, 0)
         assertEquals("the game gets a whole press or none", down, up)
         return down
+    }
+
+    private companion object {
+        const val START = KeyEvent.KEYCODE_BUTTON_START
+        const val SELECT = KeyEvent.KEYCODE_BUTTON_SELECT
     }
 
     private fun page(menu: GameMenu?) = actions.let {
@@ -80,6 +87,40 @@ class LumenDoGameMenuTest {
         assertTrue(keys.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN, 0))
         panel.close()
         assertTrue(keys.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP, 0))
+        assertTrue(calls.isEmpty())
+    }
+
+    private fun down(key: Int) = keys.onKey(key, KeyEvent.ACTION_DOWN, 0)
+    private fun up(key: Int) = keys.onKey(key, KeyEvent.ACTION_UP, 0)
+
+    /** Not every controller has a Back button (user, 2026-12-29). */
+    @Test
+    fun startAndSelectTogetherOpenTheMenuInEitherOrder() {
+        for ((first, second) in listOf(START to SELECT, SELECT to START)) {
+            assertFalse("alone it is the game's", down(first))
+            assertTrue(down(second))
+            assertTrue(up(second))
+            assertFalse("the game gets the whole press it began", up(first))
+            panel.close()
+        }
+        assertEquals(listOf("menu", "menu"), calls)
+    }
+
+    @Test
+    fun startAndSelectStayTheGamesWithAnotherButtonOneByOneOrInAStream() {
+        down(KeyEvent.KEYCODE_BUTTON_L1)
+        down(START)
+        assertFalse("a game's own reset", down(SELECT))
+        listOf(SELECT, START, KeyEvent.KEYCODE_BUTTON_L1).forEach(::up)
+
+        down(START)
+        up(START)
+        assertFalse(down(SELECT))
+        up(SELECT)
+
+        stream = true
+        down(START)
+        assertFalse(down(SELECT))
         assertTrue(calls.isEmpty())
     }
 

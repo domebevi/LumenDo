@@ -15,6 +15,8 @@ import android.view.KeyEvent
  * - Lumen over the paused game: the next Home or Guide goes back to the game.
  * - LumenDo: Back in an emulator Lumen started opens the panel on its Game page, instead of the emulator's own menu
  *   (which that page opens, [letBackThrough]). It opens as Back is let go, see [backOpensMenu].
+ * - LumenDo: Start and Select together, with nothing else held, open that page over any game but a stream: not every
+ *   controller has a Back button. The first of the two has already gone to the game; the second never does.
  * - Panel open: it takes every key but the system's own (volume, power, recents). B closes it, Home closes it, Guide
  *   goes to Lumen. A key that was already down when the panel opened keeps going to the game, its up included, so the
  *   game never sees a button stuck down.
@@ -109,21 +111,32 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
     private var lumenHomeAt: Long? = null
 
     fun onKey(keyCode: Int, action: Int, repeatCount: Int): Boolean {
+        if (keyCode in KeyEvent.KEYCODE_BUTTON_A..KeyEvent.KEYCODE_BUTTON_MODE) {
+            if (action == KeyEvent.ACTION_DOWN) heldButtons += keyCode else if (action == KeyEvent.ACTION_UP) heldButtons -= keyCode
+        }
         panel?.let { return panelKey(it, keyCode, action, repeatCount) }
         if (keyCode == KeyEvent.KEYCODE_HOME || keyCode == KeyEvent.KEYCODE_BUTTON_MODE) return pauseKey(keyCode, action, repeatCount)
         // the rest of a press the panel took before it closed: the game never gets half of it
         if (keyCode in takenKeys) {
             if (action == KeyEvent.ACTION_UP) {
                 takenKeys.remove(keyCode)
-                if (keyCode == KeyEvent.KEYCODE_BACK && menuBackDown) {
-                    menuBackDown = false
+                if (keyCode == menuKeyDown) {
+                    menuKeyDown = null
                     host.openGameMenu()
                 }
             }
             return true
         }
-        return keyCode == KeyEvent.KEYCODE_BACK && action == KeyEvent.ACTION_DOWN && repeatCount == 0 && backOpensMenu()
+        if (action != KeyEvent.ACTION_DOWN || repeatCount != 0) return false
+        return when (keyCode) {
+            KeyEvent.KEYCODE_BACK -> backOpensMenu()
+            KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT -> heldButtons == START_SELECT && !host.isStream() && takesMenuKey(keyCode)
+            else -> false
+        }
     }
+
+    /** LumenDo: the controller's buttons down now, the game's included. */
+    private val heldButtons = mutableSetOf<Int>()
 
     /** LumenDo: Back until this time is the emulator's (its own menu was asked for on the Game page). */
     private var backPassesUntil = 0L
@@ -137,8 +150,8 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
         emulatorMenuOpen = true
     }
 
-    /** LumenDo: the Back held down now opens the Game page when it is let go. */
-    private var menuBackDown = false
+    /** LumenDo: the key held down now that opens the Game page when it is let go. */
+    private var menuKeyDown: Int? = null
 
     /**
      * Takes the Back going down; the page opens on its up. Android waits 500 ms for the service to answer a key, then
@@ -148,14 +161,20 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
      */
     private fun backOpensMenu(): Boolean {
         if (clock() < backPassesUntil) return false
-        if (!host.menuOnBack() || !host.hasGame() || host.isPaused() || host.front() != Front.GAME) return false
+        if (!host.menuOnBack() || !inGame()) return false
         if (emulatorMenuOpen) {
             emulatorMenuOpen = false
             return false
         }
-        if (!host.canOpenGameMenu()) return false
-        menuBackDown = true
-        takenKeys += KeyEvent.KEYCODE_BACK
+        return takesMenuKey(KeyEvent.KEYCODE_BACK)
+    }
+
+    private fun inGame() = host.hasGame() && !host.isPaused() && host.front() == Front.GAME
+
+    private fun takesMenuKey(keyCode: Int): Boolean {
+        if (!inGame() || !host.canOpenGameMenu()) return false
+        menuKeyDown = keyCode
+        takenKeys += keyCode
         return true
     }
 
@@ -195,8 +214,8 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
     /** The panel is up: it takes keys from now on. */
     fun panelOpened(open: Panel) {
         panel = open
-        // a Back still down is the panel's now
-        menuBackDown = false
+        // a key still down is the panel's now
+        menuKeyDown = null
     }
 
     /** The panel no longer takes keys (closed, or removed because the game left the front). */
@@ -220,7 +239,8 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
      */
     fun gameGone() {
         emulatorMenuOpen = false
-        menuBackDown = false
+        menuKeyDown = null
+        heldButtons.clear()
         if (!panelOverLumen) panel?.close()
         if (home.cancel()) {
             host.cancelSchedule()
@@ -346,6 +366,8 @@ internal class GameKeys(private val clock: () -> Long, private val host: Host) {
     companion object {
         /** Presses this soon after Lumen was opened belong to the same press. */
         const val ENTER_GUARD_MS = 300L
+
+        private val START_SELECT = setOf(KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT)
 
         /** How long a Back sent for the emulator's own menu may take to come by. */
         const val BACK_PASSES_MS = 600L
