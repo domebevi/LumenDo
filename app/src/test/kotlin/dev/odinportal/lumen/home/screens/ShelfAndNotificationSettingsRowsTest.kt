@@ -174,7 +174,7 @@ class ShelfAndNotificationSettingsRowsTest {
         openGroup(SettingsGroup.PROFILES)
         compose.onNodeWithTag(SettingsKeys.WHO_AT_START).assertDoesNotExist()
 
-        compose.runOnUiThread { kotlinx.coroutines.runBlocking { controller.profiles.add("Player 2", "selene") } }
+        compose.runOnUiThread { kotlinx.coroutines.runBlocking { controller.profiles.add("Player 2") } }
         compose.waitForIdle()
         assertTrue(controller.profiles.askAtStart)
         repeat(6) { if (focused() != SettingsKeys.WHO_AT_START) press(KeyEvent.KEYCODE_DPAD_DOWN) }

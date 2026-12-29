@@ -49,8 +49,8 @@ class KidsProfileScrollTest {
             write(
                 ProfileBook(
                     listOf(
-                        Profile("parent", "Parent", "selene", emptySet()),
-                        Profile("kid", "Kid", "selene", emptySet(), kids = KidsSettings()),
+                        Profile("parent", "Parent"),
+                        Profile("kid", "Kid", kids = KidsSettings()),
                     ),
                     activeId = "parent",
                     askAtStart = false,

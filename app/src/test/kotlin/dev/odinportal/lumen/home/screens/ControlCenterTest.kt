@@ -79,7 +79,7 @@ class ControlCenterTest {
         compose.onNodeWithText("Power").assertDoesNotExist()
         val menu = ControlCenter(controller)
         assertEquals(
-            listOf("profile", "editProfile", "apps", "captures", "settings", "achievements", "activity", "theme", "sound"),
+            listOf("profile", "editProfile", "apps", "captures", "settings", "achievements", "activity", "look", "sound"),
             menu.items().map { it.key },
         )
         assertEquals(4, menu.openIndex(menu.items()))

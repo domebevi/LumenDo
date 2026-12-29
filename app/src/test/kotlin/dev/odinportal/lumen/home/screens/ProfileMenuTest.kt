@@ -56,9 +56,9 @@ class ProfileMenuTest {
     private lateinit var controller: ShellController
     private lateinit var router: InputRouter
 
-    private val parent = Profile("parent", "Alex", "selene", emptySet())
+    private val parent = Profile("parent", "Alex")
     private val kid = Profile(
-        "kid", "Sam", "selene", emptySet(),
+        "kid", "Sam",
         kids = KidsSettings(allowedGames = (1..6).map { "g$it" }.toSet(), signedIn = listOf(SignedInSpan(1L, null))),
     )
 

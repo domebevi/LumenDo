@@ -104,10 +104,9 @@ class IssueFixesTest {
     // issue 5
 
     @Test
-    fun androidsWallpaperIsAChoiceOfItsOwnThatStaysUnderEveryTheme() {
-        assertTrue(SeleneWallpapers.isSystem(SeleneWallpapers.resolve("nord", SeleneWallpapers.SYSTEM)))
-        assertTrue(SeleneWallpapers.isSystem(SeleneWallpapers.resolve("selene", SeleneWallpapers.SYSTEM)))
-        assertFalse(SeleneWallpapers.isSystem(SeleneWallpapers.resolve("nord", null)))
+    fun androidsWallpaperIsAChoiceOfItsOwnThatStaysChosen() {
+        assertTrue(SeleneWallpapers.isSystem(SeleneWallpapers.resolve(SeleneWallpapers.SYSTEM)))
+        assertFalse(SeleneWallpapers.isSystem(SeleneWallpapers.resolve(null)))
         assertFalse(SeleneWallpapers.isOwn(SeleneWallpapers.SYSTEM))
     }
 

@@ -46,20 +46,31 @@ enum class SettingsGroup(val label: String, val icon: LumenIcon, val parent: Set
     }
 }
 
-/** A run of rows in a group under [title] (no heading when null). */
-class SettingsSection(val title: String?, val keys: List<String>)
+/** A run of rows in a group under [title] (no heading when null): [keys], then any whose key starts with [prefix]. */
+class SettingsSection(val title: String?, val keys: List<String>, private val prefix: String? = null) {
+    fun has(key: String): Boolean = key in keys || (prefix != null && key.startsWith(prefix))
+
+    /** This section's rows of [items], in order. */
+    fun rows(items: List<SettingsItem>, byKey: Map<String, SettingsItem>): List<SettingsItem> =
+        keys.mapNotNull(byKey::get) + if (prefix == null) emptyList() else items.filter { it.key.startsWith(prefix) }
+}
 
 /** Where every setting lives: its group, and the section within it. A row not listed here goes under System > More. */
 val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.LOOK to listOf(
-        SettingsSection("Colour", listOf("theme", "oled_black")),
+        SettingsSection("Colour", listOf(SettingsKeys.ACCENT, SettingsKeys.BASE)),
         SettingsSection("Background", listOf(SettingsKeys.BACKGROUND, SettingsGroup.PICTURE.pageKey, LibrarySettingsKeys.BACKGROUND_SHADE)),
         SettingsSection("Home", listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS, SettingsKeys.CLOCK, SettingsKeys.BATTERY)),
         SettingsSection("Game page", listOf(SettingsKeys.PLAYS, LibrarySettingsKeys.TRAILER_DELAY)),
         SettingsSection("Second screen", listOf(SettingsKeys.SECOND_SCREEN)),
     ),
     SettingsGroup.PICTURE to listOf(
-        SettingsSection(null, listOf("wallpaper_picture", SettingsKeys.WALLPAPERS_FOLDER, "wallpapers_clear", "shuffle_wallpapers")),
+        SettingsSection(
+            "Your own",
+            listOf("wallpaper_picture", SettingsKeys.WALLPAPERS_FOLDER, "wallpapers_clear", "shuffle_wallpapers"),
+            prefix = SettingsKeys.OWN_PICTURES,
+        ),
+        SettingsSection("Pictures", emptyList(), prefix = SettingsKeys.PICTURES),
     ),
     SettingsGroup.GAMES to listOf(
         SettingsSection("Platforms", listOf(PlatformKeys.row(PlatformKeys.STEAM)) + Emulation.systems.map { PlatformKeys.row(it.id) }),
@@ -120,15 +131,15 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.BACKUPS to listOf(SettingsSection(null, listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore"))),
 )
 
-private val LISTED_KEYS: Set<String> = SETTINGS_LAYOUT.values.flatMap { sections -> sections.flatMap { it.keys } }.toSet()
+private fun sectionOf(key: String): SettingsSection? = SETTINGS_LAYOUT.values.firstNotNullOfOrNull { sections -> sections.firstOrNull { it.has(key) } }
 
 /** The group a setting row lives in (System for a row not listed). */
 fun settingsGroupOf(key: String): SettingsGroup =
-    SETTINGS_LAYOUT.entries.firstOrNull { (_, sections) -> sections.any { key in it.keys } }?.key ?: SettingsGroup.SYSTEM
+    SETTINGS_LAYOUT.entries.firstOrNull { (_, sections) -> sections.any { it.has(key) } }?.key ?: SettingsGroup.SYSTEM
 
 /** The section a setting row lives in, if its group has sections. */
 fun settingsSectionOf(key: String): String? =
-    SETTINGS_LAYOUT.values.firstNotNullOfOrNull { sections -> sections.firstOrNull { key in it.keys } }?.title ?: if (key in LISTED_KEYS) null else MORE
+    sectionOf(key).let { if (it == null) MORE else it.title }
 
 /** Where [key] lives, as the player reads it: "System · Store", "Look · Colour". */
 internal fun settingsPlaceOf(key: String): String {
@@ -142,11 +153,11 @@ private const val MORE = "More"
 fun settingsRowsFor(group: SettingsGroup, items: List<SettingsItem>): List<SettingsItem> {
     val byKey = items.associateBy { it.key }
     val rows = SETTINGS_LAYOUT[group].orEmpty().flatMap { section ->
-        val present = section.keys.mapNotNull(byKey::get)
+        val present = section.rows(items, byKey)
         if (present.isEmpty()) emptyList() else listOfNotNull(section.title?.let { SettingsItem.Header(it) }) + present
     }
     if (group != SettingsGroup.SYSTEM) return rows
-    val unlisted = items.filter { it.key !in LISTED_KEYS && it !is SettingsItem.Header }
+    val unlisted = items.filter { sectionOf(it.key) == null && it !is SettingsItem.Header }
     return if (unlisted.isEmpty()) rows else rows + SettingsItem.Header(MORE) + unlisted
 }
 

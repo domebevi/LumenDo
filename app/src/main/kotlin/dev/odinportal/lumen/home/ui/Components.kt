@@ -72,7 +72,7 @@ data class ChromeState(
     val batterySaving: Boolean = false,
     /** The percentage inside the top bar's battery (Settings > Look > Battery percentage). */
     val batteryPercent: Boolean = true,
-    /** Settings > Theme and Display > Top bar > Clock and Battery. */
+    /** Settings > Look > Clock and Battery. */
     val clock: Boolean = true,
     val battery: Boolean = true,
 )

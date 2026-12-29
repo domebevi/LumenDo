@@ -7,7 +7,7 @@ import org.junit.Test
 
 class SettingsSearchTest {
     private val items = listOf(
-        SettingsItem.Toggle("oled_black", "OLED black", checked = false, onToggle = {}),
+        SettingsItem.Toggle(SettingsKeys.BASE, "Base", checked = false, onToggle = {}),
         SettingsItem.Toggle("reduced_motion", "Reduce motion", about = "Also on when Android's Remove animations is on.", checked = false, onToggle = {}),
         SettingsItem.Action("about", "About & credits", onActivate = {}),
         SettingsItem.Action(FolderSettingsKeys.GAMES, "Roms folder", onActivate = {}),
@@ -15,8 +15,8 @@ class SettingsSearchTest {
 
     @Test
     fun namesStartingWithTheWordsComeFirstAndEachSaysWhereItIs() {
-        val hits = findSettings(items, "o")
-        assertEquals("oled_black", hits.first().key)
+        val hits = findSettings(items, "b")
+        assertEquals(SettingsKeys.BASE, hits.first().key)
         assertEquals("Look · Colour", hits.first().where)
     }
 

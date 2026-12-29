@@ -164,6 +164,12 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
 
     fun openChoice(item: SettingsItem.Choice) {
         if (item.slider || item.options.isEmpty()) return
+        // its options are all in sight: A goes to the next one
+        if (item.tiles != null) {
+            item.onSelect(item.next())
+            controller.sounds.play(UiSound.KEY)
+            return
+        }
         controller.sounds.play(UiSound.CONFIRM)
         picker = ChoicePickerState(item.key, item.options, item.selected)
     }
@@ -241,6 +247,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
                 item.onToggle(on)
                 controller.sounds.play(UiSound.KEY)
             }
+            is SettingsItem.Pictures -> if (item.move(step)) controller.sounds.play(UiSound.MOVE)
             else -> Unit
         }
     }

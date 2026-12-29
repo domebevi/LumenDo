@@ -6,7 +6,13 @@ import dev.odinportal.lumen.core.settings.UiSettings
 
 /** Settings' rows by key: what they are saved, found and tested by. */
 object SettingsKeys {
+    const val ACCENT = "accent"
+    const val BASE = "base"
     const val BACKGROUND = "home_background"
+
+    /** The rows of the pictures' grids, by number. */
+    const val PICTURES = "pictures:"
+    const val OWN_PICTURES = "own_pictures:"
     const val WALLPAPERS_FOLDER = "wallpapers_folder"
     const val CLOCK = "top_bar_clock"
     const val BATTERY = "top_bar_battery"

@@ -113,7 +113,6 @@ fun ShellController.setArtServer(url: String?, onResult: (Boolean) -> Unit = {})
 private fun GameMetadata?.missesArt(): Boolean =
     this == null || coverUri == null || heroUri == null || logoUri == null
 
-/** Selene's "Your wallpapers" folder: its pictures join the background picker. */
 /** Settings > Look > Choose a picture: one picture as the background now, kept among the player's own wallpapers. */
 fun ShellController.chooseWallpaperPicture() {
     sounds.play(UiSound.CONFIRM)
@@ -123,8 +122,8 @@ fun ShellController.chooseWallpaperPicture() {
             if (kept == null) {
                 showNotice("Couldn't use the picture", "")
             } else {
-                updateSettings { it.copy(wallpaper = kept) }
-                showNotice("Wallpaper set", "", NoticeKind.DONE)
+                updateSettings { it.copy(look = it.look.copy(picture = kept)) }
+                showNotice("Picture set", "", NoticeKind.DONE)
             }
         }
     }
@@ -135,7 +134,7 @@ fun ShellController.pickWallpapersFolder() {
     pickFolder(refresh = false) { treeUri -> deps.ownWallpapers.setFolder(treeUri) }
 }
 
-/** No own wallpapers any more; a background that was one of them goes back to the theme's own. */
+/** No own wallpapers any more; a background that was one of them goes back to LumenDo's own. */
 fun ShellController.clearWallpapersFolder() {
     sounds.play(UiSound.CONFIRM)
     runLibraryAction("Couldn't clear the folder") {

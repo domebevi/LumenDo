@@ -1,5 +1,6 @@
 package dev.odinportal.lumen.home.screens
 
+import dev.odinportal.lumen.core.settings.HomeBackground
 import dev.odinportal.lumen.home.shell.swipeSteps
 import dev.odinportal.lumen.home.theme.forLogoFallback
 import androidx.compose.animation.core.animateFloatAsState
@@ -131,10 +132,14 @@ internal fun LibraryContent(
     val library = controller.deps.uiSettings.collectAsStateWithLifecycle().value.library
 
     Box(Modifier.fillMaxSize()) {
-        val backgroundOnly = controller.deps.uiSettings.collectAsStateWithLifecycle().value.homeBackground == dev.odinportal.lumen.core.settings.HomeBackground.BACKGROUND_ONLY
-        val artGame = remember(backgroundOnly) { derivedStateOf { if (backgroundOnly) null else settledGame.value } }
-        LaunchedEffect(artGame) { androidx.compose.runtime.snapshotFlow { artGame.value != null }.collect { controller.homeArtShown = it } }
-        LibraryBackdrop(artGame, controller)
+        val look = controller.deps.uiSettings.collectAsStateWithLifecycle().value.look
+        val showsArt = look.background == HomeBackground.GAME_ART
+        val artGame = remember(showsArt) { derivedStateOf { if (showsArt) settledGame.value else null } }
+        LaunchedEffect(controller) {
+            androidx.compose.runtime.snapshotFlow { settledGame.value }.collect { game -> if (game != null) controller.gameColour = game.meta?.dominantColor }
+        }
+        // (over a plain colour nothing needs a shade)
+        if (look.background != HomeBackground.COLOUR) LibraryBackdrop(artGame, controller)
 
         Box(
             Modifier

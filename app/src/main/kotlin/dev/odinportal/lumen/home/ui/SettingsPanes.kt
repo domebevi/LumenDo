@@ -83,13 +83,6 @@ import dev.odinportal.lumen.home.theme.su
 @Immutable
 data class SettingsPaneGroup(val key: String, val label: String, val icon: LumenIcon)
 
-/**
- * The shade over the theme's wallpaper behind every settings page (Settings, its search, About, Hidden games...). Selene
- * draws its settings over a 0.98 shade (`OverlayShade`), a black page; the user decided Settings shows the wallpaper
- * (DECISIONS.md D-3), so this is light: the backdrop's own veil (0.45 to 0.72) and the rows' glass keep the words clear.
- */
-const val SETTINGS_SCRIM = 0.55f
-
 /** Selene's `Ui.Rise(row, 40 + i * 40, 12, 260)` for the groups as the screen opens. */
 private const val GROUP_RISE_DELAY = 40
 private const val GROUP_RISE_STEP = 40
@@ -184,7 +177,6 @@ fun SettingsPanes(
     Box(
         modifier
             .fillMaxSize()
-            .background(colors.scrimAt(SETTINGS_SCRIM))
             .onGloballyPositioned { origin = it.positionInRoot() },
     ) {
         // the margins and the groups' column give way on a narrow panel (4:3, near-square), so the rows keep room
@@ -494,7 +486,7 @@ object ChoiceListKeys {
 }
 
 @Composable
-private fun TickGlyph(color: Color, modifier: Modifier = Modifier) {
+internal fun TickGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(20.su)) {
         val w = size.width
         val h = size.height

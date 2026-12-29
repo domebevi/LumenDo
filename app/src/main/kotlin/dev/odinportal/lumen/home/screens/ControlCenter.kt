@@ -53,7 +53,6 @@ import dev.odinportal.lumen.home.shell.Hint
 import dev.odinportal.lumen.home.shell.HintSet
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.sound.UiSound
-import dev.odinportal.lumen.home.theme.SelenePalettes
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.LumenEasing
 import dev.odinportal.lumen.home.theme.su
@@ -151,9 +150,10 @@ class ControlCenter(
             controller.navigate(Destination.Activity)
         })
         if (!kids) {
-            add(MenuItem("theme", "Theme", SelenePalettes.byId(controller.deps.uiSettings.value.themeId).name, LumenIcon.THEME) {
+            add(MenuItem("look", "Look", controller.deps.uiSettings.value.look.accent.label, LumenIcon.THEME) {
                 close()
-                controller.navigate(Destination.ThemePicker())
+                controller.lastSettingsKey = SettingsPlace(SettingsGroup.LOOK, null).encode()
+                controller.navigate(Destination.Settings)
             })
         }
         val controls = controller.deps.deviceControls

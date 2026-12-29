@@ -1,5 +1,11 @@
 package dev.odinportal.lumen.home.screens
 
+import dev.odinportal.lumen.home.theme.SeleneWallpapers
+import dev.odinportal.lumen.core.settings.UiSettings
+import dev.odinportal.lumen.core.settings.Look
+import dev.odinportal.lumen.core.settings.HomeBackground
+import dev.odinportal.lumen.core.settings.BaseTone
+import dev.odinportal.lumen.core.settings.Accent
 import android.app.Application
 import android.view.KeyEvent
 import androidx.compose.ui.test.assertIsFocused
@@ -79,11 +85,11 @@ class SettingsNavigationTest {
     @Test
     fun opensOnLookAndMovingAlongTheCategoriesShowsTheirRowsBesideThem() {
         compose.onNodeWithTag(SettingsGroup.LOOK.key).assertIsFocused()
-        compose.onNodeWithTag("theme").assertExists()
+        compose.onNodeWithTag(SettingsKeys.ACCENT).assertExists()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         compose.onNodeWithTag(SettingsGroup.GAMES.key).assertIsFocused()
         compose.onNodeWithTag(FolderSettingsKeys.GAMES).assertExists()
-        compose.onNodeWithTag("theme").assertDoesNotExist()
+        compose.onNodeWithTag(SettingsKeys.ACCENT).assertDoesNotExist()
         // the categories stay in view with the focus in the rows
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         for (category in SettingsGroup.CATEGORIES) compose.onNodeWithTag(category.key).assertExists()
@@ -131,23 +137,58 @@ class SettingsNavigationTest {
     }
 
     @Test
-    fun leftAndRightChangeASwitchAndNeverLeaveTheRows() {
+    fun leftAndRightChangeAValueStopAtTheEndsAndNeverLeaveTheRows() {
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        compose.onNodeWithTag("oled_black").assertIsFocused()
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertTrue(shell.settings.state.value.oledBlack)
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertTrue(shell.settings.state.value.oledBlack)
-        repeat(2) { press(KeyEvent.KEYCODE_DPAD_LEFT) }
-        assertFalse(shell.settings.state.value.oledBlack)
-        compose.onNodeWithTag("oled_black").assertIsFocused()
+        compose.onNodeWithTag(SettingsKeys.BASE).assertIsFocused()
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        assertEquals(BaseTone.BLACK, look.base)
+        repeat(3) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        assertEquals(BaseTone.TINTED, look.base)
+        // A goes to the next one, round to the first: every option is in sight, so no list opens
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(BaseTone.BLACK, look.base)
+        compose.onNodeWithTag(ChoiceListKeys.LIST).assertDoesNotExist()
+        compose.onNodeWithTag(SettingsKeys.BASE).assertIsFocused()
 
         // back on the row left
         press(KeyEvent.KEYCODE_BUTTON_B)
         compose.onNodeWithTag(SettingsGroup.LOOK.key).assertIsFocused()
         press(KeyEvent.KEYCODE_BUTTON_A)
-        compose.onNodeWithTag("oled_black").assertIsFocused()
+        compose.onNodeWithTag(SettingsKeys.BASE).assertIsFocused()
+    }
+
+    private val look: Look get() = shell.settings.state.value.look
+
+    /** Picture's page and the shade are there only when the background has a use for them. */
+    @Test
+    fun theBackgroundShowsOnlyTheRowsItNeeds() {
+        compose.showSettingsRow(LibrarySettingsKeys.BACKGROUND_SHADE)
+        compose.onNodeWithTag(SettingsGroup.PICTURE.pageKey).assertDoesNotExist()
+        shell.settings.state.value = UiSettings(look = Look(background = HomeBackground.COLOUR))
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibrarySettingsKeys.BACKGROUND_SHADE).assertDoesNotExist()
+        shell.settings.state.value = UiSettings(look = Look(background = HomeBackground.PICTURE))
+        compose.waitForIdle()
+        compose.showSettingsRow(SettingsGroup.PICTURE.pageKey)
+        compose.showSettingsRow(LibrarySettingsKeys.BACKGROUND_SHADE)
+    }
+
+    /** The pictures are a grid: Left / Right along a row, Up / Down keep the column, A uses the one focused. */
+    @Test
+    fun aPictureIsChosenFromTheGrid() {
+        shell.settings.state.value = UiSettings(look = Look(background = HomeBackground.PICTURE))
+        compose.waitForIdle()
+        compose.showSettingsRow(SettingsKeys.PICTURES + "0")
+        compose.onNodeWithTag("shuffle_wallpapers").performClick()
+        compose.waitForIdle()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.onNodeWithTag(SettingsKeys.PICTURES + "0").assertIsFocused()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        assertEquals("nothing changes until A", null, look.picture)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(SeleneWallpapers.all[3], look.picture)
     }
 
     @Test
@@ -158,7 +199,7 @@ class SettingsNavigationTest {
         assertEquals(Destination.Home, controller.navigator.current.destination)
         compose.runOnUiThread { controller.navigate(Destination.Settings) }
         compose.waitForIdle()
-        compose.onNodeWithTag("oled_black").assertIsFocused()
+        compose.onNodeWithTag(SettingsKeys.BASE).assertIsFocused()
     }
 
     @Test
@@ -173,7 +214,7 @@ class SettingsNavigationTest {
         // (B puts the keyboard away first when it is up)
         repeat(2) { if (SettingsSearchKeys.FIELD in tags()) press(KeyEvent.KEYCODE_BUTTON_B) }
         assertEquals(Destination.Settings, controller.navigator.current.destination)
-        compose.onNodeWithTag("oled_black").assertIsFocused()
+        compose.onNodeWithTag(SettingsKeys.BASE).assertIsFocused()
     }
 
     private fun tags(): Set<String> = compose.onAllNodes(androidx.compose.ui.test.hasTestTag(SettingsSearchKeys.FIELD)).fetchSemanticsNodes()
@@ -205,16 +246,16 @@ class SettingsNavigationTest {
     @Test
     fun aGroupsRowsGoRoundOnAFreshPressButAHeldOneStopsAtTheEnd() {
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("theme").assertIsFocused()
+        compose.onNodeWithTag(SettingsKeys.ACCENT).assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_UP)
         val last = focusedTag()
-        assertTrue("Up on the first row goes to the last one: $last", last != null && last != "theme" && SettingsGroup.fromKey(last) == null)
+        assertTrue("Up on the first row goes to the last one: $last", last != null && last != SettingsKeys.ACCENT && SettingsGroup.fromKey(last) == null)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        compose.onNodeWithTag("theme").assertIsFocused()
+        compose.onNodeWithTag(SettingsKeys.ACCENT).assertIsFocused()
         // held: the repeats stop on the first row
         compose.runOnUiThread { controller.onAction(dev.odinportal.lumen.home.input.InputAction.UP, isRepeat = true) }
         compose.waitForIdle()
-        compose.onNodeWithTag("theme").assertIsFocused()
+        compose.onNodeWithTag(SettingsKeys.ACCENT).assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_UP)
         assertEquals(last, focusedTag())
         compose.runOnUiThread { controller.onAction(dev.odinportal.lumen.home.input.InputAction.DOWN, isRepeat = true) }
@@ -231,13 +272,13 @@ class SettingsNavigationTest {
         compose.onNodeWithTag(SettingsSearchKeys.FIELD).performTextInput("ol")
         compose.mainClock.advanceTimeBy(200) // the search's settle
         compose.waitForIdle()
-        compose.onNodeWithTag(SettingsSearchKeys.hit("oled_black")).assertExists()
+        compose.onNodeWithTag(SettingsSearchKeys.hit(SettingsKeys.BASE)).assertExists()
 
         // Down puts the keyboard away and goes into the matches, A opens the first
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithText("Find a setting").assertDoesNotExist()
-        compose.onNodeWithTag("oled_black").assertIsFocused()
+        compose.onNodeWithTag(SettingsKeys.BASE).assertIsFocused()
         compose.onNodeWithText("Colour").assertExists()
     }
 
@@ -289,7 +330,7 @@ class SettingsNavigationTest {
     fun resetAsksFirstThenPutsLumensSettingsBackAndKeepsTheRest() {
         val folder = "content://com.android.externalstorage.documents/tree/primary%3AGameNative"
         shell.library.folder.value = folder
-        shell.settings.state.value = dev.odinportal.lumen.core.settings.UiSettings(themeId = "ember", oledBlack = true, reducedMotion = true)
+        shell.settings.state.value = UiSettings(look = Look(Accent.RED, BaseTone.DARK), reducedMotion = true)
         shell.preferences.setMusicVolume(0)
         shell.preferences.setGameSongs(false)
         compose.waitForIdle()
@@ -309,9 +350,8 @@ class SettingsNavigationTest {
         assertEquals(dev.odinportal.lumen.home.shell.ShellPreferenceDefaults.MUSIC_VOLUME, shell.preferences.musicVolume.value)
         assertEquals(dev.odinportal.lumen.home.shell.ShellPreferenceDefaults.GAME_SONGS, shell.preferences.gameSongs.value)
         val ui = shell.settings.state.value
-        assertEquals(false, ui.oledBlack)
         assertEquals(false, ui.reducedMotion)
-        assertEquals("ember", ui.themeId)
+        assertEquals(Look(Accent.RED, BaseTone.DARK), ui.look)
         assertEquals(folder, shell.library.folder.value)
     }
 
@@ -359,23 +399,6 @@ class SettingsNavigationTest {
         assertTrue("the title (${title.positionInRoot.y}) shows below the list's top (${list.positionInRoot.y})", title.positionInRoot.y >= list.positionInRoot.y - 1f)
     }
 
-    /** QA 2026-12-05: back from the theme picker, the section title above Theme was scrolled out of view. */
-    @Test
-    fun backFromTheThemePickerTheBackgroundTitleStillShows() {
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("theme").assertIsFocused()
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals(Destination.ThemePicker::class, controller.navigator.current.destination::class)
-        press(KeyEvent.KEYCODE_BUTTON_B)
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.waitForIdle()
-        assertEquals(Destination.Settings, controller.navigator.current.destination)
-        compose.onNodeWithTag("theme").assertIsFocused()
-        val list = compose.onNodeWithTag(dev.odinportal.lumen.home.ui.SETTINGS_ROWS_TAG, useUnmergedTree = true).fetchSemanticsNode()
-        val title = compose.onNodeWithText("Colour").fetchSemanticsNode()
-        assertTrue("the title (${title.positionInRoot.y}) shows below the list's top (${list.positionInRoot.y})", title.positionInRoot.y >= list.positionInRoot.y - 1f)
-    }
-
     private fun focusedTag(): String? = compose.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes()
         .firstNotNullOfOrNull { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null } }
 
@@ -399,6 +422,6 @@ class SettingsNavigationTest {
         quick(KeyEvent.KEYCODE_DPAD_RIGHT)
         quick(KeyEvent.KEYCODE_DPAD_DOWN)
         compose.waitForIdle()
-        assertEquals("oled_black", focusedTag())
+        assertEquals(SettingsKeys.BASE, focusedTag())
     }
 }

@@ -179,7 +179,6 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
             uiSize = enumOrDefault(this[Keys.UI_SIZE], defaults.uiSize),
             textSize = enumOrDefault(this[Keys.TEXT_SIZE], defaults.textSize),
             reducedMotion = this[Keys.REDUCED_MOTION] ?: defaults.reducedMotion,
-            oledBlack = this[Keys.OLED_BLACK] ?: defaults.oledBlack,
             highContrast = this[Keys.HIGH_CONTRAST] ?: defaults.highContrast,
             batteryPercent = this[Keys.BATTERY_PERCENT] ?: defaults.batteryPercent,
             autoBackup = this[Keys.AUTO_BACKUP] ?: defaults.autoBackup,
@@ -193,9 +192,7 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
             // the 2026-12-07 test build stored an on/off switch: off kept the guide shown
             buttonGuide = this[Keys.BUTTON_GUIDE]?.let { runCatching { ButtonGuide.valueOf(it) }.getOrNull() }
                 ?: if (this[Keys.HINTS_AUTO_HIDE] == false) ButtonGuide.ALWAYS else ButtonGuide.AUTO_HIDE,
-            themeId = this[Keys.THEME] ?: defaults.themeId,
-            wallpaper = this[Keys.WALLPAPER]?.takeIf { it.isNotEmpty() },
-            homeBackground = enumOrDefault(this[Keys.HOME_BACKGROUND], defaults.homeBackground),
+            look = toLook(),
             shuffleWallpapers = this[Keys.SHUFFLE_WALLPAPERS] ?: defaults.shuffleWallpapers,
             startUpSound = this[Keys.START_UP_SOUND] ?: defaults.startUpSound,
             playTrailers = this[Keys.PLAY_TRAILERS] ?: defaults.playTrailers,
@@ -208,6 +205,16 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
             perfOverlay = (this[Keys.PERF_OVERLAY] ?: defaults.perfOverlay).coerceIn(0, 4),
             storeArtBackground = this[Keys.STORE_ART_BACKGROUND] ?: defaults.storeArtBackground,
         )
+    }
+
+    /** The look; from the theme chosen before 2026-12-29 while no accent is stored yet. */
+    private fun Preferences.toLook(): Look {
+        val defaults = Look()
+        val background = HomeBackground.named(this[Keys.HOME_BACKGROUND]) ?: defaults.background
+        val picture = this[Keys.WALLPAPER]?.takeIf { it.isNotEmpty() }
+        val theme = this[Keys.THEME]
+        if (this[Keys.ACCENT] == null && theme != null) return Look.fromTheme(theme, this[Keys.OLED_BLACK] ?: false, picture, background)
+        return Look(enumOrDefault(this[Keys.ACCENT], defaults.accent), enumOrDefault(this[Keys.BASE], defaults.base), background, picture)
     }
 
     private fun Preferences.toLibrarySettings(): LibrarySettings {
@@ -276,7 +283,6 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         this[Keys.UI_SIZE] = settings.uiSize.name
         this[Keys.TEXT_SIZE] = settings.textSize.name
         this[Keys.REDUCED_MOTION] = settings.reducedMotion
-        this[Keys.OLED_BLACK] = settings.oledBlack
         this[Keys.HIGH_CONTRAST] = settings.highContrast
         this[Keys.BATTERY_PERCENT] = settings.batteryPercent
         this[Keys.AUTO_BACKUP] = settings.autoBackup
@@ -289,9 +295,12 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         settings.clock24Hour.let { if (it == null) remove(Keys.CLOCK_24_HOUR) else this[Keys.CLOCK_24_HOUR] = it }
         this[Keys.BUTTON_GUIDE] = settings.buttonGuide.name
         remove(Keys.HINTS_AUTO_HIDE)
-        this[Keys.THEME] = settings.themeId
-        this[Keys.WALLPAPER] = settings.wallpaper.orEmpty()
-        this[Keys.HOME_BACKGROUND] = settings.homeBackground.name
+        this[Keys.ACCENT] = settings.look.accent.name
+        this[Keys.BASE] = settings.look.base.name
+        this[Keys.WALLPAPER] = settings.look.picture.orEmpty()
+        this[Keys.HOME_BACKGROUND] = settings.look.background.name
+        remove(Keys.THEME)
+        remove(Keys.OLED_BLACK)
         this[Keys.SHUFFLE_WALLPAPERS] = settings.shuffleWallpapers
         this[Keys.START_UP_SOUND] = settings.startUpSound
         this[Keys.PLAY_TRAILERS] = settings.playTrailers
@@ -320,6 +329,8 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
 
     private object Keys {
         val UI_SIZE = stringPreferencesKey("ui_size")
+        val ACCENT = stringPreferencesKey("accent")
+        val BASE = stringPreferencesKey("base_tone")
         val THEME = stringPreferencesKey("theme")
         val WALLPAPER = stringPreferencesKey("wallpaper")
         val HOME_BACKGROUND = stringPreferencesKey("home_background")

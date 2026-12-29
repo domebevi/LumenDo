@@ -63,7 +63,7 @@ class ParentalControlsTest {
         }
         listOf(
             Destination.Store, Destination.StoreGame("steam", "1"), Destination.News, Destination.NewsFeeds, Destination.SteamSignIn,
-            Destination.Apps, Destination.GameOptions("g1"), Destination.Details("g2"), Destination.ThemePicker(), Destination.ProfileEdit("p"),
+            Destination.Apps, Destination.GameOptions("g1"), Destination.Details("g2"), Destination.ProfileEdit("p"),
             Destination.GameSources, Destination.HiddenGames, Destination.Onboarding,
         ).forEach { assertFalse("$it", KidsRules.allows(it, kids)) }
         // everyone else everywhere
@@ -125,7 +125,7 @@ class ParentalControlsTest {
     fun kidsSettingsKeepThroughTheProfileFile() {
         val kids = KidsSettings(setOf("g1", "g3"), PlayLimit.H_2, listOf(SignedInSpan(1L, 2L), SignedInSpan(3L, null)))
         val book = ProfileBook(
-            listOf(Profile("a", "Ann", "selene", emptySet()), Profile("b", "Bo", "selene", emptySet(), kids = kids)),
+            listOf(Profile("a", "Ann"), Profile("b", "Bo", kids = kids)),
             "b",
         )
         val read = ProfileBook.fromJson(book.toJson())

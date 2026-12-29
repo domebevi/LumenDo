@@ -10,7 +10,6 @@ data class UiSettings(
     val uiSize: UiSize = UiSize.DEFAULT,
     val textSize: TextSize = TextSize.P115,
     val reducedMotion: Boolean = false,
-    val oledBlack: Boolean = false,
     /** Stronger text, opaque shades behind text over art and a thicker focus ring, through the theme's tokens. */
     val highContrast: Boolean = false,
     /** The battery's percentage inside its icon in the top bar (user, 2026-12-05). */
@@ -32,15 +31,8 @@ data class UiSettings(
     val clock24Hour: Boolean? = null,
     /** The bottom button guide: always shown, gone a moment after the last input, or never shown (user, 2026-12-07). */
     val buttonGuide: ButtonGuide = ButtonGuide.AUTO_HIDE,
-    /** One of Selene's palettes by id (`theme/Palettes`); unknown ids fall back to Selene's own. */
-    val themeId: String = "selene",
-    /**
-     * Selene's background choice (`Profile.Wallpaper`): a bundled wallpaper as `<theme>/<file>`, one of the user's own as
-     * its `content://` document URI, or null for the theme's own.
-     */
-    val wallpaper: String? = null,
-    /** What the home shows behind the games (Selene's "Show"): the focused game's art, or the background only. */
-    val homeBackground: HomeBackground = HomeBackground.GAME_ART,
+    /** The accent, the base and the background; the signed-in profile's own. */
+    val look: Look = Look(),
     /** Selene's "Shuffle my wallpapers": when the background is one of the user's own, a different one of them each start. */
     val shuffleWallpapers: Boolean = false,
     /** Selene's "Start-up sound" (`startsound`): the chime as Lumen starts. */
@@ -113,8 +105,6 @@ data class NotificationSettings(
     /** The daily check for a new Lumen and its notice. */
     val updateChecks: Boolean = true,
 )
-
-enum class HomeBackground { GAME_ART, BACKGROUND_ONLY }
 
 /** Whether the user allowed game media downloads (Selene's DownloadConsent): asked once, Not now keeps them off. */
 enum class MediaConsent { UNASKED, NOT_NOW, ALLOWED }

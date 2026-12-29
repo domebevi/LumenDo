@@ -71,6 +71,9 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
 | **Menù in gioco su Indietro** (27/12): in un emulatore Indietro apre la pagina Game del pannello rapido (Resume, Go to LumenDo, Emulator menu, Close game con seconda A). Si apre al rilascio di Indietro, a tasto già risposto: Android aspetta il servizio 500 ms e poi passa il tasto al gioco, e a Eden (`enableOnBackInvokedCallback`) basta il rilascio per aprire il suo menù. Le altre schermate dell'emulatore tengono il loro Indietro. Close game è l'Arresto forzato di Android | `launch/GameKeys.kt`, `QuickPanel.kt` (`GameMenu`), `EmulatorScreens.kt`, test `LumenDoGameMenuTest` |
 | **Controllers as players** (27/12, posti 2-4 il 29/12): spento di default, si accende dal menù in gioco o dal pannello rapido (serve PServer). Con un gioco aperto ogni controller esterno viene preso in esclusiva (EVIOCGRAB) e diventa un giocatore, nell'ordine scelto nel menù (righe Player 1-4, Sx/Dx spostano, A = Player 1). Player 1 è il nodo dei controlli integrati, condiviso o da soli; Player 2-4 sono controller uinput "LumenDo Player N", con gli ID AYN perché il firmware ripresenta quelli con altri ID, e restano fino alla fine del gioco. I controlli integrati non si possono escludere: passa tutto dal loro nodo. Il firmware AYN ripresenta ogni controller esterno come gemello `2020:0111` con lo stesso nome e toglie il nodo originale; i controlli integrati sono `2020:0112` in modalità Xbox. Provato il 29/12: posto 1 funziona; col Switch Pro il gemello manda i tasti per nome (quello in basso = B) e la levetta destra su Z/RZ, corretto in `seat_build`. Posti 2-4 da provare. Niente vibrazione sui controller esterni, che restano elencati (fermi) da Android | `privileged/src/main/cpp/seat.c`, `seat_map.c`, `ControllerSeatCommand.kt`, `launch/ControllerSeat.kt`, `QuickPanel.kt`, test `seat_map_test.c`, `LumenDoControllerSeatTest`, `ControllerSeatCommandTest` |
 | **Platforms**: una pagina per piattaforma con cartella dei giochi, emulatore, cartella dei salvataggi, sync, logo; cartelle madri Roms e Saves con assegnazione automatica | `PlatformScreen.kt`, `PlatformFolders` in `core`, `shell/ShellFolders.kt`, `shell/ShellPlatforms.kt` |
+| **Impostazioni** (29/12): sei categorie sempre a sinistra (Look, Games, Controllers, Connections, Sound, System); ciò che si imposta una volta sta in pagine "Categoria › Pagina". Sx/Dx cambiano il valore, LB/RB la categoria, X mostra la home, Y cerca | `SettingsLayout.kt` (dove sta ogni voce), `SettingsRows.kt` e `SettingsMedia.kt` (le voci), `SettingsScreen.kt` (tasti), `SettingsKeys.kt`, `SettingsDefaults.kt` (reset) |
+| **Colori e sfondi** (29/12): Accent (fisso o dal gioco), Base (Black, Dark, Tinted) e Background (Game art, Colour, Picture) al posto dei 23 temi. Ogni profilo ha il suo `Look`; chi aveva un tema riceve l'accento più vicino (`Look.fromTheme`). Lo sfondo si vede solo nella home, le altre schermate mostrano la base | `core/.../settings/Look.kt`, `theme/LookColors.kt`, `theme/SeleneWallpapers.kt`, `ui/SettingsTiles.kt`, `shell/LookJson.kt` |
+| **Steam dentro Roms** (29/12): la cartella `steam` di Roms è quella di DroidDeck, senza una cartella PC a parte; una cartella scelta prima altrove resta valida | `AndroidLibraryRepository.kt` (`linkSteamFolder`), `PlatformScreen.kt` |
 | **Salvataggi con RomM** (20/12, non ancora provati sul dispositivo): invio a fine sessione, presa prima dell'avvio se sul server sono più nuovi, backup locale prima di sovrascrivere; se sono cambiati entrambi resta quello del dispositivo. I file di un gioco sono quelli cambiati nella cartella dei salvataggi mentre girava. Spenta di default, si accende per piattaforma | `core/.../saves` (`SaveSync`, `SaveSyncSessions`) |
 | Copertina sincronizzata nei due sensi con RomM; metadata riscaricati con R3 tenuto | `core/.../metadata/CoverSync.kt` |
 | Aggiornamenti dall'app, dalle release di questo repository | `update/` |
@@ -85,7 +88,7 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
 - **Rete in Lumen**: il traffico in chiaro è bloccato. `RomMClient` usa socket propri per l'HTTP in LAN; il client delle
   metadata accetta solo HTTPS verso host ammessi. Per questo i file di RomM passano dal client RomM (URL con prefisso
   `lumen-server:`).
-- Le credenziali RomM si inseriscono in Impostazioni > Game sources > RomM server; sono salvate cifrate sul dispositivo.
+- Le credenziali RomM si inseriscono in Impostazioni > Connections > RomM; sono salvate cifrate sul dispositivo.
 - I trailer di Lumen arrivano da Steam (se il gioco è su Steam) o da una ricerca YouTube.
 - Wave Launcher non è open source; Lumen originale non sincronizza i salvataggi.
 
@@ -107,8 +110,9 @@ e News esistono ma nessun pulsante le apre dal 12/12: si decide con Dome se rime
 
 ## Da fare
 
-1. Colori, sfondi e disposizione delle impostazioni: prima una proposta visiva, poi il codice.
-2. Dividere `SettingsScreen.kt` insieme al nuovo ordine delle impostazioni.
+1. Provare sul dispositivo le nuove impostazioni, i colori e gli sfondi.
+2. Le voci pensate ma non ancora mostrate, perché non funzionano: impostazioni dell'emulatore nella pagina della
+   piattaforma, "Sync saves with" (RomM o Google Drive) e "Last sync" in Connections.
 3. Configurazione completa degli emulatori.
 4. Sync dei salvataggi su Google Drive, in alternativa a RomM. Quella con RomM va provata sul dispositivo.
    - PS2: le memory card a file `.ps2` non si possono dividere per gioco, servono quelle **a cartella**.

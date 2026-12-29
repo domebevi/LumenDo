@@ -35,7 +35,7 @@ internal fun askResetSettings(controller: ShellController) {
 
 /**
  * Every switch and choice back to how Lumen ships (what [changedSettings] compares with). Profiles, sign-ins and keys, the
- * library's folders and hidden games, each game's own emulator, the theme and background, the download consent and
+ * library's folders and hidden games, each game's own emulator, the look, the download consent and
  * Android's own settings stay.
  */
 internal fun resetLumenSettings(controller: ShellController) {
@@ -45,7 +45,6 @@ internal fun resetLumenSettings(controller: ShellController) {
             uiSize = ui.uiSize,
             textSize = ui.textSize,
             reducedMotion = ui.reducedMotion,
-            oledBlack = ui.oledBlack,
             highContrast = ui.highContrast,
             batteryPercent = ui.batteryPercent,
             topBarClock = ui.topBarClock,
@@ -118,7 +117,6 @@ internal fun changedSettings(
     val ui = UiSettings()
     if (settings.textSize != ui.textSize) add("text_size")
     if (settings.reducedMotion != ui.reducedMotion) add("reduced_motion")
-    if (settings.oledBlack != ui.oledBlack) add("oled_black")
     if (settings.highContrast != ui.highContrast) add(SettingsKeys.HIGH_CONTRAST)
     if (settings.batteryPercent != ui.batteryPercent) add(SettingsKeys.BATTERY)
     if (settings.topBarClock != ui.topBarClock) add(SettingsKeys.CLOCK)

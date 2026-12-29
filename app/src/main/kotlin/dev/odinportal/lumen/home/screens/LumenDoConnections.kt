@@ -16,6 +16,3 @@ internal fun streamingStatus(pc: PcHostState): String {
     return if (pc.reachable == false) PC_OFFLINE else host.name
 }
 
-/** LumenDo (user, 2026-12-17): the wallpaper's rows show only when the home's background is the wallpaper, not the game's art. */
-internal fun showsWallpaperRows(ui: dev.odinportal.lumen.core.settings.UiSettings): Boolean =
-    ui.homeBackground == dev.odinportal.lumen.core.settings.HomeBackground.BACKGROUND_ONLY

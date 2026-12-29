@@ -43,14 +43,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
- * Selene's backdrop (`LoginScene` backdrop layers): behind the menus, the full screens and the home when no game's art is
- * up. Selene's own theme plays its looping video (muted, fading in over 700 ms on its first frame, over its still);
- * every other theme shows its wallpaper ([wallpaper], crossfading over 520 ms). A veil in the scrim colour sits over it,
- * deeper over a bright picture (`VeilFor`). The video is there only while [ambient], and plays only while [visible],
- * [moving] (false once the home is calm: it then holds its frame, so nothing is drawn) and Lumen is in front.
+ * The home's background picture ([wallpaper], crossfading over 520 ms); null is LumenDo's own, a looping video (muted,
+ * fading in over 700 ms on its first frame, over its still). A veil in the scrim colour sits over it, deeper over a bright
+ * picture (`VeilFor`), as much of it as [shade] says. The video is there only while [ambient], and plays only while
+ * [visible], [moving] (false once the home is calm: it then holds its frame, so nothing is drawn) and Lumen is in front.
  */
 @Composable
-fun SeleneBackdrop(wallpaper: String?, visible: Boolean, ambient: Boolean, modifier: Modifier = Modifier, moving: Boolean = true) {
+fun SeleneBackdrop(wallpaper: String?, visible: Boolean, ambient: Boolean, modifier: Modifier = Modifier, moving: Boolean = true, shade: Float = 1f) {
     val scrim = Lumen.colors.scrim
     // under the home's game art none of it shows: once that art has faded in, it isn't drawn (a full-screen picture and
     // veil less for the GPU on every frame of the row's glides)
@@ -74,7 +73,7 @@ fun SeleneBackdrop(wallpaper: String?, visible: Boolean, ambient: Boolean, modif
         val need by produceState(0f, wallpaper) {
             value = if (wallpaper == null || SeleneWallpapers.isSystem(wallpaper)) 0f else withContext(Dispatchers.IO) { contrastNeed(context, wallpaper) }
         }
-        val veil by animateFloatAsState(veilFor(need), tween(300, easing = LumenEasing.CubicOut), label = "backdropVeil")
+        val veil by animateFloatAsState(veilFor(need) * shade, tween(300, easing = LumenEasing.CubicOut), label = "backdropVeil")
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil }.background(scrim))
     }
 }

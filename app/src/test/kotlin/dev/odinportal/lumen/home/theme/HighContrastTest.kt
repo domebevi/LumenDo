@@ -32,7 +32,7 @@ class HighContrastTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val palette = SelenePalettes.byId("catppuccin-latte").colors
+    private val palette = lumenColors(dev.odinportal.lumen.core.settings.Look(accent = dev.odinportal.lumen.core.settings.Accent.BLUE))
     private val high = palette.withHighContrast()
 
     @Test

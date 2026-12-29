@@ -81,7 +81,8 @@ object ProblemReport {
             appendLine("Android: ${env.androidRelease} (SDK ${env.sdk}), ${env.buildDisplay}")
             appendLine("Fingerprint: ${env.fingerprint}")
             appendLine("Screen: ${env.screenWidthPx}x${env.screenHeightPx}, ${env.densityDpi} dpi")
-            appendLine("Theme: ${safeId(state.settings.themeId)}, background: ${backgroundKind(state.settings.wallpaper)}")
+            val look = state.settings.look
+            appendLine("Look: accent ${look.accent.name}, base ${look.base.name}, background ${look.background.name}, picture ${pictureKind(look.picture)}")
             appendLine("Changed settings: ${state.changedSettings.sorted().joinToString(", ").ifEmpty { "none" }}")
             appendLine("Games: ${gameCounts(state.games)}; hidden ${state.hiddenGames}")
             appendLine(
@@ -125,8 +126,8 @@ object ProblemReport {
 
     private fun safeId(id: String): String = id.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(24).ifEmpty { "?" }
 
-    private fun backgroundKind(wallpaper: String?): String = when {
-        wallpaper == null -> "theme"
+    private fun pictureKind(wallpaper: String?): String = when {
+        wallpaper == null -> "LumenDo"
         wallpaper == dev.odinportal.lumen.home.theme.SeleneWallpapers.SYSTEM -> "android"
         wallpaper.startsWith("content:") || wallpaper.startsWith("file:") || wallpaper.startsWith("/") -> "own"
         else -> "bundled"

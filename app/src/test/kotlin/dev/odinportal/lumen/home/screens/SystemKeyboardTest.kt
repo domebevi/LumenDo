@@ -299,15 +299,15 @@ class SystemKeyboardTest {
         openSettingsSearch()
         compose.onNodeWithTag(SettingsSearchKeys.FIELD).assertIsFocused()
         assertTrue(ime.visible.value)
-        type(SettingsSearchKeys.FIELD, "oled")
-        compose.onNodeWithTag(SettingsSearchKeys.hit("oled_black")).assertExists()
+        type(SettingsSearchKeys.FIELD, "high")
+        compose.onNodeWithTag(SettingsSearchKeys.hit(SettingsKeys.HIGH_CONTRAST)).assertExists()
         compose.onNodeWithTag(SettingsSearchKeys.FIELD).performImeAction()
         compose.waitForIdle()
         assertFalse(ime.visible.value)
 
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithText("Find a setting").assertDoesNotExist()
-        compose.onNodeWithTag("oled_black").assertIsFocused()
+        compose.onNodeWithTag(SettingsKeys.HIGH_CONTRAST).assertIsFocused()
     }
 
     @Test

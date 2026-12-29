@@ -3,17 +3,24 @@ package dev.odinportal.lumen.home.screens
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameSource
+import dev.odinportal.lumen.core.settings.Accent
+import dev.odinportal.lumen.core.settings.BaseTone
 import dev.odinportal.lumen.core.settings.ButtonGuide
 import dev.odinportal.lumen.core.settings.HomeBackground
+import dev.odinportal.lumen.core.settings.Look
 import dev.odinportal.lumen.core.settings.TextSize
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.shell.BatterySaver
@@ -35,7 +42,12 @@ import dev.odinportal.lumen.home.shell.restoreSettings
 import dev.odinportal.lumen.home.shell.setAutoPlatformFolders
 import dev.odinportal.lumen.home.shell.setAutoSaveFolders
 import dev.odinportal.lumen.home.theme.Lumen
-import dev.odinportal.lumen.home.theme.SelenePalettes
+import dev.odinportal.lumen.home.theme.SeleneWallpapers
+import dev.odinportal.lumen.home.theme.baseColour
+import dev.odinportal.lumen.home.ui.BACKDROP_STILL_MODEL
+import dev.odinportal.lumen.home.ui.ChoiceTile
+import dev.odinportal.lumen.home.ui.PICTURE_COLUMNS
+import dev.odinportal.lumen.home.ui.PictureTile
 import dev.odinportal.lumen.home.ui.SettingsItem
 import dev.odinportal.lumen.privileged.PrivilegedState
 
@@ -107,32 +119,23 @@ private fun lookItems(controller: ShellController, settings: UiSettings, open: (
     val gameSongs by deps.preferences.gameSongs.collectAsStateWithLifecycle()
     val wallpapersFolder by deps.ownWallpapers.folder.collectAsStateWithLifecycle()
     val folderLabel = wallpapersFolder?.let(::treeFolderLabel)
-    val picture = settings.homeBackground == HomeBackground.BACKGROUND_ONLY
+    val look = settings.look
+    fun change(transform: (Look) -> Look) = controller.updateSettings { it.copy(look = transform(it.look)) }
+    val picture = look.background == HomeBackground.PICTURE
+    val ownPictures by produceState(emptyList<String>(), wallpapersFolder, look.picture) { value = deps.ownWallpapers.pictures() }
+    val ownColumn = remember { mutableIntStateOf(0) }
+    val pictureColumn = remember { mutableIntStateOf(0) }
     val plays = GamePagePlays.of(settings, gameSongs)
     return listOfNotNull(
-        SettingsItem.Action(
-            key = "theme",
-            label = "Theme",
-            onActivate = { controller.navigate(Destination.ThemePicker()) },
-            trailingText = SelenePalettes.byId(settings.themeId).name,
-        ),
-        SettingsItem.Toggle(
-            key = "oled_black",
-            // LumenDo: one word (user, 2026-12-20)
-            label = "OLED",
-            about = "Pure black behind the menus instead of the picture.",
-            checked = settings.oledBlack,
-            onToggle = { on -> controller.updateSettings { it.copy(oledBlack = on) } },
-        ),
-        SettingsItem.Choice(
-            key = SettingsKeys.BACKGROUND,
-            label = "Show",
-            about = "The art of the selected game, or your own picture.",
-            options = listOf("Game art", "Picture"),
-            selected = settings.homeBackground.ordinal,
-            onSelect = { i -> controller.updateSettings { it.copy(homeBackground = HomeBackground.entries[i]) } },
-        ),
-        *shelfItems(settings.library, trailers = plays.trailers) { transform -> controller.updateSettings { it.copy(library = transform(it.library)) } }.toTypedArray(),
+        choice(SettingsKeys.ACCENT, "Accent", Accent.entries, look.accent, Accent::label) { accent -> change { it.copy(accent = accent) } }
+            .copy(tiles = Accent.entries.map { accent -> ChoiceTile.Swatch(accent.argb?.let(::Color)) }),
+        choice(SettingsKeys.BASE, "Base", BaseTone.entries, look.base, BaseTone::label) { base -> change { it.copy(base = base) } }
+            .copy(tiles = BaseTone.entries.map { ChoiceTile.Screen(brush = SolidColor(baseColour(it, Lumen.colors.accent)), low = true) }),
+        choice(SettingsKeys.BACKGROUND, "Show", HomeBackground.entries, look.background, HomeBackground::label) { background -> change { it.copy(background = background) } }
+            .copy(tiles = HomeBackground.entries.map { backgroundTile(it, look.picture) }),
+        *shelfItems(settings.library, trailers = plays.trailers) { transform -> controller.updateSettings { it.copy(library = transform(it.library)) } }
+            // a plain colour has nothing to shade
+            .filterNot { it.key == LibrarySettingsKeys.BACKGROUND_SHADE && look.background == HomeBackground.COLOUR }.toTypedArray(),
         choice(SettingsKeys.CLOCK, "Clock", ClockChoice.entries, clockChoice(settings, DateFormat.is24HourFormat(context)), ClockChoice::label) { choice ->
             controller.updateSettings { withClock(it, choice) }
         },
@@ -157,7 +160,7 @@ private fun lookItems(controller: ShellController, settings: UiSettings, open: (
         emptyList()
     } else {
         listOfNotNull(
-            pageRow(SettingsGroup.PICTURE, open),
+            pageRow(SettingsGroup.PICTURE, open, SeleneWallpapers.name(SeleneWallpapers.resolve(look.picture))),
             SettingsItem.Action(
                 key = "wallpaper_picture",
                 label = "Choose a picture",
@@ -184,9 +187,35 @@ private fun lookItems(controller: ShellController, settings: UiSettings, open: (
                 checked = settings.shuffleWallpapers,
                 onToggle = { on -> controller.updateSettings { it.copy(shuffleWallpapers = on) } },
             ),
-        )
+        ) + pictureRows(SettingsKeys.OWN_PICTURES, ownPictures, look.picture, ownColumn) { path -> change { it.copy(picture = path) } } +
+            pictureRows(SettingsKeys.PICTURES, BUNDLED_PICTURES, SeleneWallpapers.resolve(look.picture), pictureColumn) { path -> change { it.copy(picture = path) } }
     }
 }
+
+/** LumenDo's own background, Android's wallpaper, then every bundled picture. */
+private val BUNDLED_PICTURES: List<String?> = listOf(null, SeleneWallpapers.SYSTEM) + SeleneWallpapers.all
+
+/** A background picture's Coil model; null for Android's wallpaper, which only the home can show. */
+private fun pictureModel(path: String?): String? = when {
+    path == null -> BACKDROP_STILL_MODEL
+    SeleneWallpapers.isSystem(path) -> null
+    else -> SeleneWallpapers.model(path)
+}
+
+/** [paths] as a grid, a [SettingsItem.Pictures] for each of its rows. */
+private fun pictureRows(prefix: String, paths: List<String?>, chosen: String?, column: MutableIntState, onSelect: (String?) -> Unit): List<SettingsItem> =
+    paths.chunked(PICTURE_COLUMNS).mapIndexed { i, row ->
+        SettingsItem.Pictures(prefix + i, row.map { PictureTile(it, SeleneWallpapers.name(it), pictureModel(it)) }, chosen, column, onSelect)
+    }
+
+@Composable
+private fun backgroundTile(background: HomeBackground, picture: String?): ChoiceTile = when (background) {
+    HomeBackground.GAME_ART -> ChoiceTile.Screen(image = GAME_ART_SAMPLE)
+    HomeBackground.COLOUR -> ChoiceTile.Screen(brush = Lumen.brushes.colour)
+    HomeBackground.PICTURE -> ChoiceTile.Screen(image = pictureModel(SeleneWallpapers.resolve(picture)) ?: BACKDROP_STILL_MODEL)
+}
+
+private const val GAME_ART_SAMPLE = "file:///android_asset/third_party/sample/expedition33-hero.jpg"
 
 @Composable
 private fun gamesItems(controller: ShellController): List<SettingsItem> {

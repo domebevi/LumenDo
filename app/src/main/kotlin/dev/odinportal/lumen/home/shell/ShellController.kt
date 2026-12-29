@@ -122,8 +122,8 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
     /** Selene's profiles: who's playing on this device. */
     val profiles = ProfileManager(deps, collections = { collections.all.value }) { profile ->
-        val wallpaper = shuffledWallpaper(profile.id, profile.wallpaper) ?: profile.wallpaper
-        deps.uiSettingsRepository.update { it.copy(themeId = profile.themeId, wallpaper = wallpaper, homeBackground = profile.homeBackground) }
+        val picture = shuffledWallpaper(profile.id, profile.look.picture) ?: profile.look.picture
+        deps.uiSettingsRepository.update { it.copy(look = profile.look.copy(picture = picture)) }
         deps.library.games.value.forEach { game ->
             val wanted = game.id in profile.favourites
             if (game.isFavourite != wanted) deps.libraryActions.setFavourite(game.id, wanted)
@@ -155,11 +155,8 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     var batterySaving by mutableStateOf(false)
         private set
 
-    /** The background the look picker is trying out (Selene's live background preview), or null. */
-    var backdropPreview by mutableStateOf<dev.odinportal.lumen.home.screens.ShellBackdropPreview?>(null)
-
-    /** Whether Home has a game's art up (Selene's backdrop shows behind everything else, and its video rests meanwhile). */
-    var homeArtShown by mutableStateOf(false)
+    /** The selected game's own colour (ARGB), for the accent taken from the game; kept while other screens are up. */
+    var gameColour by mutableStateOf<Int?>(null)
 
     private var batteryPercent: Int? = null
 
@@ -216,18 +213,18 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             }
         }
         deps.scope.launch {
-            val current = deps.uiSettingsRepository.settings.first().wallpaper
+            val current = deps.uiSettingsRepository.settings.first().look.picture
             shuffledWallpaper(profiles.active?.id, current)?.let { next ->
-                deps.uiSettingsRepository.update { if (it.wallpaper == current) it.copy(wallpaper = next) else it }
+                deps.uiSettingsRepository.update { if (it.look.picture == current) it.copy(look = it.look.copy(picture = next)) else it }
             }
         }
         // one of the user's own wallpapers that can't be read any more (another folder picked, the file gone, a backup
-        // from another install): back to the theme's own, as Selene does for a missing file
+        // from another install): back to LumenDo's own, as Selene does for a missing file
         deps.scope.launch {
-            combine(deps.uiSettingsRepository.settings.map { it.wallpaper }.distinctUntilChanged(), deps.ownWallpapers.folder) { wallpaper, _ -> wallpaper }
+            combine(deps.uiSettingsRepository.settings.map { it.look.picture }.distinctUntilChanged(), deps.ownWallpapers.folder) { wallpaper, _ -> wallpaper }
                 .collect { wallpaper ->
                     if (wallpaper != null && SeleneWallpapers.isOwn(wallpaper) && !deps.ownWallpapers.readable(wallpaper)) {
-                        deps.uiSettingsRepository.update { if (it.wallpaper == wallpaper) it.copy(wallpaper = null) else it }
+                        deps.uiSettingsRepository.update { if (it.look.picture == wallpaper) it.copy(look = it.look.copy(picture = null)) else it }
                     }
                 }
         }

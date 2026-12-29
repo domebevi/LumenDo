@@ -1,6 +1,7 @@
 package dev.odinportal.lumen.core.settings
 
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -61,6 +62,27 @@ class DataStoreUiSettingsRepositoryTest {
         // a shade outside the slider is kept on it
         repository.update { it.copy(library = it.library.copy(backgroundShade = 140)) }
         assertEquals(100, repository.settings.first().library.backgroundShade)
+    }
+
+    /** A theme chosen before 2026-12-29 is read as the nearest look, and kept as that from the next change on. */
+    @Test
+    fun anOldThemeBecomesTheNearestLook() = runBlocking {
+        val app: android.app.Application = RuntimeEnvironment.getApplication()
+        app.lumenPreferences.edit { prefs ->
+            prefs.clear()
+            prefs[stringPreferencesKey("theme")] = "nord"
+            prefs[stringPreferencesKey("home_background")] = "BACKGROUND_ONLY"
+        }
+        val nord = Look(Accent.ICE, BaseTone.TINTED, HomeBackground.PICTURE, "nord/0-black-moon.jpg")
+        assertEquals(nord, repository.settings.first().look)
+        repository.update { it.copy(startUpSound = false) }
+        assertEquals(nord, repository.settings.first().look)
+        repository.update { it.copy(look = Look(Accent.GAME, BaseTone.DARK, HomeBackground.COLOUR)) }
+        assertEquals(Look(Accent.GAME, BaseTone.DARK, HomeBackground.COLOUR), repository.settings.first().look)
+
+        // OLED was pure black, whatever the theme; the first theme is today's default
+        assertEquals(BaseTone.BLACK, Look.fromTheme("nord", true, null, HomeBackground.GAME_ART).base)
+        assertEquals(Look(), Look.fromTheme("selene", false, null, HomeBackground.GAME_ART))
     }
 
     /** Second screen starts off (on only on the Thor) and is kept as written. */
