@@ -183,6 +183,7 @@ fun TextEntryField(
     modifier: Modifier = Modifier,
     searchIcon: Boolean = true,
     tag: String? = null,
+    secret: Boolean = false,
 ) {
     val colors = Lumen.colors
     val type = Lumen.typography
@@ -207,6 +208,7 @@ fun TextEntryField(
             singleLine = true,
             textStyle = type.figure.copy(fontSize = scale.sp(28f * k), fontWeight = FontWeight.Normal, color = colors.ink),
             cursorBrush = SolidColor(colors.accent),
+            visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
         )

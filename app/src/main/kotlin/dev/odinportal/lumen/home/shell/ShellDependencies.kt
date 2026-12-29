@@ -103,6 +103,8 @@ class ShellDependencies(
     val parentalPin: PinStore = MemoryPinStore(),
     /** The optional RetroAchievements account: ROMs' achievements. */
     val retro: dev.odinportal.lumen.core.retro.RetroAchievements = dev.odinportal.lumen.core.retro.NoRetroAchievements,
+    /** LumenDo: the RetroAchievements login carried to the emulators. */
+    val emulatorLogins: dev.odinportal.lumen.core.retro.EmulatorLogins = dev.odinportal.lumen.core.retro.NoEmulatorLogins,
     /** Settings > Report a problem's build, device and log details. */
     val problemReport: dev.odinportal.lumen.home.report.ProblemReportSource = dev.odinportal.lumen.home.report.NoProblemReportSource,
     /** PC streaming (Sunshine, Apollo): the host's games imported and launched through Moonlight. */

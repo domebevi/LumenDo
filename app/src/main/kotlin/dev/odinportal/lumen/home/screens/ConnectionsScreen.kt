@@ -1,5 +1,6 @@
 package dev.odinportal.lumen.home.screens
 
+import dev.odinportal.lumen.home.shell.sendLoginToEmulators
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +48,7 @@ internal data class ConnectionsState(
     val steamGridDb: CredentialState?,
     val pc: PcHostState,
     val moonlight: Boolean,
+    val emulatorLogins: dev.odinportal.lumen.core.retro.EmulatorLoginsState = dev.odinportal.lumen.core.retro.EmulatorLoginsState(),
 )
 
 /** One connection: its list item, its facts and its buttons (Disconnect when connected, Connect otherwise). */
@@ -91,6 +93,7 @@ internal fun connections(
     removeSteamGridDbKey: () -> Unit,
     setPcWake: (Boolean) -> Unit = {},
     setSendCovers: (Boolean) -> Unit = {},
+    sendLogins: () -> Unit = {},
 ): List<Connection> = buildList {
     val romm = state.romm
     val rommOn = romm.address != null
@@ -177,8 +180,12 @@ internal fun connections(
             (state.retro as? RaAccountState.SignedOut)?.reason ?: "Achievements for your emulated games.",
             connected = ra != null,
             status = ra?.username ?: "Not connected",
+            facts = if (ra != null) emulatorLoginFacts(state.emulatorLogins) else emptyList(),
             buttons = if (ra != null) {
-                listOf(PaneButton("disconnect", "Disconnect", signOutOfRetro))
+                listOfNotNull(
+                    emulatorLoginButton(state.emulatorLogins, open, sendLogins),
+                    PaneButton("disconnect", "Disconnect", signOutOfRetro),
+                )
             } else {
                 listOf(PaneButton("connect", "Connect", { open(Destination.RetroAchievementsSignIn) }))
             },
@@ -253,6 +260,8 @@ private fun connectionsState(controller: ShellController): ConnectionsState {
     val steamGridDb by deps.artworkKeys.steamGridDbKey.collectAsStateWithLifecycle()
     val pc by deps.pcHosts.state.collectAsStateWithLifecycle()
     val settings by deps.uiSettings.collectAsStateWithLifecycle()
+    val emulatorLogins by deps.emulatorLogins.state.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(Unit) { deps.emulatorLogins.refresh() }
     return ConnectionsState(
         romm = romm,
         artServer = artServer,
@@ -264,6 +273,7 @@ private fun connectionsState(controller: ShellController): ConnectionsState {
         steamGridDb = steamGridDb,
         pc = pc,
         moonlight = GameSource.MOONLIGHT in deps.sourceApps.installedSources(),
+        emulatorLogins = emulatorLogins,
     )
 }
 
@@ -280,6 +290,7 @@ internal fun rememberConnections(controller: ShellController): List<Connection> 
     removeSteamGridDbKey = { controller.setSteamGridDbKey(null) },
     setPcWake = { on -> controller.deps.pcHosts.setWake(controller.deps.pcHosts.state.value.host?.wakeMac, on) },
     setSendCovers = controller.deps.romm::setSendCovers,
+    sendLogins = controller::sendLoginToEmulators,
 )
 
 /** What the RomM panel says of the covers chosen in Lumen: sent to RomM, kept on the device, or why they wait. */

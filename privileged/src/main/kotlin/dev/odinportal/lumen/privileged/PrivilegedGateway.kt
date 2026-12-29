@@ -132,6 +132,12 @@ interface PrivilegedGateway {
     /** LumenDo: ends the process [packageName] keeps with no task of its own left; one with a task is never touched. */
     suspend fun endLeftover(packageName: String): LeftoverEnd = LeftoverEnd.UNKNOWN
 
+    /**
+     * LumenDo: copies the files named in the `list` file of [EMULATOR_FOLDER] in Lumen's files as root ([EmulatorFileCopy]);
+     * true when the list was gone through. A file that couldn't be copied shows only in what is there afterwards.
+     */
+    suspend fun copyEmulatorFiles(): Boolean = false
+
     /** Allows Lumen itself (only its own package) to change system settings and Do Not Disturb, so Quick settings needs no Allow. */
     suspend fun grantQuickSettings(): Boolean = false
 
@@ -161,5 +167,6 @@ interface PrivilegedGateway {
 
     companion object {
         const val SEAT_FOLDER = "seat"
+        const val EMULATOR_FOLDER = "emulator-files"
     }
 }

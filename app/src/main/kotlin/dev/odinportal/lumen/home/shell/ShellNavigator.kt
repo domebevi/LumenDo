@@ -24,6 +24,9 @@ sealed interface Destination {
     /** The RetroAchievements username and Web API key, from Settings > Games. */
     data object RetroAchievementsSignIn : Destination
 
+    /** LumenDo: the RetroAchievements password, traded for the emulators' login. */
+    data object EmulatorSignIn : Destination
+
     /** The Steam QR sign-in, from Settings > Library or the GameNative tab. */
     data object SteamSignIn : Destination
 

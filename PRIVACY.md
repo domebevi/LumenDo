@@ -25,6 +25,7 @@ downloads altogether, in Settings > Art and Downloads.
 | Games installed on your PC (only with PC streaming and a Steam sign-in) | Steam (`api.steampowered.com`) | Your Steam sign-in, to list the computers signed in to your Steam account and the games installed on your PC, so only those are added to it |
 | Your Steam Family's shared games (only with a Steam sign-in) | Steam (`api.steampowered.com`) | Your Steam sign-in, to list the games your Steam Family shares with you, so one you installed in GameNative shows in Lumen; kept in memory only |
 | ROM achievements (only if you sign in) | RetroAchievements (`retroachievements.org`, badges from `media.retroachievements.org`) | Your RetroAchievements username and Web API key, and the RetroAchievements ids of the games you open. Your ROM files never leave the device: Lumen hashes them on the device |
+| RetroAchievements login for your emulators (LumenDo, only if you type your password in Settings > Connections > RetroAchievements) | RetroAchievements (`retroachievements.org`) | Your username and password, once, in exchange for the token emulators sign in with. The password is not kept |
 | Update check (can be turned off in Settings > Notifications) | GitHub (`api.github.com`, LumenDo's own releases) | Nothing about you |
 
 ## On your device only
@@ -38,6 +39,10 @@ downloads altogether, in Settings > Art and Downloads.
   it; the wake-up packet is broadcast on your local network only.
 - **Your RetroAchievements username and Web API key**, if you sign in: stored encrypted the same way. Backups hold
   the username, never the key.
+- **Your RetroAchievements token** (LumenDo), once you sign in the emulators: stored encrypted the same way, left out of
+  backups and problem reports. LumenDo writes it, with your username, in the settings of RetroArch, PPSSPP, DolphinCS and
+  ARMSX2 on this device, where each keeps its own login (most of them unencrypted), after a copy of each file beside it
+  (`.lumendo.bak`). Disconnect removes it from LumenDo; the emulators stay signed in until you sign out in them.
 - **Usage access** (play time and recently played): read on the device, never uploaded.
 - **Layout previews**: a screenshot of each home layout, taken by Lumen itself for Settings > Home Screen > Layout, kept
   in Lumen's own app storage and never shared or uploaded. Retake there replaces one; uninstalling removes them.

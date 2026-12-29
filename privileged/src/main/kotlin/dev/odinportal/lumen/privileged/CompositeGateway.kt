@@ -173,6 +173,8 @@ class CompositeGateway internal constructor(
 
     override suspend fun endLeftover(packageName: String): LeftoverEnd = rootOrNull()?.endLeftover(packageName) ?: LeftoverEnd.UNKNOWN
 
+    override suspend fun copyEmulatorFiles(): Boolean = rootOrNull()?.copyEmulatorFiles() == true
+
     override suspend fun grantQuickSettings(): Boolean = rootOrNull()?.grantQuickSettings() == true
 
     /** PServer when it is the active, connected backend (the only one that may write a non-public setting). */

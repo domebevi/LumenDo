@@ -77,6 +77,8 @@ class UrlConnectionHttp(
             } catch (e: HttpNotFoundException) {
                 throw e
             } catch (e: IOException) {
+                // LumenDo: a refused key or password is refused again: never sent twice
+                if (e is HttpStatusException && e.code == 401) throw e
                 if (attempt >= retries) throw e
                 FetchResult.Retry(backoffMillis(attempt))
             }

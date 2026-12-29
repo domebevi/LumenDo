@@ -344,6 +344,22 @@ class RunningGames(private val shell: ShellController) {
 
     /** Starts [game] behind the loading screen; [resume] uses the intent that brings back the game's task if it has one. */
     private fun play(game: GameEntry, resume: Boolean) {
+        // LumenDo: an emulator that still waits for the RetroAchievements login gets it before it starts (user, 2026-12-29)
+        if (!resume && deps.emulatorLogins.waits(game.packageName)) {
+            if (sendingLogin?.isActive == true) return
+            sendingLogin = deps.scope.launch {
+                deps.emulatorLogins.beforeLaunch(game.packageName)
+                playFresh(game, resume = false)
+            }
+            return
+        }
+        playFresh(game, resume)
+    }
+
+    /** LumenDo: the login being sent to an emulator before its game; a second Play meanwhile does nothing. */
+    private var sendingLogin: Job? = null
+
+    private fun playFresh(game: GameEntry, resume: Boolean) {
         if (!dev.odinportal.lumen.core.library.Emulation.needsFreshProcess(game.packageName)) {
             playWithSaves(game, resume)
             return
