@@ -971,15 +971,33 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
     QuickItem.EMULATOR_MENU -> RowLook(LumenIcon.EMULATION, "Emulator menu")
     QuickItem.CONTROLLER_SEAT -> RowLook(
         LumenIcon.EMULATION,
-        "Controller as Player 1",
+        "Controllers as players",
         switchOn = state.controllerSeat == true,
-        why = when (val seat = state.seatState) {
-            is SeatState.Seated -> "${seat.controller} plays as the built-in controls."
-            is SeatState.Unknown -> "${seat.controller} isn't supported and stays as it is."
-            is SeatState.Failed -> "It couldn't start (${seat.reason})."
-            SeatState.Idle -> "In games, an external controller plays as the built-in controls."
+        why = state.seatState.let { seat ->
+            when {
+                seat == null -> "In games, external controllers play as Players 1 to 4, whatever they are."
+                seat.error != null -> "It isn't working (${seat.error})."
+                seat.unsupported.isNotEmpty() -> "Not supported, left as they are: ${seat.unsupported.joinToString()}."
+                seat.players.isEmpty() -> "No external controller connected."
+                seat.players.size == 1 -> "1 external controller connected."
+                else -> "${seat.players.size} external controllers connected."
+            }
         },
     )
+    QuickItem.PLAYER_1, QuickItem.PLAYER_2, QuickItem.PLAYER_3, QuickItem.PLAYER_4 -> {
+        val player = PLAYER_ROWS.indexOf(item) + 1
+        val controller = state.seatState?.players?.get(player)
+        RowLook(
+            LumenIcon.EMULATION,
+            "Player $player",
+            value = controller ?: "Built-in controls",
+            why = when {
+                controller == null -> null
+                player == 1 -> "Shared with the built-in controls. Right makes it Player 2."
+                else -> "Left / Right change player, A makes it Player 1."
+            },
+        )
+    }
     QuickItem.CLOSE_GAME -> RowLook(
         LumenIcon.CLOSE,
         if (state.armed == item) "Press A again to close" else "Close game",

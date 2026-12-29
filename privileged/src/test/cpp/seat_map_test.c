@@ -16,6 +16,11 @@ static const char SONY[] =
     "key 304 BUTTON_A\nkey 305 BUTTON_B\nkey 307 BUTTON_Y\nkey 308 BUTTON_X\nkey 312 BUTTON_L2\nkey 313 BUTTON_R2\n"
     "axis 0x00 X\naxis 0x01 Y\naxis 0x03 Z\naxis 0x04 RZ\naxis 0x02 LTRIGGER\naxis 0x05 RTRIGGER\naxis 0x10 HAT_X\naxis 0x11 HAT_Y\n";
 
+// a Switch Pro Controller's own (Android's Vendor_057e_Product_2009.kl)
+static const char NINTENDO[] =
+    "key 0x130 BUTTON_A\nkey 0x131 BUTTON_B\nkey 0x133 BUTTON_Y\nkey 0x134 BUTTON_X\nkey 0x138 BUTTON_L2\nkey 0x139 BUTTON_R2\n"
+    "axis 0x00 X\naxis 0x01 Y\naxis 0x03 Z\naxis 0x04 RZ\naxis 0x10 HAT_X\naxis 0x11 HAT_Y\n";
+
 static void axis(struct caps *caps, int code, int min, int max) {
     caps->abs[code] = true;
     caps->min[code] = min;
@@ -38,7 +43,7 @@ static struct caps builtin(void) {
 }
 
 static struct seat seat;
-static struct layout generic, sony, none;
+static struct layout generic, sony, nintendo, none;
 static struct out out[KEY_CNT + ROLES];
 
 static void sony_pad(void) {
@@ -48,7 +53,7 @@ static void sony_pad(void) {
     for (int i = 0; i <= ABS_RZ; i++) axis(&pad, i, 0, 255);
     axis(&pad, ABS_HAT0X, -1, 1);
     axis(&pad, ABS_HAT0Y, -1, 1);
-    CHECK("a DualSense is seated", seat_build(&seat, &pad, &sony, &own, &generic));
+    CHECK("a DualSense is seated", seat_build(&seat, &pad, &sony, &generic, false, &own, &generic));
     CHECK("its Y is the built-in Y", seat_event(&seat, EV_KEY, 307, 1, out) == 1 && out[0].code == 308 && out[0].value == 1);
     CHECK("its right stick is the built-in one", seat_event(&seat, EV_ABS, ABS_RX, 255, out) == 1 && out[0].code == ABS_Z && out[0].value == 32767);
     CHECK("a centred stick is centred", seat_event(&seat, EV_ABS, ABS_X, 128, out) == 1 && out[0].value > -200 && out[0].value < 200);
@@ -76,7 +81,7 @@ static void xpad_usb(void) {
     axis(&pad, ABS_RY, -32768, 32767);
     axis(&pad, ABS_Z, 0, 255);
     axis(&pad, ABS_RZ, 0, 255);
-    CHECK("an Xbox USB pad is seated", seat_build(&seat, &pad, &generic, &own, &generic));
+    CHECK("an Xbox USB pad is seated", seat_build(&seat, &pad, &generic, &generic, false, &own, &generic));
     CHECK("RX is the right stick", seat_event(&seat, EV_ABS, ABS_RX, -32768, out) == 1 && out[0].code == ABS_Z && out[0].value == -32768);
     CHECK("RZ is the right trigger, button and all",
           seat_event(&seat, EV_ABS, ABS_RZ, 255, out) == 2 && out[0].code == ABS_GAS && out[0].value == 1023 && out[1].code == BTN_TR2 && out[1].value == 1);
@@ -93,10 +98,49 @@ static void digital_triggers(void) {
     axis(&pad, ABS_Y, 0, 255);
     axis(&pad, ABS_Z, 0, 255);
     axis(&pad, ABS_RZ, 0, 255);
-    CHECK("a pad with button triggers is seated", seat_build(&seat, &pad, &generic, &own, &generic));
+    CHECK("a pad with button triggers is seated", seat_build(&seat, &pad, &generic, &generic, false, &own, &generic));
     CHECK("Z is the right stick", seat_event(&seat, EV_ABS, ABS_Z, 0, out) == 1 && out[0].code == ABS_Z && out[0].value == -32768);
     CHECK("its L2 pulls the trigger", seat_event(&seat, EV_KEY, BTN_TL2, 1, out) == 2 && out[1].code == ABS_BRAKE && out[1].value == 1023);
-    CHECK("a pad whose buttons mean nothing is left alone", !seat_build(&seat, &pad, &none, &own, &generic));
+    CHECK("a pad whose buttons mean nothing is left alone", !seat_build(&seat, &pad, &none, &generic, false, &own, &generic));
+}
+
+static void switch_pro(void) {
+    // as AYN's firmware shows it: the built-in controls' axes, though its own layout has the right stick on RX / RY
+    struct caps pad = builtin(), own = builtin();
+    CHECK("a Switch Pro Controller is seated", seat_build(&seat, &pad, &nintendo, &generic, true, &own, &generic));
+    CHECK("its right stick plays",
+          seat_event(&seat, EV_ABS, ABS_Z, 32767, out) == 1 && out[0].code == ABS_Z && out[0].value == 32767 &&
+          seat_event(&seat, EV_ABS, ABS_RZ, -32768, out) == 1 && out[0].code == ABS_RZ && out[0].value == -32768);
+    // the firmware sends A (right) on 304, B (bottom) on 305, Y (left) on 307 and X (top) on 308
+    static const int places[4][2] = {{305, 304}, {304, 305}, {307, 307}, {308, 308}};
+    for (int i = 0; i < 4; i++) {
+        CHECK("its buttons play by place", seat_event(&seat, EV_KEY, places[i][0], 1, out) == 1 && out[0].code == places[i][1]);
+    }
+    CHECK("its triggers too", seat_event(&seat, EV_ABS, ABS_GAS, 1023, out) == 1 && out[0].code == ABS_GAS);
+}
+
+static void switch_pro_unmoved(void) {
+    // with its own axes its layout says where each button is
+    struct caps pad, own = builtin();
+    memset(&pad, 0, sizeof(pad));
+    for (int i = 0x130; i <= 0x13e; i++) pad.key[i] = true;
+    axis(&pad, ABS_X, -32767, 32767);
+    axis(&pad, ABS_Y, -32767, 32767);
+    axis(&pad, ABS_RX, -32767, 32767);
+    axis(&pad, ABS_RY, -32767, 32767);
+    CHECK("as Linux shows it, it is seated too", seat_build(&seat, &pad, &nintendo, &generic, true, &own, &generic));
+    CHECK("the bottom button is A", seat_event(&seat, EV_KEY, 304, 1, out) == 1 && out[0].code == 304);
+    CHECK("the top one is Y", seat_event(&seat, EV_KEY, 307, 1, out) == 1 && out[0].code == 308);
+}
+
+static void players(void) {
+    bool taken[PLAYERS] = {false};
+    CHECK("the first is Player 1", player_free(taken, 0) == 0);
+    CHECK("or Player 2, the built-in controls being Player 1", player_free(taken, 1) == 1);
+    taken[1] = taken[2] = taken[3] = true;
+    CHECK("the fourth then joins the built-in controls", player_free(taken, 1) == 0);
+    taken[0] = true;
+    CHECK("four are all", player_free(taken, 0) == -1);
 }
 
 #define PAD_BITS "B: KEY=7fff000000000000 0 0 0 0\nB: ABS=30627\n\n"
@@ -132,16 +176,22 @@ static void devices(void) {
     count = pads_parse(pads, MAX_PADS, ENTRY("2020", "0111", "Odin Controller", "event5"));
     all[0] = true;
     CHECK("alone, nobody is external", pads_external(pads, count, all, pads_builtin(pads, count, all), skip) == -1);
+    count = pads_parse(pads, MAX_PADS, ENTRY("2020", "0112", "Odin Controller", "event5") ENTRY("2020", "0112", "LumenDo Player 2", "event12"));
+    CHECK("a controller the seat made is nobody's", count == 2 && !pads[1].gamepad && pads_external(pads, count, all, 0, skip) == -1);
     CHECK("no AYN controls, no seat", pads_builtin(pads, pads_parse(pads, MAX_PADS, ENTRY("045e", "0b13", "Pad", "event3")), all) == -1);
 }
 
 int main(void) {
     layout_parse(&generic, GENERIC);
     layout_parse(&sony, SONY);
+    layout_parse(&nintendo, NINTENDO);
     layout_parse(&none, "");
     sony_pad();
     xpad_usb();
     digital_triggers();
+    switch_pro();
+    switch_pro_unmoved();
+    players();
     devices();
     if (!failures) printf("seat map: all passed\n");
     return failures != 0;

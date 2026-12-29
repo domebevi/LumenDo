@@ -1,13 +1,15 @@
-// LumenDo: a controller in the built-in controls' seat. Holds an external controller for itself (EVIOCGRAB) and plays its
-// input on the built-in controls' own device, so every emulator keeps the settings it has for them.
+// LumenDo: external controllers as Players 1 to 4. Holds each one for itself (EVIOCGRAB) and plays its input elsewhere, so
+// every emulator keeps the settings it has for each player whatever controller is connected: Player 1's on the built-in
+// controls' own device, the others' on controllers it makes (uinput).
 //
 // Started as root by LumenDo: seat <LumenDo's pid> <folder>. It runs while the folder's "on" file is there and LumenDo
-// lives, and says what it does in its "state" file. Nothing on the device is changed: when it ends, however it ends, the
-// kernel lets go of the controller.
+// lives, and says who plays in its "state" file. Nothing on the device is changed: when it ends, however it ends, the
+// kernel lets go of the controllers and takes the made ones away.
 #include "seat_map.h"
 
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/uinput.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -20,8 +22,9 @@
 #include <time.h>
 #include <unistd.h>
 
-#define TICK_MS 500
-#define IDLE_WAIT_TICKS 6
+#define TICK_MS 250
+// a button held as its controller comes is waited for this long
+#define HELD_WAIT_TICKS 12
 #define WORD (8 * sizeof(unsigned long))
 
 static char folder[256];
@@ -29,7 +32,6 @@ static char owner_start[64];
 static int owner;
 static int slot_of_stat = 22;
 
-static struct seat seat;
 static struct out outs[KEY_CNT + ROLES];
 
 static bool read_file(const char *path, char *into, size_t size) {
@@ -65,10 +67,9 @@ static bool wanted(void) {
     return start_time(owner, started, sizeof(started)) && !strcmp(started, owner_start);
 }
 
-static void say(const char *state, const char *detail) {
-    static char last[256];
-    char text[256], path[300], temp[300];
-    snprintf(text, sizeof(text), "%s\t%s\n", state, detail);
+static void say(const char *text) {
+    static char last[2048] = "-";
+    char path[300], temp[300];
     if (!strcmp(text, last)) return;
     snprintf(last, sizeof(last), "%s", text);
     snprintf(path, sizeof(path), "%s/state", folder);
@@ -119,7 +120,7 @@ static bool read_layout(const struct pad_entry *pad, struct layout *layout) {
     return false;
 }
 
-// False when the built-in controls' device is gone (switched to another mode).
+// False when the device is gone.
 static bool send(int fd, const struct out *out, int count) {
     struct input_event events[KEY_CNT + ROLES + 1];
     memset(events, 0, sizeof(events[0]) * (size_t)(count + 1));
@@ -140,135 +141,291 @@ static bool nothing_held(int fd) {
     return true;
 }
 
-// The controller as it is now, after the kernel dropped events.
-static void resync(int from, int to) {
+// A controller playing, by player. Player 1 plays on the built-in controls, the others on controllers of the seat's own.
+struct player {
+    bool taken;
+    int from;
+    int event;
+    char name[128];
+    struct seat seat;
+    bool dropped;
+    int count;
+    struct out out[4 * 64];
+};
+
+static struct player players[PLAYERS];
+static int to[PLAYERS] = {-1, -1, -1, -1};
+static int builtin_event = -1;
+static struct caps dst;
+static struct layout dst_layout;
+
+// The controller as it is now: after the kernel dropped events, and in another player's place.
+static void resync(int index) {
+    struct player *player = &players[index];
     unsigned long keys[KEY_CNT / WORD + 1] = {0};
     struct out out[4];
-    send(to, outs, seat_release(&seat, outs));
-    if (ioctl(from, EVIOCGKEY(sizeof(keys)), keys) >= 0) {
+    send(to[index], outs, seat_release(&player->seat, outs));
+    if (ioctl(player->from, EVIOCGKEY(sizeof(keys)), keys) >= 0) {
         for (int i = 0; i < KEY_CNT; i++) {
             if (!bit(keys, i)) continue;
-            int count = seat_event(&seat, EV_KEY, i, 1, out);
-            if (count) send(to, out, count);
+            int count = seat_event(&player->seat, EV_KEY, i, 1, out);
+            if (count) send(to[index], out, count);
         }
     }
     for (int i = 0; i < ABS_CNT; i++) {
         struct input_absinfo info;
-        if (!seat.src.abs[i] || ioctl(from, EVIOCGABS(i), &info)) continue;
-        int count = seat_event(&seat, EV_ABS, i, info.value, out);
-        if (count) send(to, out, count);
+        if (!player->seat.src.abs[i] || ioctl(player->from, EVIOCGABS(i), &info)) continue;
+        int count = seat_event(&player->seat, EV_ABS, i, info.value, out);
+        if (count) send(to[index], out, count);
     }
 }
 
-// Plays [from] on [to] until it goes away or the seat is no longer wanted.
-static void play(int from, int to) {
+static void leave(int index) {
+    if (!players[index].taken) return;
+    send(to[index], outs, seat_release(&players[index].seat, outs));
+    close(players[index].from);
+    players[index].taken = false;
+}
+
+// Plays what [index]'s controller has sent; false when the player's own device is gone.
+static bool play(int index) {
+    struct player *player = &players[index];
     struct input_event in[64];
-    struct out out[4 * 64];
-    int count = 0;
-    bool dropped = false;
-    for (;;) {
-        struct pollfd wait = {.fd = from, .events = POLLIN};
-        int ready = poll(&wait, 1, TICK_MS);
-        if (ready < 0 && errno != EINTR) break;
-        if (ready <= 0) {
-            if (!wanted()) break;
-            continue;
-        }
-        ssize_t got = read(from, in, sizeof(in));
-        if (got < 0 && (errno == EINTR || errno == EAGAIN)) continue;
-        if (got < (ssize_t)sizeof(in[0])) break;
-        for (int i = 0; i < (int)(got / (ssize_t)sizeof(in[0])); i++) {
-            if (in[i].type == EV_SYN && in[i].code == SYN_DROPPED) {
-                dropped = true;
-                count = 0;
-            } else if (in[i].type == EV_SYN && in[i].code == SYN_REPORT) {
-                if (dropped) resync(from, to);
-                else if (count && !send(to, out, count)) return;
-                dropped = false;
-                count = 0;
-            } else if (!dropped && count <= (int)(sizeof(out) / sizeof(out[0])) - 4) {
-                count += seat_event(&seat, in[i].type, in[i].code, in[i].value, out + count);
-            }
-        }
-        // a stick that never rests keeps the wait from ever running out
-        static time_t checked;
-        struct timespec now;
-        clock_gettime(CLOCK_MONOTONIC, &now);
-        if (now.tv_sec != checked) {
-            checked = now.tv_sec;
-            if (!wanted()) break;
+    ssize_t got = read(player->from, in, sizeof(in));
+    if (got < 0 && (errno == EINTR || errno == EAGAIN)) return true;
+    if (got < (ssize_t)sizeof(in[0])) {
+        leave(index);
+        return true;
+    }
+    for (int i = 0; i < (int)(got / (ssize_t)sizeof(in[0])); i++) {
+        if (in[i].type == EV_SYN && in[i].code == SYN_DROPPED) {
+            player->dropped = true;
+            player->count = 0;
+        } else if (in[i].type == EV_SYN && in[i].code == SYN_REPORT) {
+            bool sent = true;
+            if (player->dropped) resync(index);
+            else if (player->count) sent = send(to[index], player->out, player->count);
+            player->dropped = false;
+            player->count = 0;
+            if (!sent) return false;
+        } else if (!player->dropped && player->count <= (int)(sizeof(player->out) / sizeof(player->out[0])) - 4) {
+            player->count += seat_event(&player->seat, in[i].type, in[i].code, in[i].value, player->out + player->count);
         }
     }
-    send(to, outs, seat_release(&seat, outs));
+    return true;
 }
 
-// Seats [pad]; false when it can't be, so it is left alone from now on.
-static bool take(const struct pad_entry *pads, int count, int pad, int builtin) {
-    static struct caps src, dst;
-    static struct layout src_layout, dst_layout;
+// A controller of the seat's own, like the built-in controls but for its name, so that emulators tell the players apart.
+// It stays until the seat ends: one that sleeps or reconnects never changes the players' order.
+static bool make_player(int index, const struct pad_entry *builtin) {
+    if (to[index] >= 0) return true;
+    int fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return false;
+    struct uinput_setup setup;
+    memset(&setup, 0, sizeof(setup));
+    setup.id.bustype = BUS_USB;
+    // AYN's own ids: its firmware shows any other controller again under them and takes the first away
+    setup.id.vendor = (unsigned short)builtin->vendor;
+    setup.id.product = (unsigned short)builtin->product;
+    setup.id.version = (unsigned short)builtin->version;
+    snprintf(setup.name, sizeof(setup.name), PLAYER_NAME "%d", index + 1);
+    bool made = !ioctl(fd, UI_SET_EVBIT, EV_KEY) && !ioctl(fd, UI_SET_EVBIT, EV_ABS);
+    for (int i = 0; made && i < KEY_CNT; i++) {
+        if (dst.key[i]) made = !ioctl(fd, UI_SET_KEYBIT, i);
+    }
+    for (int i = 0; made && i < ABS_CNT; i++) {
+        struct uinput_abs_setup axis;
+        memset(&axis, 0, sizeof(axis));
+        if (!dst.abs[i] || ioctl(to[0], EVIOCGABS(i), &axis.absinfo)) continue;
+        axis.code = (unsigned short)i;
+        axis.absinfo.value = 0;
+        made = !ioctl(fd, UI_ABS_SETUP, &axis);
+    }
+    made = made && !ioctl(fd, UI_DEV_SETUP, &setup) && !ioctl(fd, UI_DEV_CREATE);
+    if (!made) {
+        int why = errno;
+        close(fd);
+        errno = why;
+        return false;
+    }
+    to[index] = fd;
+    return true;
+}
+
+// Everything let go: the seat ends, or the built-in controls' device went (switched to another mode).
+static void leave_all(void) {
+    for (int i = 0; i < PLAYERS; i++) {
+        leave(i);
+        if (to[i] >= 0) close(to[i]);
+        to[i] = -1;
+    }
+    builtin_event = -1;
+}
+
+enum taken { TAKEN, LATER, UNKNOWN, FAILED };
+
+// Makes [pad] a player. LATER: a button is held, which would stay down for Android.
+static enum taken take(const struct pad_entry *pads, int count, int pad, int builtin, int index, bool may_wait) {
+    static struct caps src;
+    static struct layout src_layout, shown_layout;
+    struct player *player = &players[index];
     char path[64];
-    bool seated = false;
     snprintf(path, sizeof(path), "/dev/input/event%d", pads[pad].event);
-    int from = open(path, O_RDONLY | O_CLOEXEC);
-    snprintf(path, sizeof(path), "/dev/input/event%d", pads[builtin].event);
-    int to = open(path, O_RDWR | O_CLOEXEC);
-    if (from < 0 || to < 0) {
-        say("error", strerror(errno));
-        goto done;
-    }
+    int from = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (from < 0) return FAILED;
+    enum taken result = UNKNOWN;
     read_caps(from, &src);
-    read_caps(to, &dst);
-    if (!read_layout(&pads[pads_real(pads, count, pad)], &src_layout) || !read_layout(&pads[builtin], &dst_layout) ||
-        !seat_build(&seat, &src, &src_layout, &dst, &dst_layout)) {
-        say("unknown", pads[pad].name);
-        goto done;
+    const struct pad_entry *real = &pads[pads_real(pads, count, pad)];
+    if (!read_layout(real, &src_layout) || !read_layout(&pads[pad], &shown_layout) ||
+        !seat_build(&player->seat, &src, &src_layout, &shown_layout, real->vendor == NINTENDO_VENDOR, &dst, &dst_layout)) goto refuse;
+    if (may_wait && !nothing_held(from)) {
+        result = LATER;
+        goto refuse;
     }
-    // a button held as the controller is taken would stay down for Android
-    for (int i = 0; i < IDLE_WAIT_TICKS * 10 && !nothing_held(from); i++) usleep(TICK_MS * 100);
-    if (ioctl(from, EVIOCGRAB, 1)) {
-        say("error", strerror(errno));
-        goto done;
+    result = FAILED;
+    if (!make_player(index, &pads[builtin]) || ioctl(from, EVIOCGRAB, 1)) goto refuse;
+    player->taken = true;
+    player->from = from;
+    player->event = pads[pad].event;
+    player->dropped = false;
+    player->count = 0;
+    snprintf(player->name, sizeof(player->name), "%s", pads[pad].name);
+    return TAKEN;
+refuse:;
+    int why = errno;
+    close(from);
+    errno = why;
+    return result;
+}
+
+static bool open_builtin(const struct pad_entry *pad) {
+    char path[64];
+    snprintf(path, sizeof(path), "/dev/input/event%d", pad->event);
+    to[0] = open(path, O_RDWR | O_CLOEXEC);
+    if (to[0] < 0) return false;
+    read_caps(to[0], &dst);
+    builtin_event = pad->event;
+    return read_layout(pad, &dst_layout);
+}
+
+// The player new controllers start from, as the "on" file says: 2 leaves the built-in controls to Player 1 alone.
+static int first_player(void) {
+    char path[300], text[16];
+    snprintf(path, sizeof(path), "%s/on", folder);
+    return read_file(path, text, sizeof(text)) && text[0] == '2' ? 1 : 0;
+}
+
+// LumenDo asks for two players to change places: "<player> <player>" in the "move" file.
+static void move_players(const struct pad_entry *builtin) {
+    static struct player other;
+    char path[300], text[32];
+    int a, b;
+    snprintf(path, sizeof(path), "%s/move", folder);
+    if (!read_file(path, text, sizeof(text))) return;
+    unlink(path);
+    if (sscanf(text, "%d %d", &a, &b) != 2 || a < 1 || b < 1 || a > PLAYERS || b > PLAYERS || a == b) return;
+    a--;
+    b--;
+    if ((players[a].taken && !make_player(b, builtin)) || (players[b].taken && !make_player(a, builtin))) return;
+    if (players[a].taken) send(to[a], outs, seat_release(&players[a].seat, outs));
+    if (players[b].taken) send(to[b], outs, seat_release(&players[b].seat, outs));
+    other = players[a];
+    players[a] = players[b];
+    players[b] = other;
+    if (players[a].taken) resync(a);
+    if (players[b].taken) resync(b);
+}
+
+// Looks at which controllers there are, seats the new ones and says who plays.
+static void look(void) {
+    static char text[65536], state[2048];
+    static struct pad_entry pads[64];
+    // controllers that can't play, by event number: not tried again while they stay
+    static bool refused[1024];
+    static unsigned char waited[1024];
+    bool present[64], skip[64], still[1024] = {false};
+    const char *error = "";
+    int count = read_file("/proc/bus/input/devices", text, sizeof(text)) ? pads_parse(pads, 64, text) : 0;
+    for (int i = 0; i < count; i++) {
+        char path[64];
+        snprintf(path, sizeof(path), "/dev/input/event%d", pads[i].event);
+        present[i] = pads[i].event >= 0 && pads[i].event < 1024 && !access(path, F_OK);
+        skip[i] = false;
+        if (!present[i]) continue;
+        still[pads[i].event] = true;
+        skip[i] = refused[pads[i].event];
+        for (int p = 0; p < PLAYERS; p++) skip[i] |= players[p].taken && players[p].event == pads[i].event;
     }
-    seated = true;
-    say("seated", pads[pad].name);
-    play(from, to);
-done:
-    if (from >= 0) close(from);
-    if (to >= 0) close(to);
-    return seated;
+    for (int i = 0; i < 1024; i++) {
+        refused[i] = refused[i] && still[i];
+        if (!still[i]) waited[i] = 0;
+    }
+    int builtin = pads_builtin(pads, count, present);
+    if (builtin_event >= 0 && (builtin < 0 || pads[builtin].event != builtin_event)) leave_all();
+    if (builtin < 0) {
+        error = "no built-in controls";
+    } else if (builtin_event < 0 && !open_builtin(&pads[builtin])) {
+        error = strerror(errno);
+        leave_all();
+        builtin = -1;
+    }
+    if (builtin >= 0) move_players(&pads[builtin]);
+    int pad;
+    while (builtin >= 0 && (pad = pads_external(pads, count, present, builtin, skip)) >= 0) {
+        int event = pads[pad].event;
+        bool taken[PLAYERS];
+        for (int p = 0; p < PLAYERS; p++) taken[p] = players[p].taken;
+        int index = player_free(taken, first_player());
+        if (index < 0) break;
+        skip[pad] = true;
+        enum taken result = take(pads, count, pad, builtin, index, waited[event] < HELD_WAIT_TICKS);
+        if (result == LATER) waited[event]++;
+        if (result == FAILED) error = strerror(errno);
+        if (result == UNKNOWN) refused[event] = true;
+    }
+    int at = snprintf(state, sizeof(state), "error\t%s\n", error);
+    for (int p = 0; p < PLAYERS; p++) {
+        if (players[p].taken) at += snprintf(state + at, sizeof(state) - (size_t)at, "player\t%d\t%s\n", p + 1, players[p].name);
+    }
+    for (int i = 0; i < count && at < (int)sizeof(state) - 160; i++) {
+        if (present[i] && refused[pads[i].event]) at += snprintf(state + at, sizeof(state) - (size_t)at, "unknown\t%s\n", pads[i].name);
+    }
+    say(state);
+}
+
+static long long now_ms(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return now.tv_sec * 1000LL + now.tv_nsec / 1000000;
 }
 
 static void run(void) {
-    static char text[65536];
-    static struct pad_entry pads[64];
-    // controllers that couldn't be seated, by event number: not tried again while they stay
-    static bool refused[1024];
-    while (wanted()) {
-        bool present[64], skip[64];
-        int count = read_file("/proc/bus/input/devices", text, sizeof(text)) ? pads_parse(pads, 64, text) : 0;
-        bool still[1024] = {false};
-        for (int i = 0; i < count; i++) {
-            char path[64];
-            snprintf(path, sizeof(path), "/dev/input/event%d", pads[i].event);
-            present[i] = pads[i].event >= 0 && pads[i].event < 1024 && !access(path, F_OK);
-            skip[i] = present[i] && refused[pads[i].event];
-            if (skip[i]) still[pads[i].event] = true;
+    long long next = 0;
+    for (;;) {
+        // a stick that never rests keeps the wait from ever running out, so the time is asked for
+        long long left = next - now_ms();
+        if (left <= 0) {
+            if (!wanted()) break;
+            look();
+            next = now_ms() + TICK_MS;
+            left = TICK_MS;
         }
-        memcpy(refused, still, sizeof(refused));
-        int builtin = pads_builtin(pads, count, present);
-        int pad = builtin < 0 ? -1 : pads_external(pads, count, present, builtin, skip);
-        if (pad >= 0) {
-            if (!take(pads, count, pad, builtin)) refused[pads[pad].event] = true;
-            usleep(100 * 1000);
-            continue;
+        struct pollfd waits[PLAYERS];
+        for (int p = 0; p < PLAYERS; p++) {
+            waits[p].fd = players[p].taken ? players[p].from : -1;
+            waits[p].events = POLLIN;
+            waits[p].revents = 0;
         }
-        bool any_refused = false;
-        for (int i = 0; i < count; i++) any_refused |= skip[i];
-        if (builtin < 0) say("error", "no built-in controls");
-        else if (!any_refused) say("waiting", "");
-        usleep(TICK_MS * 1000);
+        if (poll(waits, PLAYERS, (int)left) <= 0) continue;
+        for (int p = 0; p < PLAYERS; p++) {
+            if (waits[p].revents && !play(p)) {
+                leave_all();
+                break;
+            }
+        }
     }
-    say("off", "");
+    leave_all();
+    say("");
 }
 
 int main(int argc, char **argv) {

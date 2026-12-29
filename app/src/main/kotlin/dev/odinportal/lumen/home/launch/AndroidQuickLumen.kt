@@ -146,7 +146,10 @@ internal class AndroidQuickLumen(
     override fun setControllerSeat(on: Boolean) {
         seat?.setEnabled(on)
     }
-    override fun controllerSeatState(): SeatState = seat?.state ?: SeatState.Idle
+    override fun controllerSeatState(): SeatState? = seat?.takeIf { it.active }?.state
+    override fun moveController(from: Int, to: Int) {
+        seat?.move(from, to)
+    }
 
     override fun perfOverlay(): Int = settings.perfOverlay
     override fun setPerfOverlay(level: Int) = update { it.copy(perfOverlay = level.coerceIn(0, 4)) }
