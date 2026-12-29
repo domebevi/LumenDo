@@ -239,9 +239,7 @@ class SteamAccountUiTest {
     fun emptyGameNativeTabShowsTheSteamCodeAndOffersTheSyncFolder() {
         start(games = listOf(fakeGame(1)))
         shell.folderPicker.result = "content://tree/gamenative"
-        // tabs: GameNative, All, Android
-        press(InputAction.PREV_TAB)
-
+        // tabs: GameNative (the home opens on it), All, Android
         compose.onNodeWithText("Add your Steam games").assertExists()
         assertEquals(1, shell.steam.qrStarts)
         compose.onNodeWithTag(HomeKeys.EMPTY_ACTION).assertIsFocused()

@@ -86,6 +86,8 @@ class RetroTitleAndSystemIconTest {
     private fun start(game: GameEntry): ShellController {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope = it }
         val shell = FakeShell(games = listOf(game), scope = scope)
+        // All first: Android's tab, which the home would open on, has no game here
+        shell.preferences.setTabOrder(listOf("ALL", "ANDROID", "EMULATION"))
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
         compose.waitForIdle()
@@ -122,9 +124,6 @@ class RetroTitleAndSystemIconTest {
     @Test
     fun aLongRomNameFitsTwoLinesInCollectionAndOnTheGamePage() {
         val controller = start(rom("Pokémon Mystery Dungeon: Explorers of Sky", system = "gba"))
-        val seen = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes()
-            .mapNotNull { n -> n.config.firstOrNull { it.key.name in setOf("TestTag", "Text") }?.value?.toString() }
-        assertTrue("DEBUG $seen", seen.any { it == LIBRARY_NAME_TAG })
         val library = layout(LIBRARY_NAME_TAG)
         assertEquals(PixelifySans, library.layoutInput.style.fontFamily)
         assertFalse(library.hasVisualOverflow)

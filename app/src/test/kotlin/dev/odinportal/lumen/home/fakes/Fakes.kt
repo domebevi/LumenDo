@@ -753,6 +753,7 @@ class FakeShell(
     /** Every play session as the session tracker gives it (the open ones until the time asked). */
     sessions: suspend (Long) -> List<dev.odinportal.lumen.core.session.PlaySession> = { emptyList() },
     val retro: dev.odinportal.lumen.core.retro.RetroAchievements = dev.odinportal.lumen.core.retro.NoRetroAchievements,
+    val emulatorLogins: dev.odinportal.lumen.core.retro.EmulatorLogins = dev.odinportal.lumen.core.retro.NoEmulatorLogins,
     val gameNativeCompat: FakeGameNativeCompat = FakeGameNativeCompat(),
     val pcHosts: dev.odinportal.lumen.core.pchost.PcHosts = dev.odinportal.lumen.core.pchost.NoPcHosts,
     val gameNativeDetection: dev.odinportal.lumen.home.shell.GameNativeDetection = dev.odinportal.lumen.home.shell.NoGameNativeDetection,
@@ -807,6 +808,7 @@ class FakeShell(
         parentalPin = parentalPin,
         sessions = sessions,
         retro = retro,
+        emulatorLogins = emulatorLogins,
         gameNativeCompat = gameNativeCompat,
         pcHosts = pcHosts,
         gameNativeDetection = gameNativeDetection,
