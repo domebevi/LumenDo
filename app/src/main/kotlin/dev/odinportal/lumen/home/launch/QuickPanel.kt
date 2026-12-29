@@ -233,6 +233,9 @@ interface QuickLumen {
     /** The controllers of two players change places. */
     fun moveController(from: Int, to: Int) = Unit
 
+    /** A and B of a player's controller change places in this emulator, or go back. */
+    fun swapAb(player: Int) = Unit
+
     /** A tuning row changed: a profile in force follows it. */
     fun tuningChanged(current: TuningProfile) = Unit
 
@@ -832,9 +835,11 @@ class QuickPanelState(
                 lumen.setControllerSeat(controllerSeat != true)
                 readLumen()
             }
-            // the first player's place, wherever it is now
             QuickItem.PLAYER_1, QuickItem.PLAYER_2, QuickItem.PLAYER_3, QuickItem.PLAYER_4 ->
-                if (item != QuickItem.PLAYER_1) movePlayer(PLAYER_ROWS.indexOf(item) + 1, 1)
+                if (PLAYER_ROWS.indexOf(item) + 1 in seatState?.players.orEmpty()) {
+                    lumen.swapAb(PLAYER_ROWS.indexOf(item) + 1)
+                    refreshSeat()
+                }
             QuickItem.SWITCH_GAME -> switchTargets.getOrNull(switchIndex)?.let { actions.switchTo(it.gameId) }
             QuickItem.BRIGHTNESS -> if (!canSetBrightness && controls.openBrightnessAccess()) actions.close()
             QuickItem.AUTO_BRIGHTNESS -> if (canSetBrightness) {

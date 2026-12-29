@@ -58,6 +58,9 @@ static void sony_pad(void) {
     CHECK("its right stick is the built-in one", seat_event(&seat, EV_ABS, ABS_RX, 255, out) == 1 && out[0].code == ABS_Z && out[0].value == 32767);
     CHECK("a centred stick is centred", seat_event(&seat, EV_ABS, ABS_X, 128, out) == 1 && out[0].value > -200 && out[0].value < 200);
     CHECK("L2 is the left trigger", seat_event(&seat, EV_ABS, ABS_Z, 255, out) == 1 && out[0].code == ABS_BRAKE && out[0].value == 1023);
+    CHECK("the button that comes with a moving trigger leaves its travel alone",
+          seat_event(&seat, EV_KEY, BTN_TL2, 1, out) == 1 && out[0].code == BTN_TL2);
+    CHECK("one that has not moved yet is pulled by its button", seat_event(&seat, EV_KEY, BTN_TR2, 1, out) == 2 && out[1].code == ABS_GAS);
     CHECK("out of range stays in it", seat_event(&seat, EV_ABS, ABS_X, 999, out) == 1 && out[0].value == 32767);
     CHECK("a key's repeat is the kernel's", seat_event(&seat, EV_KEY, 304, 2, out) == 0);
     int count = seat_release(&seat, out);
@@ -116,7 +119,19 @@ static void switch_pro(void) {
     for (int i = 0; i < 4; i++) {
         CHECK("its buttons play by place", seat_event(&seat, EV_KEY, places[i][0], 1, out) == 1 && out[0].code == places[i][1]);
     }
-    CHECK("its triggers too", seat_event(&seat, EV_ABS, ABS_GAS, 1023, out) == 1 && out[0].code == ABS_GAS);
+    seat_swap_ab(&seat, true);
+    seat_swap_ab(&seat, true);
+    CHECK("A and B swapped on request", seat_event(&seat, EV_KEY, 305, 1, out) == 1 && out[0].code == 305);
+    CHECK("X and Y left alone", seat_event(&seat, EV_KEY, 308, 1, out) == 1 && out[0].code == 308);
+    seat_swap_ab(&seat, false);
+    CHECK("and back", seat_event(&seat, EV_KEY, 305, 1, out) == 1 && out[0].code == 304);
+    CHECK("by its whole name", names_have("Pad\nPro Controller\n", "Pro Controller") && names_have("Pad", "Pad") &&
+          !names_have("Pro Controller 2\n", "Pro Controller") && !names_have("", "Pad"));
+    CHECK("ZL is a button: it pulls the trigger",
+          seat_event(&seat, EV_KEY, BTN_TL2, 1, out) == 2 && out[0].code == BTN_TL2 && out[1].code == ABS_BRAKE && out[1].value == 1023);
+    CHECK("and lets it go", seat_event(&seat, EV_KEY, BTN_TL2, 0, out) == 2 && out[1].code == ABS_BRAKE && out[1].value == 0);
+    CHECK("sent on the axis, as little as it may be, it is all the way too",
+          seat_event(&seat, EV_ABS, ABS_GAS, 1, out) == 1 && out[0].code == ABS_GAS && out[0].value == 1023);
 }
 
 static void switch_pro_unmoved(void) {

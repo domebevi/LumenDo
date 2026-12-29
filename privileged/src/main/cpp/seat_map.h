@@ -46,6 +46,12 @@ struct seat {
     int src_trigger_key[2];
     int dst_trigger_key[2];
     int src_dpad[4]; // up, down, left, right
+    // its triggers are only buttons, whatever axes it claims
+    bool digital_triggers;
+    // each trigger's axis has moved: until then the button pulls it
+    bool trigger_moved[2];
+    int src_ab[2];
+    bool ab_swapped;
     struct caps src;
     struct caps dst;
 };
@@ -90,8 +96,14 @@ bool seat_build(struct seat *seat, const struct caps *src, const struct layout *
                 bool nintendo,
                 const struct caps *dst, const struct layout *dst_layout);
 
+// A and B change places, or go back.
+void seat_swap_ab(struct seat *seat, bool on);
+
+// Whether [name] is one of [lines].
+bool names_have(const char *lines, const char *name);
+
 // What the built-in controls send for a source event, into [out] (room for 4); returns how many.
-int seat_event(const struct seat *seat, int type, int code, int value, struct out *out);
+int seat_event(struct seat *seat, int type, int code, int value, struct out *out);
 
 // Everything at rest, into [out] (room for KEY_CNT + ROLES); returns how many.
 int seat_release(const struct seat *seat, struct out *out);
