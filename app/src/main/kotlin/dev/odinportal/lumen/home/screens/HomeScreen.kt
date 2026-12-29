@@ -59,6 +59,11 @@ import dev.odinportal.lumen.home.ui.panelBlurSource
 import dev.odinportal.lumen.home.ui.TopBar
 import dev.odinportal.lumen.home.ui.label
 import kotlinx.coroutines.flow.first
+import dev.odinportal.lumen.home.shell.askMediaDownloads
+import dev.odinportal.lumen.home.shell.pickDroidDeckFolder
+import dev.odinportal.lumen.home.shell.pickGameNativeFolder
+import dev.odinportal.lumen.home.shell.pickRomsFolder
+import dev.odinportal.lumen.home.shell.refreshMetadata
 
 object HomeKeys {
 

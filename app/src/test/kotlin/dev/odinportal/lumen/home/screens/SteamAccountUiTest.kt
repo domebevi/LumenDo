@@ -33,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import dev.odinportal.lumen.home.shell.signOutOfSteam
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w832dp-h468dp-land-xhdpi")

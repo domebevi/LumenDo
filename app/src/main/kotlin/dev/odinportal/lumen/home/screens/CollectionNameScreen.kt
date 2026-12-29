@@ -30,6 +30,7 @@ import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.TextEntryField
 import dev.odinportal.lumen.home.ui.rememberTextEntry
+import dev.odinportal.lumen.home.shell.setPlatform
 
 /**
  * A collection's name, typed on the system keyboard as a profile's name is: the keyboard comes up with the screen, its

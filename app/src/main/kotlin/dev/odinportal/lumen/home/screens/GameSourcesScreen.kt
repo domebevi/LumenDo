@@ -60,6 +60,15 @@ import dev.odinportal.lumen.home.ui.rememberGlideHighlight
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.LumenIcon
 import dev.odinportal.lumen.home.ui.LumenIconImage
+import dev.odinportal.lumen.home.shell.clearDroidDeckFolder
+import dev.odinportal.lumen.home.shell.clearGameNativeFolder
+import dev.odinportal.lumen.home.shell.clearLibraryFolder
+import dev.odinportal.lumen.home.shell.clearRomsFolder
+import dev.odinportal.lumen.home.shell.pickDroidDeckFolder
+import dev.odinportal.lumen.home.shell.pickGameNativeFolder
+import dev.odinportal.lumen.home.shell.pickLibraryFolder
+import dev.odinportal.lumen.home.shell.pickRomsFolder
+import dev.odinportal.lumen.home.shell.setUpLibraryFolder
 
 object GameSourcesKeys {
     const val ACCESS = "access"

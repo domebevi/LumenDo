@@ -19,6 +19,17 @@ import dev.odinportal.lumen.home.ui.SettingsItem
 import dev.odinportal.lumen.home.ui.SettingsScreenFrame
 import dev.odinportal.lumen.home.ui.isFocusable
 import dev.odinportal.lumen.home.ui.rememberSettingsRowSteps
+import dev.odinportal.lumen.home.shell.choosePlatformLogo
+import dev.odinportal.lumen.home.shell.clearPlatformFolder
+import dev.odinportal.lumen.home.shell.clearPlatformSavesFolder
+import dev.odinportal.lumen.home.shell.getPlatformSaves
+import dev.odinportal.lumen.home.shell.pickPlatformFolder
+import dev.odinportal.lumen.home.shell.pickPlatformSavesFolder
+import dev.odinportal.lumen.home.shell.removePlatformLogo
+import dev.odinportal.lumen.home.shell.romMPlatformLogo
+import dev.odinportal.lumen.home.shell.sendPlatformSaves
+import dev.odinportal.lumen.home.shell.setSaveSync
+import dev.odinportal.lumen.home.shell.setSystemEmulator
 
 /**
  * LumenDo (user, 2026-12-20): Settings > Platforms, one page per platform with its games folder, its emulator, its

@@ -79,6 +79,7 @@ import dev.odinportal.lumen.home.ui.SeleneTile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import dev.odinportal.lumen.home.theme.LumenShapes
+import dev.odinportal.lumen.home.shell.pickWallpapersFolder
 
 /**
  * Selene's look picker (`ProfileSteps` ThemeStep then BackgroundStep), from the menu's Theme and Settings > Theme.

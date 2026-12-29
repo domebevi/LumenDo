@@ -14,6 +14,11 @@ import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.ui.SettingsItem
 import kotlinx.coroutines.launch
+import dev.odinportal.lumen.home.shell.reloadSteamGames
+import dev.odinportal.lumen.home.shell.setArtServer
+import dev.odinportal.lumen.home.shell.setSteamGridDbKey
+import dev.odinportal.lumen.home.shell.signOutOfRetroAchievements
+import dev.odinportal.lumen.home.shell.signOutOfSteam
 
 /** LumenDo: Settings > Connections, each account and server in the Game sources panel (user, 2026-12-17). */
 object ConnectionKeys {

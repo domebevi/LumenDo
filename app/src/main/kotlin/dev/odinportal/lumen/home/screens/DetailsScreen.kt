@@ -89,6 +89,7 @@ import dev.odinportal.lumen.home.ui.StatusChip
 import dev.odinportal.lumen.home.ui.label
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import dev.odinportal.lumen.home.shell.refreshMetadata
 
 object DetailsKeys {
     const val PLAY = "details:play"

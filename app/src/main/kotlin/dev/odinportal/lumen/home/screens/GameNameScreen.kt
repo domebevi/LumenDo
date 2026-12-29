@@ -28,6 +28,7 @@ import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.TextEntryField
 import dev.odinportal.lumen.home.ui.rememberTextEntry
+import dev.odinportal.lumen.home.shell.renameGame
 
 /**
  * A game's own name, typed on the system keyboard as a collection's is: the keyboard comes up with the screen, its Done

@@ -146,7 +146,7 @@ class GameNativeDetectionShellTest {
         assertEquals("Needs accessibility service", controller.notice?.body)
         // the next notice waits for this one to go
         controller.dismissNotice()
-        idle(ShellController.NOTICE_GAP_MILLIS)
+        idle(ShellNotices.NOTICE_GAP_MILLIS)
 
         detection.can = true
         controller.rescanGameNative()
@@ -156,7 +156,7 @@ class GameNativeDetectionShellTest {
         assertEquals("GameNative", controller.notice?.title)
         assertEquals("3 games installed", controller.notice?.body)
         controller.dismissNotice()
-        idle(ShellController.NOTICE_GAP_MILLIS)
+        idle(ShellNotices.NOTICE_GAP_MILLIS)
 
         controller.rescanGameNative()
         idle()

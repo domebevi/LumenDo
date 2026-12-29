@@ -60,6 +60,7 @@ import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.lumenGlassPanel
 import kotlinx.coroutines.delay
+import dev.odinportal.lumen.home.shell.checkForUpdates
 
 /** One icon in Selene's menu: its mark, its name (and a quieter second line), what A does. */
 class MenuItem(

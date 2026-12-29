@@ -47,6 +47,7 @@ import dev.odinportal.lumen.home.ui.glideHost
 import dev.odinportal.lumen.home.ui.glideTarget
 import dev.odinportal.lumen.home.ui.rememberGlideHighlight
 import kotlinx.coroutines.launch
+import dev.odinportal.lumen.home.shell.useProviderArt
 
 private sealed interface ArtChoicesLoad {
     data object Loading : ArtChoicesLoad

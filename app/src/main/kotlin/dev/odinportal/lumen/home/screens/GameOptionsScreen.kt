@@ -83,6 +83,19 @@ import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.LumenEasing
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.LText
+import dev.odinportal.lumen.home.shell.chooseGameArt
+import dev.odinportal.lumen.home.shell.nextProviderArt
+import dev.odinportal.lumen.home.shell.removeFromLibrary
+import dev.odinportal.lumen.home.shell.runnerCopy
+import dev.odinportal.lumen.home.shell.setFavourite
+import dev.odinportal.lumen.home.shell.setGameEmulator
+import dev.odinportal.lumen.home.shell.setGameRunner
+import dev.odinportal.lumen.home.shell.setHidden
+import dev.odinportal.lumen.home.shell.setPlatform
+import dev.odinportal.lumen.home.shell.setShownOnHome
+import dev.odinportal.lumen.home.shell.unpinAppFromHome
+import dev.odinportal.lumen.home.shell.useAutomaticArt
+import dev.odinportal.lumen.home.shell.useGameEmulatorForSystem
 
 private class GameOption(
     val label: String,

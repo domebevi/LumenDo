@@ -57,24 +57,24 @@ class NotificationSettingsTest {
     fun noticesStayForTheChosenNotificationTime() = runTest {
         val (shell, controller) = shell()
         controller.showNotice("Settings backed up", "", NoticeKind.DONE)
-        advance(ShellController.NOTICE_MILLIS - 1)
+        advance(ShellNotices.NOTICE_MILLIS - 1)
         assertNotNull(controller.notice)
         advance(1)
         assertNull(controller.notice)
-        advance(ShellController.NOTICE_GAP_MILLIS)
+        advance(ShellNotices.NOTICE_GAP_MILLIS)
 
         // Short still keeps a notice up at least 3.5 s (user, 2026-12-07: some went too fast)
         shell.notify { it.copy(time = NoticeTime.SHORT) }
         controller.showNotice("Settings backed up", "", NoticeKind.DONE)
-        advance(ShellController.NOTICE_MIN_MILLIS - 1)
+        advance(ShellNotices.NOTICE_MIN_MILLIS - 1)
         assertNotNull("Short never goes under the minimum", controller.notice)
         advance(1)
         assertNull(controller.notice)
-        advance(ShellController.NOTICE_GAP_MILLIS)
+        advance(ShellNotices.NOTICE_GAP_MILLIS)
 
         shell.notify { it.copy(time = NoticeTime.LONG) }
         controller.showNotice("Settings backed up", "", NoticeKind.DONE)
-        advance(ShellController.NOTICE_MILLIS * 2 - 1)
+        advance(ShellNotices.NOTICE_MILLIS * 2 - 1)
         assertNotNull(controller.notice)
         advance(1)
         assertNull(controller.notice)
@@ -94,7 +94,7 @@ class NotificationSettingsTest {
         runCurrent()
         assertEquals("g1", controller.sessionCard?.gameId)
         assertEquals(listOf(UiSound.NOTIFY), shell.takePlayed())
-        advance(ShellController.SESSION_CARD_MILLIS / 2)
+        advance(SESSION_CARD_MILLIS / 2)
         assertNull(controller.sessionCard)
     }
 

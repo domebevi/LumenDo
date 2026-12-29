@@ -73,6 +73,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import dev.odinportal.lumen.home.theme.LumenShapes
+import dev.odinportal.lumen.home.shell.addAppAsGame
+import dev.odinportal.lumen.home.shell.pinAppToHome
+import dev.odinportal.lumen.home.shell.unpinAppFromHome
 
 /**
  * Every app on the device, from the menu's Apps, as a console's All apps page (user, 2026-12-05), with no header (user, 2026-12-07):

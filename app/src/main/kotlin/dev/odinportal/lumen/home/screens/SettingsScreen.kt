@@ -66,6 +66,30 @@ import dev.odinportal.lumen.home.ui.SettingsPaneGroup
 import dev.odinportal.lumen.home.ui.SettingsPanes
 import dev.odinportal.lumen.home.ui.isFocusable
 import dev.odinportal.lumen.home.ui.ChoicePickerState
+import dev.odinportal.lumen.home.shell.askClearMedia
+import dev.odinportal.lumen.home.shell.askMediaDownloads
+import dev.odinportal.lumen.home.shell.askStopMediaDownloads
+import dev.odinportal.lumen.home.shell.autoBackupIfDue
+import dev.odinportal.lumen.home.shell.backUpSettings
+import dev.odinportal.lumen.home.shell.checkForUpdates
+import dev.odinportal.lumen.home.shell.chooseWallpaperPicture
+import dev.odinportal.lumen.home.shell.clearSystemEmulators
+import dev.odinportal.lumen.home.shell.clearWallpapersFolder
+import dev.odinportal.lumen.home.shell.pickGameNativeFolder
+import dev.odinportal.lumen.home.shell.pickRomsFolder
+import dev.odinportal.lumen.home.shell.pickSavesFolder
+import dev.odinportal.lumen.home.shell.pickWallpapersFolder
+import dev.odinportal.lumen.home.shell.reloadSteamGames
+import dev.odinportal.lumen.home.shell.reportProblem
+import dev.odinportal.lumen.home.shell.restoreSettings
+import dev.odinportal.lumen.home.shell.setAutoPlatformFolders
+import dev.odinportal.lumen.home.shell.setAutoSaveFolders
+import dev.odinportal.lumen.home.shell.setSteamGridDbKey
+import dev.odinportal.lumen.home.shell.setSteamWebApiKey
+import dev.odinportal.lumen.home.shell.signOutOfRetroAchievements
+import dev.odinportal.lumen.home.shell.signOutOfSteam
+import dev.odinportal.lumen.home.shell.updateDownloads
+import dev.odinportal.lumen.home.shell.useSteamFolder
 
 private fun TextSize.label(): String = "${(multiplier * 100).toInt()}%"
 
