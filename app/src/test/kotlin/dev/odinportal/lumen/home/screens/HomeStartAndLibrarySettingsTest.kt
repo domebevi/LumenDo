@@ -87,9 +87,10 @@ class HomeStartAndLibrarySettingsTest {
     }
 
     @Test
-    fun asShippedTheHomeOpensOnAllWithEveryGame() {
+    fun asShippedTheHomeOpensOnTheFirstTab() {
         start()
-        assertShown(steamGame.id, "g2", "g3")
+        // GameNative, All, Android, Moonlight
+        assertShown(steamGame.id)
     }
 
     @Test

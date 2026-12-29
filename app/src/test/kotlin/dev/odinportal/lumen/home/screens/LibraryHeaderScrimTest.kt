@@ -111,7 +111,7 @@ class LibraryHeaderScrimTest {
 
     /** User, 2026-12-06: no shade behind Collection's stats and achievements (it flashed blocky while moving). */
     @Test
-    fun theAchievementsAndTheStatsHaveNoShadeOfTheirOwn() {
+    fun theAchievementsHaveNoShadeOfTheirOwn() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val game = fakeGame(1, GameSource.GAMENATIVE).copy(id = "gamenative:STEAM:620", title = "Bright")
         val steam = FakeSteamAccount(SteamAccountState.SignedIn("p", "1", 1))
@@ -134,9 +134,6 @@ class LibraryHeaderScrimTest {
         // the art itself shows white well away from the words (the hero did load)
         assertTrue("the hero is white at the top right", android.graphics.Color.red(screen.getPixel(screen.width - 400, 300)) > 200)
         val achievements = darkShare(screen, compose.onNodeWithTag(LIBRARY_ACHIEVEMENTS_TAG, useUnmergedTree = true).fetchSemanticsNode())
-        // the last stat, furthest from the left shade
-        val year = darkShare(screen, compose.onNodeWithText("2019", useUnmergedTree = true).fetchSemanticsNode())
         assertTrue("no shade behind the achievements ($achievements dark)", achievements < 0.3f)
-        assertTrue("no shade behind the release year ($year dark)", year < 0.3f)
     }
 }

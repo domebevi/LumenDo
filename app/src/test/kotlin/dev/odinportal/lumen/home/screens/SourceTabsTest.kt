@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onAllNodesWithText
+import dev.odinportal.lumen.core.library.GameEntry
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.FakeSourceApps
@@ -62,7 +63,7 @@ class SourceTabsTest {
         scope.cancel()
     }
 
-    private fun start(installed: Set<GameSource> = emptySet()) {
+    private fun start(installed: Set<GameSource> = emptySet(), games: List<GameEntry> = this.games) {
         shell = FakeShell(games = games, scope = scope, sourceApps = FakeSourceApps(installed))
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false }).also { it.sink = controller }
@@ -101,8 +102,10 @@ class SourceTabsTest {
     @Test
     fun shoulderButtonsFilterTheRowBySource() {
         start()
+        // tabs: GameNative, All, Android, Moonlight; the home opens on the first
+        assertShown("g2")
+        press(KeyEvent.KEYCODE_BUTTON_R1)
         assertShown("g1", "g2", "g3", "g4")
-        // tabs: GameNative, All, Android, Moonlight (All in the middle)
         press(KeyEvent.KEYCODE_BUTTON_R1)
         assertShown("g1", "g4")
         compose.onNodeWithTag("cover:g1").assertIsFocused()
@@ -110,18 +113,16 @@ class SourceTabsTest {
         assertShown("g3")
         press(KeyEvent.KEYCODE_BUTTON_R1)
         assertShown("g2")
-        press(KeyEvent.KEYCODE_BUTTON_R1)
-        assertShown("g1", "g2", "g3", "g4")
         press(KeyEvent.KEYCODE_BUTTON_L1)
-        assertShown("g2")
+        assertShown("g3")
     }
 
     @Test
     fun shouldersMoveTheCarouselSelection() {
         start(installed = setOf(GameSource.DROIDDECK))
-        compose.onNodeWithContentDescription("All").assertIsSelected()
+        compose.onNodeWithContentDescription("GameNative").assertIsSelected()
         // tabs: GameNative, DroidDeck, All, Android, Moonlight
-        press(KeyEvent.KEYCODE_BUTTON_R1)
+        repeat(3) { press(KeyEvent.KEYCODE_BUTTON_R1) }
         compose.onNodeWithContentDescription("Android").assertIsSelected()
         compose.onNodeWithContentDescription("All").assertIsNotSelected()
         assertShown("g1", "g4")
@@ -160,27 +161,27 @@ class SourceTabsTest {
     @Test
     fun upInLibraryModeStaysOnTheCovers() {
         start()
-        compose.onNodeWithTag("cover:g1").assertIsFocused()
+        compose.onNodeWithTag("cover:g2").assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_UP)
-        compose.onNodeWithTag("cover:g1").assertIsFocused()
+        compose.onNodeWithTag("cover:g2").assertIsFocused()
     }
 
     /** Focus is never stranded on the sources (user, 2026-12-05: Left / Right did nothing in Collection). */
     @Test
     fun leftOrRightOnTheSourcesGoesBackToTheRow() {
         start()
-        compose.onNodeWithContentDescription("All").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        compose.onNodeWithContentDescription("GameNative").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("All").assertIsFocused()
+        compose.onNodeWithContentDescription("GameNative").assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("cover:g1").assertIsFocused()
+        compose.onNodeWithTag("cover:g2").assertIsFocused()
     }
 
     @Test
     fun emptyDroidDeckTabShowsTheSteamCodeAndSetsUpTheLibraryFolder() {
-        start(installed = setOf(GameSource.DROIDDECK))
+        // DroidDeck, then All and the others
+        start(installed = setOf(GameSource.DROIDDECK), games = games.filter { it.source != GameSource.GAMENATIVE })
         shell.folderPicker.result = "content://tree/lumen"
-        press(KeyEvent.KEYCODE_BUTTON_L1)
         compose.onNodeWithText("Add your Steam games").assertExists()
         compose.onAllNodesWithText("Set up").onFirst().assertExists()
         compose.onNodeWithTag(HomeKeys.EMPTY_ACTION).assertIsFocused()
@@ -197,9 +198,9 @@ class SourceTabsTest {
 
     @Test
     fun emptyTabInLibraryModeShowsTheSameHeroAndKeepsItsActionFocused() {
-        start(installed = setOf(GameSource.DROIDDECK))
+        // DroidDeck, then All and the others
+        start(installed = setOf(GameSource.DROIDDECK), games = games.filter { it.source != GameSource.GAMENATIVE })
         shell.folderPicker.result = "content://tree/droiddeck"
-        press(KeyEvent.KEYCODE_BUTTON_L1)
         compose.onNodeWithText("Add your Steam games").assertExists()
         compose.onNodeWithTag(HomeKeys.EMPTY_ACTION).assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_UP)

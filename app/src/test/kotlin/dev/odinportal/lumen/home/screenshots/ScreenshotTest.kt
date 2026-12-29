@@ -192,9 +192,6 @@ open class ScreenshotTest {
     fun settingsLibrarySection() = shoot("settings-library", folder = FOLDER_URI) { openSettingsOn(SettingsGroup.GAMES, SettingsKeys.GAME_SOURCES) }
 
     @Test
-    fun settingsArtworkSection() = shoot("settings-artwork", scrollToKey = "header:Art") { openSettingsOn(SettingsGroup.DOWNLOADS, SettingsKeys.STEAMGRIDDB_KEY) }
-
-    @Test
     fun settingsDownloadsSection() = shoot("settings-downloads", scrollToKey = "header:Downloads") { openSettingsOn(SettingsGroup.DOWNLOADS, DownloadSettingsKeys.STATUS) }
 
     @Test

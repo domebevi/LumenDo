@@ -58,7 +58,7 @@ class LibraryAchievementsTest {
 
     private fun start(steam: FakeSteamAccount) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { this.scope = it }
-        val shell = FakeShell(games = listOf(steamGame, fakeGame(2)), scope = scope, steam = steam)
+        val shell = FakeShell(games = listOf(steamGame, fakeGame(2, GameSource.GAMENATIVE)), scope = scope, steam = steam)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
         router.sink = controller

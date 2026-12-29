@@ -67,8 +67,8 @@ class ControlCenterTest {
     }
 
     /**
-     * User, 2026-12-07: no Search in the menu (View is Search); Captures, Achievements and Activity instead, nine items,
-     * opening on Settings in the middle. No Power.
+     * User, 2026-12-07: no Search in the menu (View is Search); Achievements and Activity instead, eight items,
+     * opening on Settings. No Power.
      */
     @Test
     fun theMenuOpensOnSettingsInTheMiddleWithNoSearchOrPower() {
@@ -79,10 +79,10 @@ class ControlCenterTest {
         compose.onNodeWithText("Power").assertDoesNotExist()
         val menu = ControlCenter(controller)
         assertEquals(
-            listOf("profile", "editProfile", "apps", "captures", "settings", "achievements", "activity", "theme", "sound"),
+            listOf("profile", "editProfile", "apps", "settings", "achievements", "activity", "theme", "sound"),
             menu.items().map { it.key },
         )
-        assertEquals(4, menu.openIndex(menu.items()))
+        assertEquals(3, menu.openIndex(menu.items()))
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Destination.Settings, controller.navigator.current.destination)
     }
@@ -105,7 +105,7 @@ class ControlCenterTest {
     fun editProfileWithoutAProfileOpensWhosPlaying() {
         start()
         press(KeyEvent.KEYCODE_BUTTON_START)
-        press(KeyEvent.KEYCODE_DPAD_LEFT, 3)
+        press(KeyEvent.KEYCODE_DPAD_LEFT, 2)
         compose.onNodeWithText("Edit profile").assertExists()
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertTrue(controller.navigator.current.destination is Destination.Who)
@@ -119,13 +119,12 @@ class ControlCenterTest {
     fun eachMenuItemPlaysExactlyOneSound() {
         start()
         shell.systemActions.apps = (1..12).map { dev.odinportal.lumen.home.shell.InstalledApp("App $it", "pkg.app$it") }
-        // the menu opens on Settings (index 4 of profile, edit, apps, captures, settings, achievements, activity, theme, sound);
+        // the menu opens on Settings (index 3 of profile, edit, apps, settings, achievements, activity, theme, sound);
         // a screen opens with Confirm, a card with the panel sound (user, 2026-12-07)
         val expected = linkedMapOf(
-            -4 to UiSound.CONFIRM, // Switch profile: who's playing
-            -3 to UiSound.CONFIRM, // Edit profile (no profile yet: who's playing)
-            -2 to UiSound.CONFIRM, // Apps
-            -1 to UiSound.CONFIRM, // Captures
+            -3 to UiSound.CONFIRM, // Switch profile: who's playing
+            -2 to UiSound.CONFIRM, // Edit profile (no profile yet: who's playing)
+            -1 to UiSound.CONFIRM, // Apps
             0 to UiSound.CONFIRM, // Lumen settings
             1 to UiSound.CONFIRM, // Achievements
             2 to UiSound.CONFIRM, // Activity

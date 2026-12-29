@@ -5,13 +5,18 @@ name: Fork build
 # published as a GitHub release, for Obtainium.
 on:
   push:
+  # by hand: only the app tests named, no APK (e.g. "*SourceTabsTest *HomeNavigationTest")
   workflow_dispatch:
+    inputs:
+      tests:
+        description: App tests to run, space separated (empty for a full build)
+        default: ""
 
 permissions:
   contents: write
 
 concurrency:
-  group: fork-${{ github.ref }}
+  group: fork-${{ github.ref }}-${{ inputs.tests && 'tests' || 'build' }}
   cancel-in-progress: true
 
 jobs:
@@ -46,7 +51,17 @@ jobs:
       - name: Core unit tests
         id: tests
         continue-on-error: true
-        run: ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest :privileged:testDebugUnitTest --continue --console=plain
+        env:
+          TESTS: ${{ inputs.tests }}
+        run: |
+          if [ -n "$TESTS" ]; then
+            filters=()
+            read -ra names <<< "$TESTS"
+            for name in "${names[@]}"; do filters+=(--tests "$name"); done
+            ./gradlew :app:testDebugUnitTest "${filters[@]}" --console=plain
+          else
+            ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest :privileged:testDebugUnitTest --continue --console=plain
+          fi
 
       # the controller seat's button and stick mapping, on the build machine; its failures are annotations of their own
       - name: Controller seat test
@@ -65,12 +80,14 @@ jobs:
               for case in ET.parse(f).getroot().iter('testcase'):
                   for bad in list(case.findall('failure')) + list(case.findall('error')):
                       text = (bad.get('message') or bad.text or '').strip()
-                      msg = text.splitlines()[0][:300] if text else ''
+                      msg = ' / '.join(text.splitlines()[:4])[:600] if text else ''
                       msg = msg.replace('%', '%25')
-                      print(f"::error title={case.get('classname')}.{case.get('name')}::{msg}")
+                      name = f"{case.get('classname').split('.')[-1]}.{case.get('name')}"
+                      print(f"::error title={name}::{name}: {msg}")
           PY
 
       - name: Build
+        if: ${{ !inputs.tests }}
         run: |
           # the optimized build (R8, not debuggable), same app id and key as the debug builds before it
           ./gradlew :app:assembleFork -PlumenDoBuild=${{ github.run_number }} --console=plain
@@ -80,6 +97,7 @@ jobs:
           unzip -l out/*.apk | grep lib/arm64-v8a/liblumenseat.so
 
       - name: Upload debug APK
+        if: ${{ !inputs.tests }}
         uses: actions/upload-artifact@v4
         with:
           name: lumendo-debug-apk
@@ -87,7 +105,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish a release (main, stable key)
-        if: github.ref == 'refs/heads/main' && steps.key.outputs.stable == 'true'
+        if: github.ref == 'refs/heads/main' && !inputs.tests && steps.key.outputs.stable == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

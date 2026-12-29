@@ -86,15 +86,6 @@ class LibraryActionsTest {
     private fun game(id: String): GameEntry = shell.library.all().first { it.id == id }
 
     @Test
-    fun favouritesLeadTheSpotlightRow() {
-        start(games = (1..6).map { fakeGame(it) }.map { if (it.id == "g4") it.copy(isFavourite = true) else it })
-        // Spotlight opens on the first game: the favourite
-        compose.onNodeWithTag("cover:g4").assertIsFocused()
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("cover:g1").assertIsFocused()
-    }
-
-    @Test
     fun detailsGameOptionsPillOpensGameOptions() {
         start(destination = Destination.Details("g2"))
         compose.onNodeWithTag(DetailsKeys.PLAY).assertIsFocused()
@@ -115,6 +106,8 @@ class LibraryActionsTest {
         compose.onNodeWithTag(SettingsKeys.HIDDEN_GAMES).performClick()
         compose.waitForIdle()
         assertEquals(Destination.HiddenGames, controller.navigator.current.destination)
+        // Hide games not installed comes first
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
         compose.onNodeWithTag("hidden:g3").assertIsFocused()
 
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -141,6 +134,7 @@ class LibraryActionsTest {
         compose.onNodeWithTag(SettingsKeys.HIDDEN_GAMES).performClick()
         compose.waitForIdle()
         compose.onNodeWithText("REMOVED FROM LIBRARY").assertExists()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
         compose.onNodeWithTag("hidden:g2").assertIsFocused()
 
         press(KeyEvent.KEYCODE_DPAD_DOWN)

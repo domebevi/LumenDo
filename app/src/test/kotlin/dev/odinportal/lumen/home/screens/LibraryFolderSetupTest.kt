@@ -86,7 +86,6 @@ class LibraryFolderSetupTest {
     @Test
     fun aGrantedLibraryFolderIsUsedWithoutThePicker() {
         start(installed = setOf(GameSource.DROIDDECK), steam = signedIn, prepare = { library.library.value = lumen })
-        press(KeyEvent.KEYCODE_BUTTON_L1)
         compose.onNodeWithTag(HomeKeys.EMPTY_ACTION).assertIsFocused()
         // the empty tab's Set up is the Game sources screen, focused on the card that needs something: DroidDeck
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -101,7 +100,6 @@ class LibraryFolderSetupTest {
     @Test
     fun anEmptyGameNativeTabNeedsNoFolder() {
         start(installed = setOf(GameSource.GAMENATIVE), steam = signedIn)
-        press(KeyEvent.KEYCODE_BUTTON_L1)
         compose.onNodeWithTag(HomeKeys.EMPTY_ACTION).assertIsFocused()
         compose.onAllNodesWithText("Open GameNative").onFirst().assertExists()
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -114,7 +112,6 @@ class LibraryFolderSetupTest {
     fun anEmptyGameNativeFolderSaysWhatToSetInGameNative() {
         val folder = "$lumen/document/primary%3ADocuments%2FLumen%2Fgamenative"
         start(installed = setOf(GameSource.GAMENATIVE), steam = signedIn, prepare = { library.folder.value = folder })
-        press(KeyEvent.KEYCODE_BUTTON_L1)
         compose.onNodeWithText("In GameNative, open Settings > Interface > Frontend Sync and choose Documents/Lumen/gamenative.").assertExists()
         compose.onNodeWithTag(HomeKeys.EMPTY_ACTION).assertIsFocused()
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -133,7 +130,6 @@ class LibraryFolderSetupTest {
     @Test
     fun anEmptyDroidDeckFolderSaysWhereItsExportIs() {
         start(installed = setOf(GameSource.DROIDDECK), steam = signedIn, prepare = { library.droidDeck.value = "$lumen/document/primary%3ADocuments%2FLumen%2Fdroiddeck" })
-        press(KeyEvent.KEYCODE_BUTTON_L1)
         compose.onNodeWithText("In DroidDeck's Games page, press the sync icon at the top right, then Sync all game files to folder, and pick Documents/Lumen/droiddeck.").assertExists()
         compose.onAllNodesWithText("Open DroidDeck").onFirst().assertExists()
     }
@@ -142,7 +138,7 @@ class LibraryFolderSetupTest {
     fun anEsDeRomsFolderOnTheDeviceIsOfferedFirst() {
         val found = "content://com.android.externalstorage.documents/document/primary%3AROMs"
         start(installed = setOf(GameSource.EMULATION), prepare = { library.suggestedRoms = found })
-        press(KeyEvent.KEYCODE_BUTTON_R1)
+        press(KeyEvent.KEYCODE_BUTTON_L1)
         compose.onNodeWithText("Found ROMs on this device: $PICKER_STEPS").assertExists()
         compose.onNodeWithTag(HomeKeys.EMPTY_ACTION).assertIsFocused()
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -153,7 +149,7 @@ class LibraryFolderSetupTest {
     fun withoutRomsAnywhereTheLibraryFolderHoldsThem() {
         start(installed = setOf(GameSource.EMULATION))
         shell.folderPicker.result = lumen
-        press(KeyEvent.KEYCODE_BUTTON_R1)
+        press(KeyEvent.KEYCODE_BUTTON_L1)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Destination.GameSources, controller.navigator.current.destination)
         // nothing needs the player (no GameNative or DroidDeck): focus starts on folder access, which makes the ROMs folder

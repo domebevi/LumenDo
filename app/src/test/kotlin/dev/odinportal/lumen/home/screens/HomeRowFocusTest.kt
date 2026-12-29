@@ -54,7 +54,7 @@ class HomeRowFocusTest(private val motion: Boolean) {
     private val unplayed = setOf(15, 16, 29, 30)
     private val favourites = setOf(10, 12)
 
-    /** g01..g20 Android, g21..g30 GameNative (tabs: GameNative, All, Android). */
+    /** g01..g20 Android, g21..g30 GameNative (tabs: All, Android, GameNative). */
     private val games = (1..30).map { i ->
         fakeGame(i, if (i <= 20) GameSource.ANDROID_NATIVE else GameSource.GAMENATIVE).copy(
             title = "Game %02d".format(i),
@@ -71,6 +71,8 @@ class HomeRowFocusTest(private val motion: Boolean) {
     fun setUp() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         shell = FakeShell(games = games, scope = scope)
+        // All first, as the player can order them: Android on its right, GameNative on its left (the tabs go round)
+        shell.preferences.setTabOrder(listOf("ALL", "ANDROID", "GAMENATIVE"))
         // the row in the games' order here (by name: the fake library keeps the order given, unlike the real one)
         shell.settings.state.value = shell.settings.state.value.copy(reducedMotion = !motion)
         controller = ShellController(shell.deps, startWithOnboarding = false)

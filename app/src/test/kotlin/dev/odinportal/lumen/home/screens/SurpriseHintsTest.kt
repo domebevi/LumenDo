@@ -35,7 +35,7 @@ class SurpriseHintsTest {
     }
 
     @Test
-    fun onceItLandsTheGuideNamesPlayAndShowOnSpotlight() {
+    fun onceItLandsTheGuideNamesPlayAndShowOnHome() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val shell = FakeShell(games = (1..6).map { fakeGame(it) }, scope = scope)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
@@ -47,7 +47,7 @@ class SurpriseHintsTest {
 
         val right = controller.hints[controller.navigator.current.id]?.right.orEmpty()
         assertEquals(
-            listOf(InputAction.ALT to "Spin again", InputAction.INFO to "Show on Spotlight", InputAction.CONFIRM to "Play"),
+            listOf(InputAction.ALT to "Spin again", InputAction.INFO to "Show on home", InputAction.CONFIRM to "Play"),
             right.map { it.action to it.label },
         )
     }

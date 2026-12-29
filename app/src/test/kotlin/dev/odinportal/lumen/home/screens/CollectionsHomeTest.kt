@@ -104,12 +104,12 @@ class CollectionsHomeTest {
         assertEquals(6, focusedCover())
     }
 
-    // ---- collections in the filter strip ----
+    // ---- collections as tabs, after the sources: L1 goes round to the last one ----
 
     @Test
-    fun aCollectionRemovedWhileItIsTheFilterLeavesAllGames() {
+    fun aCollectionRemovedWhileItIsShownLeavesAllGames() {
         start { it.collections.create("Couch co-op", firstGame = "g4") }
-        press(KeyEvent.KEYCODE_BUTTON_R2, 3)
+        press(KeyEvent.KEYCODE_BUTTON_L1)
         compose.waitUntil(3_000) { focusedCover() == 4 }
         compose.runOnUiThread { controller.collections.delete(controller.collections.all.value.single().id) }
         compose.waitForIdle()
@@ -119,7 +119,7 @@ class CollectionsHomeTest {
     @Test
     fun aGameAddedToTheCollectionShownJoinsItsRow() {
         start { it.collections.create("Couch co-op", firstGame = "g4") }
-        press(KeyEvent.KEYCODE_BUTTON_R2, 3)
+        press(KeyEvent.KEYCODE_BUTTON_L1)
         compose.waitUntil(3_000) { focusedCover() == 4 }
         compose.onNodeWithTag(HomeKeys.cover("g2"), useUnmergedTree = true).assertDoesNotExist()
         compose.runOnUiThread { controller.collections.setMember(controller.collections.all.value.single().id, "g2", true) }
@@ -128,10 +128,11 @@ class CollectionsHomeTest {
     }
 
     @Test
-    fun aGameGoneFromTheLibraryIsIgnored() {
+    fun aCollectionWithNoGameInTheLibraryHasNoTab() {
         start { it.collections.create("Couch co-op", firstGame = "not-here") }
-        press(KeyEvent.KEYCODE_BUTTON_R2, 3)
-        compose.onNodeWithText("Nothing in Couch co-op yet").assertExists()
+        press(KeyEvent.KEYCODE_BUTTON_L1)
+        // All, Android: no third tab
+        compose.onNodeWithTag(HomeKeys.cover("g1"), useUnmergedTree = true).assertExists()
     }
 
     // ---- Settings > Games > Collections ----

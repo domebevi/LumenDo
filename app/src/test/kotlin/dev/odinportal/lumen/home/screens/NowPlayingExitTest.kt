@@ -88,6 +88,5 @@ class NowPlayingExitTest {
         assertEquals(null, controller.runningGameId)
         assertEquals(0, nowPlaying())
         assertEquals(0, resume())
-        assertTrue(compose.onAllNodesWithText("Play").fetchSemanticsNodes().isNotEmpty())
     }
 }

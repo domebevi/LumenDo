@@ -1074,5 +1074,5 @@ private const val LAUNCH_CLOCK_SLACK_MILLIS = 2_000L
 /** A privileged look slower than this tells nothing (Shizuku still connecting, a busy system). */
 internal const val PRIVILEGED_LOOK_MILLIS = 1_500L
 
-        /** LumenDo: an emulator's leftover process not ended by then: the game starts as it is. */
-        private const val LEFTOVER_MILLIS = 3_000L
+/** LumenDo: an emulator's leftover process not ended by then: the game starts as it is. */
+private const val LEFTOVER_MILLIS = 3_000L

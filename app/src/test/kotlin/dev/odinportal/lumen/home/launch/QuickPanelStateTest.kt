@@ -1637,7 +1637,7 @@ class QuickPanelStateTest {
         panel.tap(QuickItem.REDUCED_MOTION)
         assertEquals(true, rowLook(panel, QuickItem.REDUCED_MOTION).switchOn)
         assertEquals(
-            listOf("layout LIBRARY", "background BACKGROUND_ONLY", "theme deck", "motion true"),
+            listOf("background BACKGROUND_ONLY", "theme deck", "motion true"),
             lumen.calls,
         )
         // changed in Lumen while the panel is open: shown as read

@@ -107,7 +107,7 @@ class ProblemReportTest {
     fun `the report says what helps`() {
         val report = ProblemReport.build(env, state(), log, crash)
         listOf(
-            "Lumen: 1.2.0-dev (12), debug, dev.odinportal.lumen.home.dev",
+            "LumenDo: 1.2.0-dev (12), debug, dev.odinportal.lumen.home.dev",
             "Device: AYN Odin3",
             "Android: 15 (SDK 35), Odin3Portal_V1.0.0.256",
             "Fingerprint: AYN/odin3/odin3:15/AQ3A/256:user/release-keys",
@@ -116,7 +116,7 @@ class ProblemReportTest {
             "Changed settings: oled_black, swap_ab",
             "Games: Android 0, GameNative 2, Moonlight 0, DroidDeck 0, ROMs 1; hidden 1",
             "Steam yes", "RetroAchievements yes", "Steam Web API key yes", "SteamGridDB key yes", "own art server yes", "GameNative alerts no",
-            "Shizuku failed", "loading screen service yes", "usage access no", "Lumen is home yes",
+            "Shizuku failed", "loading screen service yes", "usage access no", "LumenDo is home yes",
             "time=2024-12-05T12:00:00Z thread=main",
             "java.lang.IllegalStateException",
             "E LumenCover: launch cover: the game did not start",
