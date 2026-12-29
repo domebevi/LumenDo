@@ -61,6 +61,7 @@ import dev.odinportal.lumen.core.metadata.RetroAchievementsKeys
 import dev.odinportal.lumen.core.retro.RaAccountState
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.BackStackEntry
+import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.Hint
 import dev.odinportal.lumen.home.shell.HintSet
 import dev.odinportal.lumen.home.shell.ShellController
@@ -140,7 +141,14 @@ fun RetroAchievementsSignInScreen(controller: ShellController, entry: BackStackE
         keyField.hideKeyboard()
         controller.signInToRetroAchievements(user.trim(), key.trim()) { failure ->
             saving = false
-            if (failure == null) controller.navigator.back() else error = failure
+            if (failure == null) {
+                controller.navigator.back()
+                // LumenDo: the emulators next, while the player is signing in (user, 2026-12-29)
+                val emulators = controller.deps.emulatorLogins.state.value
+                if (emulators.emulators.isNotEmpty() && !emulators.hasToken) controller.navigate(Destination.EmulatorSignIn)
+            } else {
+                error = failure
+            }
         }
     }
 

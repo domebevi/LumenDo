@@ -141,10 +141,14 @@ enum class CredentialState { ABSENT, PRESENT, NEEDS_REENTRY }
 object RetroAchievementsKeys {
     private val USERNAME = Regex("[A-Za-z0-9_.-]{2,32}")
     private val KEY = Regex("[A-Za-z0-9]{16,64}")
+    private val TOKEN = Regex("[A-Za-z0-9_-]{8,64}")
 
     fun isValidUsername(name: String): Boolean = USERNAME.matches(name.trim())
 
     fun isValidKey(key: String): Boolean = KEY.matches(key.trim())
+
+    /** LumenDo: the token RetroAchievements gives an emulator for a password. */
+    fun isValidToken(token: String): Boolean = TOKEN.matches(token)
 }
 
 /** What a Steam Web API key (steamcommunity.com/dev/apikey) looks like: 32 hexadecimal characters. */
@@ -238,7 +242,18 @@ class CredentialStore(private val cipher: SecretCipher, private val storage: Sea
         if (apiKey.isNotEmpty()) require(RetroAchievementsKeys.isValidKey(apiKey)) { "A Web API key is letters and digits only." }
         storage.write(RA_USER, if (user.isEmpty()) null else cipher.encrypt(user.toByteArray(Charsets.UTF_8)))
         storage.write(RA_KEY, if (apiKey.isEmpty() || user.isEmpty()) null else cipher.encrypt(apiKey.toByteArray(Charsets.UTF_8)))
+        if (user.isEmpty()) storage.write(RA_TOKEN, null)
     }
+
+    /** LumenDo: the username and token the emulators sign in with. Throws [IllegalArgumentException] when malformed. */
+    suspend fun setRetroAchievementsToken(username: String, token: String) {
+        require(RetroAchievementsKeys.isValidUsername(username) && RetroAchievementsKeys.isValidToken(token)) { "Not a RetroAchievements token." }
+        storage.write(RA_TOKEN, cipher.encrypt("$username $token".toByteArray(Charsets.UTF_8)))
+    }
+
+    /** The username and token, or null when none is stored or it can no longer be decrypted. */
+    suspend fun retroAchievementsToken(): Pair<String, String>? =
+        open(RA_TOKEN)?.split(' ')?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
 
     /** Null when none is stored or it can no longer be decrypted. */
     suspend fun retroAchievementsUser(): String? = open(RA_USER)
@@ -268,6 +283,7 @@ class CredentialStore(private val cipher: SecretCipher, private val storage: Sea
         const val ART_SERVER = "art_server"
         const val RA_USER = "retroachievements.user"
         const val RA_KEY = "retroachievements.key"
+        const val RA_TOKEN = "retroachievements.token"
         const val STEAM_WEB_API = "steam.webapi"
     }
 }

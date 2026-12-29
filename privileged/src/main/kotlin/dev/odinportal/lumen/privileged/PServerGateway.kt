@@ -65,6 +65,7 @@ class PServerGateway internal constructor(
     private val ownPackage: String,
     private val clock: () -> Long = System::currentTimeMillis,
     private val seatPaths: ControllerSeatCommand.Paths? = null,
+    private val emulatorFolder: String? = null,
 ) : PrivilegedGateway {
 
     constructor(context: Context) : this(
@@ -78,6 +79,7 @@ class PServerGateway internal constructor(
         seatPaths = context.applicationInfo.nativeLibraryDir?.let { libraries ->
             ControllerSeatCommand.Paths(libraries, context.applicationContext.filesDir.path + "/" + PrivilegedGateway.SEAT_FOLDER)
         },
+        emulatorFolder = context.applicationContext.filesDir.path + "/" + PrivilegedGateway.EMULATOR_FOLDER,
     )
 
     private val lock = Any()
@@ -166,6 +168,9 @@ class PServerGateway internal constructor(
 
     override suspend fun startControllerSeat(): Boolean =
         ControllerSeatCommand.started(execRaw(seatPaths?.let { PServerExecCommand.controllerSeat(it, android.os.Process.myPid()) }))
+
+    override suspend fun copyEmulatorFiles(): Boolean =
+        EmulatorFileCopy.done(execRaw(emulatorFolder?.let { PServerExecCommand.copyEmulatorFiles(it) }))
 
     override suspend fun grantQuickSettings(): Boolean = DeviceQuickSettings.ok(execRaw(PServerExecCommand.grantQuickSettings(ownPackage)))
 

@@ -159,6 +159,8 @@ class ShellDependencies(
     val parentalPin: PinStore = MemoryPinStore(),
     /** The optional RetroAchievements account: ROMs' achievements. */
     val retro: dev.odinportal.lumen.core.retro.RetroAchievements = dev.odinportal.lumen.core.retro.NoRetroAchievements,
+    /** LumenDo: the RetroAchievements login carried to the emulators. */
+    val emulatorLogins: dev.odinportal.lumen.core.retro.EmulatorLogins = dev.odinportal.lumen.core.retro.NoEmulatorLogins,
     /** Settings > Report a problem's build, device and log details. */
     val problemReport: dev.odinportal.lumen.home.report.ProblemReportSource = dev.odinportal.lumen.home.report.NoProblemReportSource,
     /** PC streaming (Sunshine, Apollo): the host's games imported and launched through Moonlight. */
@@ -1371,6 +1373,22 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
     /** Starts [game] behind the loading screen; [resume] uses the intent that brings back the game's task if it has one. */
     private fun play(game: GameEntry, resume: Boolean) {
+        // LumenDo: an emulator that still waits for the RetroAchievements login gets it before it starts (user, 2026-12-29)
+        if (!resume && deps.emulatorLogins.waits(game.packageName)) {
+            if (sendingLogin?.isActive == true) return
+            sendingLogin = deps.scope.launch {
+                deps.emulatorLogins.beforeLaunch(game.packageName)
+                playFresh(game, resume = false)
+            }
+            return
+        }
+        playFresh(game, resume)
+    }
+
+    /** LumenDo: the login being sent to an emulator before its game; a second Play meanwhile does nothing. */
+    private var sendingLogin: Job? = null
+
+    private fun playFresh(game: GameEntry, resume: Boolean) {
         if (!dev.odinportal.lumen.core.library.Emulation.needsFreshProcess(game.packageName)) {
             playWithSaves(game, resume)
             return
@@ -2638,6 +2656,34 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             sounds.play(if (error == null) UiSound.SUCCESS else UiSound.ALERT)
             onResult(error)
         }
+    }
+
+    /**
+     * LumenDo: trades the RetroAchievements password for the emulators' login and sends it to them; [onResult] gets null
+     * when done, else a short reason.
+     */
+    fun signInEmulators(password: String, onResult: (String?) -> Unit) {
+        deps.scope.launch {
+            val error = try {
+                deps.emulatorLogins.signIn(password)
+                null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: java.security.GeneralSecurityException) {
+                "LumenDo couldn't keep the login safely on this device."
+            } catch (e: java.security.ProviderException) {
+                "LumenDo couldn't keep the login safely on this device."
+            } catch (e: java.io.IOException) {
+                e.message ?: dev.odinportal.lumen.core.retro.RetroAchievementsApi.UNREACHABLE
+            }
+            sounds.play(if (error == null) UiSound.SUCCESS else UiSound.ALERT)
+            onResult(error)
+        }
+    }
+
+    fun sendLoginToEmulators() {
+        sounds.play(UiSound.CONFIRM)
+        deps.scope.launch { deps.emulatorLogins.sendAll() }
     }
 
     fun reloadSteamGames() {

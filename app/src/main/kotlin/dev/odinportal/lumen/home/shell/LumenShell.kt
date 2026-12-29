@@ -281,6 +281,7 @@ private fun DestinationHost(controller: ShellController, saveableStateHolder: Sa
                 Destination.SteamWebApiKey -> dev.odinportal.lumen.home.screens.SteamWebApiKeyScreen(controller, entry)
                 Destination.ArtworkServer -> ArtworkServerScreen(controller, entry)
                 Destination.RetroAchievementsSignIn -> dev.odinportal.lumen.home.screens.RetroAchievementsSignInScreen(controller, entry)
+                Destination.EmulatorSignIn -> dev.odinportal.lumen.home.screens.EmulatorSignInScreen(controller, entry)
                 Destination.SteamSignIn -> SteamSignInScreen(controller, entry)
                 Destination.SteamProfileSignIn -> SteamSignInScreen(controller, entry, forProfile = true)
                 is Destination.NotInstalled -> NotInstalledScreen(controller, entry, destination.gameId)

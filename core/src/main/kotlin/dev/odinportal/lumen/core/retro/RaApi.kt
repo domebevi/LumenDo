@@ -3,6 +3,7 @@ package dev.odinportal.lumen.core.retro
 import dev.odinportal.lumen.core.metadata.HttpNotFoundException
 import dev.odinportal.lumen.core.metadata.HttpStatusException
 import dev.odinportal.lumen.core.metadata.MetadataHttp
+import dev.odinportal.lumen.core.metadata.RetroAchievementsKeys
 import dev.odinportal.lumen.core.steam.GameAchievement
 import dev.odinportal.lumen.core.steam.GameAchievements
 import dev.odinportal.lumen.core.steam.SteamAchievementInfo
@@ -50,6 +51,32 @@ class RetroAchievementsApi(private val http: MetadataHttp) {
         parseProgress(call("API_GetGameInfoAndUserProgress.php", mapOf("g" to gameId.toString(), "u" to username), key))
     }
 
+    /**
+     * LumenDo: the account's username and the token emulators sign in with, for its password (rcheevos' `login2`, as every
+     * emulator asks for it). The password goes in the body of this one request and is kept nowhere.
+     */
+    suspend fun connectToken(username: String, password: String): Pair<String, String> = withContext(Dispatchers.Default) {
+        val body = listOf("r" to "login2", "u" to username, "p" to password).joinToString("&") { (k, v) -> "$k=${URLEncoder.encode(v, "UTF-8")}" }
+        val bytes = try {
+            http.post("https://$HOST/dorequest.php", body.toByteArray(Charsets.UTF_8), "application/x-www-form-urlencoded")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HttpNotFoundException) {
+            throw RaException("RetroAchievements refused the sign-in.")
+        } catch (e: HttpStatusException) {
+            throw RaException(
+                when (e.code) {
+                    401 -> WRONG_PASSWORD
+                    429 -> BUSY
+                    else -> "RetroAchievements couldn't be read (HTTP ${e.code})."
+                },
+            )
+        } catch (e: IOException) {
+            throw RaException(UNREACHABLE)
+        }
+        parseToken(String(bytes, Charsets.UTF_8))
+    }
+
     private suspend fun call(endpoint: String, params: Map<String, String>, key: String, maxBytes: Int = MetadataHttp.MAX_PAGE_BYTES): String {
         val query = (params + ("y" to key)).entries.joinToString("&") { (k, v) -> "$k=${URLEncoder.encode(v, "UTF-8")}" }
         val bytes = try {
@@ -76,6 +103,7 @@ class RetroAchievementsApi(private val http: MetadataHttp) {
         const val HOST = "retroachievements.org"
         const val MEDIA_HOST = "media.retroachievements.org"
         const val WRONG_ACCOUNT = "RetroAchievements didn't accept that username and key."
+        const val WRONG_PASSWORD = "RetroAchievements didn't accept that password."
         const val BUSY = "RetroAchievements is busy. Try again in a minute."
         const val UNREACHABLE = "Can't reach RetroAchievements."
         private const val BAD_ANSWER = "RetroAchievements sent something Lumen can't read."
@@ -91,6 +119,20 @@ class RetroAchievementsApi(private val http: MetadataHttp) {
             json.optString("User").takeIf { it.isNotEmpty() && !json.has("error") }
         } catch (_: JSONException) {
             throw RaException(BAD_ANSWER)
+        }
+
+        /** The username and token of a `login2` answer. */
+        fun parseToken(text: String): Pair<String, String> {
+            val json = try {
+                JSONObject(text)
+            } catch (_: JSONException) {
+                throw RaException(BAD_ANSWER)
+            }
+            if (!json.optBoolean("Success")) throw RaException(WRONG_PASSWORD)
+            val user = json.optString("User")
+            val token = json.optString("Token")
+            if (!RetroAchievementsKeys.isValidUsername(user) || !RetroAchievementsKeys.isValidToken(token)) throw RaException(BAD_ANSWER)
+            return user to token
         }
 
         fun parseGameList(text: String): List<RaGame> = try {

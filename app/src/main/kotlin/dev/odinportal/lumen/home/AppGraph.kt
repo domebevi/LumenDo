@@ -164,6 +164,27 @@ class AppGraph(private val app: Application) {
             scope = backgroundScope,
         )
     }
+    /** LumenDo: the RetroAchievements login carried to the emulators, their files read and written through PServer. */
+    val emulatorLogins: dev.odinportal.lumen.core.retro.EmulatorLogins by lazy {
+        dev.odinportal.lumen.core.retro.EmulatorLoginsManager(
+            // a connection of its own: Lumen's reads of game lists don't hold a sign-in back
+            api = dev.odinportal.lumen.core.retro.RetroAchievementsApi(UrlConnectionHttp(SteamMetadataRepository.userAgent(app))),
+            credentials = dev.odinportal.lumen.core.metadata.CredentialStore(AndroidKeystoreCipher(), DataStoreSealedStorage(app)),
+            account = retroAchievements.state,
+            root = privilegedGateway.state
+                .map { (it as? PrivilegedState.Connected)?.info?.backend == dev.odinportal.lumen.privileged.PrivilegedApi.BACKEND_PSERVER }
+                .stateIn(backgroundScope, SharingStarted.Eagerly, false),
+            files = dev.odinportal.lumen.core.retro.RootEmulatorFiles(File(app.filesDir, PrivilegedGateway.EMULATOR_FOLDER), privilegedGateway::copyEmulatorFiles),
+            endLeftover = privilegedGateway::endLeftover,
+            isInstalled = { name -> dev.odinportal.lumen.core.library.Integrations.isInstalled(app.packageManager, name) },
+            sdCard = {
+                app.getSystemService(android.os.storage.StorageManager::class.java)?.storageVolumes.orEmpty()
+                    .firstOrNull { it.isRemovable && it.state == android.os.Environment.MEDIA_MOUNTED }?.directory?.path
+            },
+            record = File(app.noBackupFilesDir, "emulator-logins.json"),
+            scope = backgroundScope,
+        )
+    }
     val sessionTracker: RoomSessionTracker by lazy { RoomSessionTracker(database, UsageAccess.create(app)) }
     /** LumenDo: each game's saves with the RomM server, for the platforms it is on for (user, 2026-12-20). */
     val saveSync: dev.odinportal.lumen.core.saves.SaveSync by lazy {
@@ -396,6 +417,7 @@ class AppGraph(private val app: Application) {
             gameDownloads = dev.odinportal.lumen.home.launch.ProviderDownloadListener.ports(app),
             gameNativeDetection = gameNativeDetector,
             retro = retroAchievements,
+            emulatorLogins = emulatorLogins,
             problemReport = dev.odinportal.lumen.home.report.AndroidProblemReportSource(app, crashGuard),
             pcHosts = pcHosts,
             secondDisplay = secondScreen.available,
