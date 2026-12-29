@@ -62,7 +62,7 @@ abstract class FormFactorLayoutTest : ScreenshotTest() {
             // beside the other four
             "details-compat" to listOf("PLAYTIME", "LAST PLAYED", "PLATFORM", "COMPATIBILITY", "Plays well"),
             "settings" to listOf("Look", "System"),
-            "settings-sound" to listOf("Music volume", "Sound volume", "Interface sounds"),
+            "settings-sound" to listOf("Music", "Effects", "Background music"),
             "achievements" to listOf("Persona 5 Royal", "62%"),
             "activity" to listOf("GAMES THIS WEEK", "Activity"),
             // the game's logo stands in for its name on the main list (user, 2026-12-07)

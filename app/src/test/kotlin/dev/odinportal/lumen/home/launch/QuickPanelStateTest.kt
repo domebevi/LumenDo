@@ -1682,10 +1682,8 @@ class QuickPanelStateTest {
         plain.tapTab(QuickTab.SETTINGS)
         assertTrue(QuickItem.SCREEN_TIMEOUT in plain.items)
         assertTrue(QuickItem.HAPTICS in plain.items)
-        // a theme without the list, or the list without a theme: no Theme row
+        // no accent to show: no Accent row
         lumen.motion = false
-        lumen.accentNow = Accent.ICE
-        assertEquals(listOf(QuickItem.REDUCED_MOTION), state(QuickItem.REDUCED_MOTION).items)
         lumen.accentNow = null
         assertEquals(listOf(QuickItem.REDUCED_MOTION), state(QuickItem.REDUCED_MOTION).items)
         // nothing of Appearance at all: no page

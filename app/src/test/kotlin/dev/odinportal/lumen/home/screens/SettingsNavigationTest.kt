@@ -269,7 +269,7 @@ class SettingsNavigationTest {
         compose.onNodeWithText("Find a setting").assertExists()
 
         compose.onNodeWithTag(SettingsSearchKeys.FIELD).assertIsFocused()
-        compose.onNodeWithTag(SettingsSearchKeys.FIELD).performTextInput("ol")
+        compose.onNodeWithTag(SettingsSearchKeys.FIELD).performTextInput("base")
         compose.mainClock.advanceTimeBy(200) // the search's settle
         compose.waitForIdle()
         compose.onNodeWithTag(SettingsSearchKeys.hit(SettingsKeys.BASE)).assertExists()
