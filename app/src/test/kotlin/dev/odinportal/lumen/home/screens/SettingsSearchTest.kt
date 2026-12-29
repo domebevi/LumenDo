@@ -10,32 +10,26 @@ class SettingsSearchTest {
         SettingsItem.Toggle("oled_black", "OLED black", checked = false, onToggle = {}),
         SettingsItem.Toggle("reduced_motion", "Reduce motion", about = "Also on when Android's Remove animations is on.", checked = false, onToggle = {}),
         SettingsItem.Action("about", "About & credits", onActivate = {}),
-        SettingsItem.Action(SettingsKeys.GAME_SOURCES, "Game sources", onActivate = {}),
+        SettingsItem.Action(FolderSettingsKeys.GAMES, "Roms folder", onActivate = {}),
     )
 
     @Test
     fun namesStartingWithTheWordsComeFirstAndEachSaysWhereItIs() {
         val hits = findSettings(items, "o")
         assertEquals("oled_black", hits.first().key)
-        assertEquals("Theme and Display · Theme and wallpaper", hits.first().where)
+        assertEquals("Look · Colour", hits.first().where)
     }
 
     @Test
     fun everyWordMustBeInTheNameDescriptionGroupOrSection() {
         assertEquals(listOf("reduced_motion"), findSettings(items, "remove animations").map { it.key })
-        assertEquals(listOf(SettingsKeys.GAME_SOURCES), findSettings(items, "emulators sources").map { it.key })
+        assertEquals(listOf(FolderSettingsKeys.GAMES), findSettings(items, "games roms").map { it.key })
         assertTrue(findSettings(items, "   ").isEmpty())
         assertTrue(findSettings(items, "qq").isEmpty())
     }
 
     @Test
-    fun changedGathersRowsUnderTheirGroupsInGroupOrder() {
-        val rows = settingsRowsFor(SettingsGroup.CHANGED, items, setOf("oled_black", SettingsKeys.GAME_SOURCES))
-        assertEquals(
-            listOf("header:Theme and Display", "oled_black", "header:Games and Emulators", SettingsKeys.GAME_SOURCES),
-            rows.map { it.key },
-        )
-        assertTrue(settingsRowsFor(SettingsGroup.CHANGED, items, emptySet()).isEmpty())
-        assertTrue(settingsRowsFor(SettingsGroup.SEARCH, items).isEmpty())
+    fun aRowInAPageSaysTheCategoryAndThePage() {
+        assertEquals("System · Accessibility", findSettings(items, "reduce").single().where)
     }
 }

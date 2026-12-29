@@ -2,11 +2,7 @@ package dev.odinportal.lumen.home.screens
 
 import android.app.Application
 import android.view.KeyEvent
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -69,29 +65,17 @@ class BackgroundMusicSettingsRowTest {
         compose.waitForIdle()
     }
 
-    private fun focused(): String? = compose.onAllNodes(isFocused(), useUnmergedTree = true).fetchSemanticsNodes()
-        .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.TestTag) }
-
     @Test
-    fun theSwitchSitsWithTheMusicRowsAndTurnsTheMusicOff() {
+    fun theSwitchSitsUnderSoundAndTurnsTheMusicOff() {
         assertTrue(ShellPreferenceDefaults.BACKGROUND_MUSIC)
-        repeat(SettingsGroup.entries.size) { if (focused() != SettingsGroup.SOUND.key) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        assertEquals(SettingsGroup.SOUND.key, focused())
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertEquals("music_volume", focused())
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        assertEquals(SettingsKeys.BACKGROUND_MUSIC, focused())
-
+        compose.showSettingsRow(SettingsKeys.BACKGROUND_MUSIC)
+        compose.focusSettingsRow(SettingsKeys.BACKGROUND_MUSIC)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertFalse(shell.preferences.backgroundMusic.value)
         assertFalse(controller.ambient.inputs.enabled)
         assertEquals(setOf(SettingsKeys.BACKGROUND_MUSIC), changedNow())
 
-        // Changed lists it; Reset turns it back on
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        repeat(SettingsGroup.entries.size) { if (focused() != SettingsGroup.CHANGED.key) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        assertEquals(SettingsGroup.CHANGED.key, focused())
-        compose.onNodeWithTag(SettingsKeys.BACKGROUND_MUSIC).assertExists()
+        // Reset turns it back on
         compose.runOnUiThread { resetLumenSettings(controller) }
         compose.waitForIdle()
         assertTrue(shell.preferences.backgroundMusic.value)
@@ -99,9 +83,9 @@ class BackgroundMusicSettingsRowTest {
     }
 
     @Test
-    fun searchFindsItUnderSoundAndMusic() {
+    fun searchFindsItUnderSound() {
         val items = listOf(SettingsItem.Toggle(SettingsKeys.BACKGROUND_MUSIC, "Background music", checked = true, onToggle = {}))
-        assertEquals("Sound · Music", findSettings(items, "background music").single().where)
+        assertEquals("Sound · Menus", findSettings(items, "background music").single().where)
         assertEquals(listOf(SettingsKeys.BACKGROUND_MUSIC), findSettings(items, "music").map { it.key })
     }
 

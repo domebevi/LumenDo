@@ -2,36 +2,32 @@ package dev.odinportal.lumen.home.screens
 
 import dev.odinportal.lumen.home.ui.SettingsItem
 
-/** LumenDo: Settings > Folders' rows (user, 2026-12-13): every folder Lumen reads, in one place. */
+/** LumenDo: Settings > Games' Folders rows (user, 2026-12-13): every folder Lumen reads, in one place. */
 object FolderSettingsKeys {
     const val GAMES = "folders:games"
-    const val STEAM = "folders:steam"
     const val GAMENATIVE = "folders:gamenative"
     const val RESCAN = "folders:rescan"
-    const val APP_DATA = "folders:app_data"
     const val AUTO_BACKUP = "folders:auto_backup"
 }
 
 internal const val GAMES_FOLDER_ABOUT = "One folder per system inside, and steam for the PC games."
-internal const val STEAM_FOLDER_READY = "DroidDeck exports its Frontend files here."
-internal const val STEAM_FOLDER_USE = "Uses the steam folder in your Roms folder, made if missing."
 internal const val AUTO_BACKUP_ABOUT = "Once a day, to the lumendo folder in your Roms folder."
-internal const val APP_DATA_ABOUT = "Settings, art and trailers stay inside the app: fast, and private to it."
 
 /** Where the folders stand, as Settings reads them. */
 internal class FolderState(
     val games: String?,
-    val steam: String?,
+    val saves: String?,
     val gameNative: String?,
-    val droidDeckInstalled: Boolean,
     val gameNativeInstalled: Boolean,
-    val mediaBytes: Long?,
+    /** Each platform's games and saves folders are found by name. */
+    val matchByName: Boolean,
 )
 
 /** What the rows do. */
 internal class FolderActions(
     val chooseGames: () -> Unit,
-    val useSteam: () -> Unit,
+    val chooseSaves: () -> Unit,
+    val setMatchByName: (Boolean) -> Unit,
     val chooseGameNative: () -> Unit,
     val rescan: () -> Unit,
 )
@@ -45,7 +41,7 @@ internal fun steamIsInGamesFolder(games: String?, steam: String?): Boolean {
         (gamesPath == "Internal storage" && steamPath.equals("steam", ignoreCase = true))
 }
 
-internal fun folderItems(state: FolderState, actions: FolderActions, formatBytes: (Long) -> String): List<SettingsItem> = listOfNotNull(
+internal fun folderItems(state: FolderState, actions: FolderActions): List<SettingsItem> = listOfNotNull(
     SettingsItem.Action(
         key = FolderSettingsKeys.GAMES,
         label = "Roms folder",
@@ -54,12 +50,19 @@ internal fun folderItems(state: FolderState, actions: FolderActions, formatBytes
         trailingText = state.games?.let(::treeFolderLabel) ?: "Not set",
     ),
     SettingsItem.Action(
-        key = FolderSettingsKeys.STEAM,
-        label = "Pc folder",
-        about = if (steamIsInGamesFolder(state.games, state.steam)) STEAM_FOLDER_READY else STEAM_FOLDER_USE,
-        onActivate = actions.useSteam,
-        trailingText = state.steam?.let(::treeFolderLabel) ?: "Not set",
-    ).takeIf { state.droidDeckInstalled || state.steam != null },
+        key = PlatformKeys.SAVES_ROOT,
+        label = "Saves folder",
+        about = "A folder per platform (gc, ps2, psx...) for the saves.",
+        onActivate = actions.chooseSaves,
+        trailingText = state.saves?.let(::treeFolderLabel) ?: "Not set",
+    ),
+    SettingsItem.Toggle(
+        key = PlatformKeys.AUTO,
+        label = "Match folders by name",
+        about = "Each platform uses the folder named for it (gc, ps2, snes...) in Roms and in Saves.",
+        checked = state.matchByName,
+        onToggle = actions.setMatchByName,
+    ),
     SettingsItem.Action(
         key = FolderSettingsKeys.GAMENATIVE,
         label = "GameNative folder",
@@ -72,17 +75,11 @@ internal fun folderItems(state: FolderState, actions: FolderActions, formatBytes
         label = "Rescan",
         about = "Reads every folder again.",
         onActivate = actions.rescan,
-    ),
-    SettingsItem.Action(
-        key = FolderSettingsKeys.APP_DATA,
-        label = "App data",
-        about = APP_DATA_ABOUT,
-        onActivate = null,
-        trailingText = state.mediaBytes?.let(formatBytes),
+        chevron = false,
     ),
 )
 
-/** LumenDo: Folders > Backups' switch; turning it on backs up at once. */
+/** LumenDo: Settings > System > Backups' switch; turning it on backs up at once. */
 internal fun autoBackupItem(on: Boolean, lastDay: String?, set: (Boolean) -> Unit): SettingsItem = SettingsItem.Toggle(
     key = FolderSettingsKeys.AUTO_BACKUP,
     label = "Auto backup",

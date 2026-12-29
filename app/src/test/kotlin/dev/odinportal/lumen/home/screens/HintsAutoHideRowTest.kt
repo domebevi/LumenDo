@@ -18,9 +18,9 @@ class HintsAutoHideRowTest {
     }
 
     @Test
-    fun theSwitchSitsInThemeAndDisplayUnderButtonGuide() {
-        assertEquals(SettingsGroup.LOOK, settingsGroupOf(SettingsKeys.HINTS_AUTO_HIDE))
-        assertEquals("Controls", settingsSectionOf(SettingsKeys.HINTS_AUTO_HIDE))
+    fun theChoiceSitsInControllersUnderButtons() {
+        assertEquals(SettingsGroup.CONTROLLERS, settingsGroupOf(SettingsKeys.HINTS_AUTO_HIDE))
+        assertEquals("Buttons", settingsSectionOf(SettingsKeys.HINTS_AUTO_HIDE))
     }
 
     @Test

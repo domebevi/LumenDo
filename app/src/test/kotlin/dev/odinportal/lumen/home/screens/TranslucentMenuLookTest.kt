@@ -279,9 +279,8 @@ class TranslucentMenuLookTest {
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         controller.navigate(Destination.Settings)
         start(shell, controller)
-        repeat(12) { if (focusedTag() != SettingsGroup.STORE.key) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        repeat(40) { if (focusedTag() != SettingsKeys.STORE_START_TAB) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        compose.showSettingsRow(SettingsKeys.STORE_START_TAB)
+        compose.focusSettingsRow(SettingsKeys.STORE_START_TAB)
         press(KeyEvent.KEYCODE_BUTTON_A)
         settle()
         val screen = compose.onNodeWithTag(ROOT).captureToImage().asAndroidBitmap()

@@ -399,6 +399,9 @@ class AppGraph(private val app: Application) {
             problemReport = dev.odinportal.lumen.home.report.AndroidProblemReportSource(app, crashGuard),
             pcHosts = pcHosts,
             secondDisplay = secondScreen.available,
+            controllerPlayers = dev.odinportal.lumen.home.launch.ControllerPlayers(
+                app.getSharedPreferences(dev.odinportal.lumen.home.launch.ControllerSeat.PREFS, android.content.Context.MODE_PRIVATE),
+            ),
         )
     }
 }

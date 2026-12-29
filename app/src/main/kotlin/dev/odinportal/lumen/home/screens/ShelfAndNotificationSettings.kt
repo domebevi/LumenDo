@@ -16,7 +16,7 @@ object LibrarySettingsKeys {
     const val LOGOS = "shelf_logos"
 }
 
-/** Settings > Notifications' rows (Selene's Notifications group and its "Notification sound"). */
+/** Settings > Notifications' rows (Selene's Notifications group and its "Sound"). */
 object NotificationSettingsKeys {
     const val SESSION_CARD = "notify_session_card"
     const val PROGRESS_CARDS = "notify_progress_cards"
@@ -40,11 +40,12 @@ internal fun NoticeTime.label(): String = when (this) {
 
 internal const val SHADE_STEP = 25
 
-/** The Shelf's own rows in Settings > Look: what it shows around its covers, the art's shade and the trailers' delay. */
+/** The Shelf's own rows in Settings > Look: what it shows around its covers, the art's shade, and the trailers' delay while they play. */
 internal fun shelfItems(
     settings: LibrarySettings,
+    trailers: Boolean = true,
     change: ((LibrarySettings) -> LibrarySettings) -> Unit,
-): List<SettingsItem> = listOf(
+): List<SettingsItem> = listOfNotNull(
     SettingsItem.Toggle(
         key = LibrarySettingsKeys.LOGOS,
         label = "Game logos",
@@ -66,7 +67,7 @@ internal fun shelfItems(
     ),
     SettingsItem.Choice(
         key = LibrarySettingsKeys.BACKGROUND_SHADE,
-        label = "Background shade",
+        label = "Shade",
         about = "How much the art darkens behind text.",
         options = volumeOptions(SHADE_STEP),
         selected = volumeIndex(settings.backgroundShade, SHADE_STEP),
@@ -75,12 +76,11 @@ internal fun shelfItems(
     ),
     SettingsItem.Choice(
         key = LibrarySettingsKeys.TRAILER_DELAY,
-        label = "Trailer delay",
-        about = "Never: trailers play only when opened.",
-        options = TrailerDelay.entries.map { it.label() },
-        selected = settings.trailerDelay.ordinal,
-        onSelect = { i -> change { it.copy(trailerDelay = TrailerDelay.entries[i]) } },
-    ),
+        label = "Starts after",
+        options = TRAILER_DELAYS.map { it.label() },
+        selected = TRAILER_DELAYS.indexOf(settings.trailerDelay).coerceAtLeast(0),
+        onSelect = { i -> change { it.copy(trailerDelay = TRAILER_DELAYS[i]) } },
+    ).takeIf { trailers },
 )
 
 /** Settings > Notifications' own rows; Update notifications only where Lumen checks for updates ([updates]). */
@@ -106,7 +106,7 @@ internal fun notificationItems(
     if (updates) {
         SettingsItem.Toggle(
             key = NotificationSettingsKeys.UPDATE_CHECKS,
-            label = "Update notifications",
+            label = "Updates",
             about = "Checks for a new LumenDo once a day.",
             checked = settings.updateChecks,
             onToggle = { on -> change { it.copy(updateChecks = on) } },
@@ -116,13 +116,13 @@ internal fun notificationItems(
     },
     SettingsItem.Toggle(
         key = NotificationSettingsKeys.SOUND,
-        label = "Notification sound",
+        label = "Sound",
         checked = settings.sound,
         onToggle = { on -> change { it.copy(sound = on) } },
     ),
     SettingsItem.Choice(
         key = NotificationSettingsKeys.TIME,
-        label = "Notification time",
+        label = "Time on screen",
         options = NoticeTime.entries.map { it.label() },
         selected = settings.time.ordinal,
         onSelect = { i -> change { it.copy(time = NoticeTime.entries[i]) } },

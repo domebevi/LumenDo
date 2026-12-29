@@ -69,6 +69,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import dev.odinportal.lumen.home.screens.ConnectionKeys
+import dev.odinportal.lumen.home.screens.FolderSettingsKeys
 import dev.odinportal.lumen.home.screens.SettingsGroup
 import dev.odinportal.lumen.home.screens.SettingsPlace
 import dev.odinportal.lumen.home.screens.SettingsKeys
@@ -189,13 +191,13 @@ open class ScreenshotTest {
     fun settingsSoundSection() = shoot("settings-sound") { openSettingsOn(SettingsGroup.SOUND, "music_volume") }
 
     @Test
-    fun settingsLibrarySection() = shoot("settings-library", folder = FOLDER_URI) { openSettingsOn(SettingsGroup.GAMES, SettingsKeys.GAME_SOURCES) }
+    fun settingsLibrarySection() = shoot("settings-library", folder = FOLDER_URI) { openSettingsOn(SettingsGroup.GAMES, FolderSettingsKeys.GAMES) }
 
     @Test
-    fun settingsArtworkSection() = shoot("settings-artwork", scrollToKey = "header:Art") { openSettingsOn(SettingsGroup.DOWNLOADS, SettingsKeys.STEAMGRIDDB_KEY) }
+    fun settingsConnectionsSection() = shoot("settings-connections") { openSettingsOn(SettingsGroup.CONNECTIONS, ConnectionKeys.row(ConnectionKeys.ROMM)) }
 
     @Test
-    fun settingsDownloadsSection() = shoot("settings-downloads", scrollToKey = "header:Downloads") { openSettingsOn(SettingsGroup.DOWNLOADS, DownloadSettingsKeys.STATUS) }
+    fun settingsDownloadsSection() = shoot("settings-downloads", scrollToKey = "header:Downloads") { openSettingsOn(SettingsGroup.MEDIA, DownloadSettingsKeys.STATUS) }
 
     @Test
     fun mediaConsent() = shoot("media-consent", downloads = MediaDownloads(consent = MediaConsent.UNASKED))

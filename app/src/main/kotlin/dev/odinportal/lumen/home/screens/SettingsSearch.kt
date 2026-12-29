@@ -62,11 +62,10 @@ fun findSettings(items: List<SettingsItem>, query: String): List<SettingHit> {
         .filter { it.isFocusable && it.rowLabel != null }
         .mapNotNull { item ->
             val label = item.rowLabel ?: return@mapNotNull null
-            val group = settingsGroupOf(item.key)
-            val section = settingsSectionOf(item.key)
-            val hay = listOfNotNull(label, item.rowAbout, group.label, section).joinToString(" ").lowercase()
+            val where = settingsPlaceOf(item.key)
+            val hay = listOfNotNull(label, item.rowAbout, where).joinToString(" ").lowercase()
             if (!words.all { it in hay }) return@mapNotNull null
-            SettingHit(item.key, label, group.label + (section?.let { " · $it" } ?: ""))
+            SettingHit(item.key, label, where)
         }
         .sortedBy { hit ->
             when {

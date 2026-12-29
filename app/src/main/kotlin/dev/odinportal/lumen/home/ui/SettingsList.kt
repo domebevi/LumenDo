@@ -95,8 +95,8 @@ sealed interface SettingsItem {
     }
 
     /**
-     * One of [options], [selected] now; [onSelect] takes the index chosen. A [slider] (a number) moves with Left / Right;
-     * the others open Selene's list of them on A.
+     * One of [options], [selected] now; [onSelect] takes the index chosen. Left / Right go along them in Settings; a
+     * [slider] (a number) draws as a line, the others open Selene's list of them on A.
      */
     data class Choice(
         override val key: String,
@@ -109,8 +109,8 @@ sealed interface SettingsItem {
     ) : SettingsItem {
         val value: String get() = options.getOrElse(selected) { "" }
 
-        /** The slider moved [step] along, or null at its end (or not a slider). */
-        fun stepped(step: Int): Int? = (selected + step).takeIf { slider && it in options.indices }
+        /** The value [step] along, or null past either end. */
+        fun stepped(step: Int): Int? = (selected + step).takeIf { it in options.indices }
     }
 
     data class Toggle(
@@ -499,7 +499,12 @@ internal fun SettingsRow(
                 when (item) {
                     is SettingsItem.Choice -> {
                         val bounds = if (onValueBounds == null) Modifier else Modifier.onGloballyPositioned { onValueBounds(it.boundsInRoot()) }
-                        if (item.slider) SliderValue(item, bounds) else ChoiceValue(item.value, bounds.popOnChange(item.value))
+                        if (item.slider) {
+                            SliderValue(item, bounds)
+                        } else {
+                            // Settings' focused choice shows where Left / Right can go
+                            ChoiceValue(item, bounds.popOnChange(item.value), arrows = captionOnFocus, focused = focused)
+                        }
                     }
                     is SettingsItem.Toggle -> SwitchVisual(item.checked)
                     is SettingsItem.Action -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -543,16 +548,37 @@ const val SETTINGS_PROGRESS_TAG = "settings_progress"
 private const val POP_FROM = 0.86f
 private const val POP_MILLIS = 220
 
-/** A choice's value (the PS5's dropdown rows): plain dim text at the row's right; A opens the list beside it. */
+/**
+ * A choice's value (the PS5's dropdown rows): plain dim text at the row's right; A opens the list beside it. With [arrows],
+ * the [focused] row has one on each side Left or Right can still go to (their room is always kept, so the value stays put).
+ */
 @Composable
-private fun ChoiceValue(value: String, modifier: Modifier) {
-    LText(
-        value,
-        Lumen.typography.label,
-        modifier.widthIn(max = LumenSpacing.SETTINGS_CHIP_MAX.su).testTag(CHOICE_VALUE_TAG),
-        color = Lumen.colors.ink60,
-        textAlign = TextAlign.End,
-    )
+private fun ChoiceValue(item: SettingsItem.Choice, modifier: Modifier, arrows: Boolean, focused: Boolean) {
+    val colors = Lumen.colors
+
+    @Composable
+    fun Arrow(step: Int) {
+        if (!arrows) return
+        val on = focused && item.stepped(step) != null
+        ChevronGlyph(
+            colors.ink70,
+            Modifier.graphicsLayer {
+                scaleX = step.toFloat()
+                alpha = if (on) 1f else 0f
+            },
+        )
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Arrow(-1)
+        LText(
+            item.value,
+            Lumen.typography.label,
+            modifier.padding(horizontal = if (arrows) LumenSpacing.S6.su else 0.su).widthIn(max = LumenSpacing.SETTINGS_CHIP_MAX.su).testTag(CHOICE_VALUE_TAG),
+            color = if (arrows && focused) colors.ink else colors.ink60,
+            textAlign = TextAlign.End,
+        )
+        Arrow(1)
+    }
 }
 
 /** A choice row's value text, for tests. */

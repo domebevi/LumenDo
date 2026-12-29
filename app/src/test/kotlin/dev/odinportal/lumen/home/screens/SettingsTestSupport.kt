@@ -1,9 +1,6 @@
 package dev.odinportal.lumen.home.screens
 
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -13,20 +10,23 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 
-/** Shows the Settings group that holds [key] (a tap on the group) and scrolls its rows to [key] if it is off screen. */
+/**
+ * Shows [key]'s place in Settings by touch: its category (always on the left), the page it is in when it has one, then its
+ * rows scrolled to it if it is off screen.
+ */
 fun ComposeContentTestRule.showSettingsRow(key: String) {
     val group = settingsGroupOf(key)
-    val focused = onAllNodes(isFocused()).fetchSemanticsNodes().firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.TestTag) }
-    // already in the group's rows (its page covers the groups: a tap there would land on a row)
-    val inRows = focused != null && SettingsGroup.fromKey(focused) == null
-    when {
-        inRows && settingsGroupOf(focused!!) == group -> Unit
-        // another group's rows cover the groups: open it as A on it does
-        inRows -> onNodeWithTag(group.key).performSemanticsAction(SemanticsActions.OnClick)
-        // the lower groups sit below the fold of the groups' column
-        else -> onNodeWithTag(group.key).performScrollTo().performClick()
-    }
+    onNodeWithTag(group.category.key).performScrollTo().performClick()
     waitForIdle()
+    if (group.parent != null) {
+        scrollToSettingsRow(group.pageKey)
+        onNodeWithTag(group.pageKey).performClick()
+        waitForIdle()
+    }
+    scrollToSettingsRow(key)
+}
+
+private fun ComposeContentTestRule.scrollToSettingsRow(key: String) {
     if (onAllNodesWithTag(key).fetchSemanticsNodes().isNotEmpty()) return
     onNode(hasScrollToKeyAction()).performScrollToKey(key)
     waitForIdle()

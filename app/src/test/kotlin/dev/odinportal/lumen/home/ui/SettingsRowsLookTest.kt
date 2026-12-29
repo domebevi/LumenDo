@@ -114,7 +114,7 @@ class SettingsRowsLookTest {
     }
 
     @Test
-    fun theCategoriesHaveTheSameMarginEachSide() {
+    fun theCategoriesFollowOnEvenlyOnTheLeft() {
         val focus = ScreenFocus(BackStackEntry(3L, Destination.Settings))
         compose.setContent {
             LumenTheme(settings = UiSettings(), reducedMotion = true) {
@@ -139,9 +139,7 @@ class SettingsRowsLookTest {
         compose.waitForIdle()
         val width = compose.onRoot().fetchSemanticsNode().size.width
         val rowsBounds = listOf("search", "changed", "a11y").map { compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
-        val row = rowsBounds.first()
-        assertEquals("left margin ${row.left}, right margin ${width - row.right}", row.left, width - row.right, 1.5f)
-        // no extra gap after Recently Changed: the rows follow on evenly
+        assertTrue("the rows have room on the right: ${rowsBounds.first().right} of $width", rowsBounds.first().right < width * 0.4f)
         val gapAfterSearch = rowsBounds[1].top - rowsBounds[0].bottom
         val gapAfterChanged = rowsBounds[2].top - rowsBounds[1].bottom
         assertTrue("gaps $gapAfterSearch / $gapAfterChanged", kotlin.math.abs(gapAfterSearch - gapAfterChanged) < 1.5f)

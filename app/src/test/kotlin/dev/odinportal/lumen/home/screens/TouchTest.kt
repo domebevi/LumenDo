@@ -190,10 +190,15 @@ class TouchTest {
 
     @Test
     fun aTapOnASettingsGroupOpensItsRows() {
-        // the regrouped Settings: a tap only chose the group, its rows' page stayed hidden and took no taps
         start()
         navigate(Destination.Settings)
-        compose.onNodeWithTag(SettingsGroup.ACCESSIBILITY.key).performClick()
+        compose.onNodeWithTag(SettingsGroup.SOUND.key).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("music_volume").assertIsFocused()
+        // and one on a page's row opens the page
+        compose.onNodeWithTag(SettingsGroup.SYSTEM.key).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(SettingsGroup.ACCESSIBILITY.pageKey).performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("text_size").assertIsFocused()
     }

@@ -109,4 +109,6 @@ class ShellDependencies(
     val pcHosts: dev.odinportal.lumen.core.pchost.PcHosts = dev.odinportal.lumen.core.pchost.NoPcHosts,
     /** A second screen is there (the AYN Thor's lower panel, or one plugged in): Settings offers Second screen. */
     val secondDisplay: StateFlow<Boolean> = MutableStateFlow(false),
+    /** LumenDo: whether external controllers play as Players 1 to 4 (Settings > Controllers); null in tests. */
+    val controllerPlayers: dev.odinportal.lumen.home.launch.ControllerPlayers? = null,
 )

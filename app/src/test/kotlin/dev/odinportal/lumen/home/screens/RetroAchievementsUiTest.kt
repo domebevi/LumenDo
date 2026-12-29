@@ -284,10 +284,10 @@ class RetroAchievementsUiTest {
     }
 
     @Test
-    fun theAccountRowsLiveUnderUsersAndAccountsNextToSteam() {
-        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(SettingsKeys.RA_ACCOUNT))
-        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(SettingsKeys.RA_SIGN_OUT))
-        assertEquals(settingsGroupOf(SettingsKeys.STEAM_ACCOUNT), settingsGroupOf(SettingsKeys.RA_ACCOUNT))
-        assertEquals("RetroAchievements", settingsSectionOf(SettingsKeys.RA_ACCOUNT))
+    fun theAccountSitsInConnectionsNextToSteam() {
+        val row = ConnectionKeys.row(ConnectionKeys.RETROACHIEVEMENTS)
+        assertEquals(SettingsGroup.CONNECTIONS, settingsGroupOf(row))
+        assertEquals("Accounts", settingsSectionOf(row))
+        assertEquals("Accounts", settingsSectionOf(ConnectionKeys.row(ConnectionKeys.STEAM)))
     }
 }

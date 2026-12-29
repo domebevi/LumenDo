@@ -59,10 +59,10 @@ class TopBarItemsSettingsTest {
     }
 
     @Test
-    fun theRowsSitInThemeAndDisplayUnderTopBar() {
-        for (key in listOf(SettingsKeys.TOP_BAR_CLOCK, SettingsKeys.TOP_BAR_BATTERY)) {
-            assertEquals(SettingsGroup.START_UP, settingsGroupOf(key))
-            assertEquals("Top bar", settingsSectionOf(key))
+    fun theRowsSitInLookUnderHome() {
+        for (key in listOf(SettingsKeys.CLOCK, SettingsKeys.BATTERY)) {
+            assertEquals(SettingsGroup.LOOK, settingsGroupOf(key))
+            assertEquals("Home", settingsSectionOf(key))
         }
     }
 
@@ -71,8 +71,8 @@ class TopBarItemsSettingsTest {
         assertTrue(UiSettings().topBarClock)
         assertTrue(UiSettings().topBarBattery)
         assertTrue(changed(UiSettings()).isEmpty())
-        assertEquals(setOf(SettingsKeys.TOP_BAR_CLOCK), changed(UiSettings(topBarClock = false)))
-        assertEquals(setOf(SettingsKeys.TOP_BAR_BATTERY), changed(UiSettings(topBarBattery = false)))
+        assertEquals(setOf(SettingsKeys.CLOCK), changed(UiSettings(topBarClock = false)))
+        assertEquals(setOf(SettingsKeys.BATTERY), changed(UiSettings(topBarBattery = false)))
     }
 
     @Test

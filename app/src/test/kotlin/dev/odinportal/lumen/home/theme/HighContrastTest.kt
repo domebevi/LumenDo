@@ -140,6 +140,6 @@ class HighContrastTest {
         assertEquals(setOf(SettingsKeys.HIGH_CONTRAST), changed(UiSettings(highContrast = true)))
         assertTrue(changed(UiSettings()).isEmpty())
         assertEquals(SettingsGroup.ACCESSIBILITY, settingsGroupOf(SettingsKeys.HIGH_CONTRAST))
-        assertEquals("Display", settingsSectionOf(SettingsKeys.HIGH_CONTRAST))
+        assertEquals(null, settingsSectionOf(SettingsKeys.HIGH_CONTRAST))
     }
 }

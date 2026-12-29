@@ -290,9 +290,7 @@ class SystemKeyboardTest {
 
     private fun openSettingsSearch() {
         go(Destination.Settings)
-        // Settings opens on Home Screen, the first group; Search is the last (user, 2026-12-07)
-        repeat(SettingsGroup.entries.size - 1) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        press(KeyEvent.KEYCODE_BUTTON_A)
+        press(KeyEvent.KEYCODE_BUTTON_Y)
         compose.onNodeWithText("Find a setting").assertExists()
     }
 
@@ -320,7 +318,7 @@ class SystemKeyboardTest {
         assertFalse(ime.visible.value)
         press(KeyEvent.KEYCODE_BUTTON_B)
         compose.onNodeWithText("Find a setting").assertDoesNotExist()
-        compose.onNodeWithTag(SettingsGroup.SEARCH.key).assertIsFocused()
+        compose.onNodeWithTag(SettingsGroup.LOOK.key).assertIsFocused()
     }
 
     // A profile's name

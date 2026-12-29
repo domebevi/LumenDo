@@ -7,13 +7,9 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.screens.SourceTab
 import dev.odinportal.lumen.home.screens.homeLibrary
-import dev.odinportal.lumen.home.screens.SettingsGroup
-import dev.odinportal.lumen.home.screens.SettingsKeys
 import dev.odinportal.lumen.home.screens.movedTab
 import dev.odinportal.lumen.home.screens.offHomeWithCopies
 import dev.odinportal.lumen.home.screens.onHome
-import dev.odinportal.lumen.home.screens.settingsGroupOf
-import dev.odinportal.lumen.home.screens.settingsSectionOf
 import dev.odinportal.lumen.home.screens.orderedTabs
 import dev.odinportal.lumen.home.theme.SeleneWallpapers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -159,13 +155,6 @@ class IssueFixesTest {
         assertTrue(shell.deps.preferences.offHomeGames.value.isEmpty())
     }
 
-    /** "Why does it show my entire Steam library?": the switch sits on the Home Screen beside the starting filter. */
-    @Test
-    fun hideGamesNotInstalledSitsWithTheHomesStartingFilter() {
-        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.HIDE_NOT_INSTALLED))
-        assertEquals("Games shown", settingsSectionOf(SettingsKeys.HIDE_NOT_INSTALLED))
-    }
-
     @Test
     fun theSavedTabOrderWinsAndANewTabGoesAfterTheOneItFollows() {
         val shown = listOf(SourceTab.ANDROID, SourceTab.ALL, SourceTab.EMULATION, SourceTab.MOONLIGHT)
@@ -201,26 +190,5 @@ class IssueFixesTest {
         shell.deps.preferences.setTabOrder(listOf("ALL"))
         assertEquals(listOf("ALL"), shell.deps.preferences.tabOrder.value)
         assertNull(null)
-    }
-
-    @Test
-    fun steamFamilyAndAProfilesOwnAccountSitUnderSteamNotAdvanced() {
-        // GitHub #7 and #22: rows missing from the layout went to Advanced > More, where nobody looks
-        for (key in listOf(SettingsKeys.STEAM_FAMILY, SettingsKeys.STEAM_PROFILE_ACCOUNT)) {
-            assertEquals(key, SettingsGroup.ACCOUNTS, settingsGroupOf(key))
-            assertEquals(key, "Steam", settingsSectionOf(key))
-        }
-    }
-
-    @Test
-    fun whatTheHomeShowsIsUnderHomeScreen() {
-        // user, 2026-12-10: settings looked for under Home Screen were elsewhere (Play trailers was under System > More)
-        for (key in listOf(
-            SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.COLLECTIONS,
-            SettingsKeys.TOP_BAR_CLOCK, SettingsKeys.TOP_BAR_BATTERY, SettingsKeys.TAB_ORDER,
-        )) {
-            assertEquals(key, SettingsGroup.START_UP, settingsGroupOf(key))
-        }
-        assertEquals("Top bar", settingsSectionOf(SettingsKeys.TOP_BAR_CLOCK))
     }
 }

@@ -80,19 +80,15 @@ class ArtworkServerScreenTest {
         compose.waitForIdle()
     }
 
-    private fun rowValue(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(SettingsKeys.ART_SERVER)))
+    private val row = ConnectionKeys.row(ConnectionKeys.ART_SERVER)
 
-    private fun openRow() {
-        compose.showSettingsRow(SettingsKeys.ART_SERVER)
-        compose.onNodeWithTag(SettingsKeys.ART_SERVER).performClick()
-        compose.waitForIdle()
-    }
+    private fun rowValue(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(row)))
 
     @Test
     fun theRowSaysOffWhenNoServerIsSet() {
         show(Destination.Settings)
-        compose.showSettingsRow(SettingsKeys.ART_SERVER)
-        compose.onNodeWithText("Artwork server").assertExists()
+        compose.showSettingsRow(row)
+        compose.onNodeWithText("LumenGridDB Server").assertExists()
         rowValue("Off").assertExists()
     }
 
@@ -100,15 +96,14 @@ class ArtworkServerScreenTest {
     fun theRowSaysDefaultWhenTheBuildHasAServer() {
         shell.artworkKeys.artServerDefault = "https://lumen-art.me.workers.dev"
         show(Destination.Settings)
-        compose.showSettingsRow(SettingsKeys.ART_SERVER)
+        compose.showSettingsRow(row)
         rowValue("Default").assertExists()
     }
 
     @Test
     fun savingAnAddressStoresItRefetchesGamesWithoutArtAndShowsItsHost() {
         show(Destination.Settings)
-        openRow()
-        assertEquals(Destination.ArtworkServer, controller.navigator.current.destination)
+        show(Destination.ArtworkServer)
 
         compose.onNodeWithTag(ArtworkServerKeys.FIELD).performTextInput(" https://Lumen-Art.me.workers.dev/ ")
         compose.onNodeWithTag(ArtworkServerKeys.SAVE).performClick()
@@ -117,7 +112,7 @@ class ArtworkServerScreenTest {
         assertEquals("https://lumen-art.me.workers.dev", shell.artworkKeys.server.value)
         assertEquals("g1 has all its art", listOf("g2", "g3"), shell.metadata.ingestRequests.last().toList())
         assertEquals(Destination.Settings, controller.navigator.current.destination)
-        compose.showSettingsRow(SettingsKeys.ART_SERVER)
+        compose.showSettingsRow(row)
         rowValue("lumen-art.me.workers.dev").assertExists()
     }
 
