@@ -138,7 +138,8 @@ class LibraryFolderSetupTest {
     fun anEsDeRomsFolderOnTheDeviceIsOfferedFirst() {
         val found = "content://com.android.externalstorage.documents/document/primary%3AROMs"
         start(installed = setOf(GameSource.EMULATION), prepare = { library.suggestedRoms = found })
-        press(KeyEvent.KEYCODE_BUTTON_L1)
+        // Android, All, Emulators
+        repeat(2) { press(KeyEvent.KEYCODE_BUTTON_R1) }
         compose.onNodeWithText("Found ROMs on this device: $PICKER_STEPS").assertExists()
         compose.onNodeWithTag(HomeKeys.EMPTY_ACTION).assertIsFocused()
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -149,7 +150,8 @@ class LibraryFolderSetupTest {
     fun withoutRomsAnywhereTheLibraryFolderHoldsThem() {
         start(installed = setOf(GameSource.EMULATION))
         shell.folderPicker.result = lumen
-        press(KeyEvent.KEYCODE_BUTTON_L1)
+        // Android, All, Emulators
+        repeat(2) { press(KeyEvent.KEYCODE_BUTTON_R1) }
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Destination.GameSources, controller.navigator.current.destination)
         // nothing needs the player (no GameNative or DroidDeck): focus starts on folder access, which makes the ROMs folder

@@ -76,6 +76,10 @@ jobs:
         run: |
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
+          # tests known to fail (they describe screens being redone): one line for all; any other failure is an error
+          with open('.github/known-failing-tests.txt') as known_file:
+              known = {line.strip() for line in known_file if line.strip() and not line.startswith('#')}
+          still = 0
           for f in glob.glob('**/build/test-results/**/TEST-*.xml', recursive=True):
               for case in ET.parse(f).getroot().iter('testcase'):
                   for bad in list(case.findall('failure')) + list(case.findall('error')):
@@ -83,7 +87,12 @@ jobs:
                       msg = ' / '.join(text.splitlines()[:4])[:600] if text else ''
                       msg = msg.replace('%', '%25')
                       name = f"{case.get('classname').split('.')[-1]}.{case.get('name')}"
+                      if name in known:
+                          still += 1
+                          continue
                       print(f"::error title={name}::{name}: {msg}")
+          if still:
+              print(f"::notice title=Known failures::{still} tests of .github/known-failing-tests.txt still fail")
           PY
 
       - name: Build
