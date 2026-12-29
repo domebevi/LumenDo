@@ -181,7 +181,7 @@ class TrailerPlayerMemoryTest {
         })
         val ids = listOf("HLUY1nICQRY", "aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc")
         for (id in ids) {
-            trailers.request(owner, TrailerRequest(TrailerSlot.SPOTLIGHT_CARD, id, youtube(id)))
+            trailers.request(owner, TrailerRequest(TrailerSlot.LIBRARY_BOX, id, youtube(id)))
             advance(2_500)
             trailers.setSuppressed(true)
             trailers.setSuppressed(false)

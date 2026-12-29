@@ -1,5 +1,7 @@
 package dev.odinportal.lumen.home.screenshots
 
+import dev.odinportal.lumen.home.shell.askClearMedia
+import dev.odinportal.lumen.home.shell.askStopMediaDownloads
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas

@@ -128,7 +128,7 @@ class TrailerSoundShellTest {
         controller.music.select(SongGame("g", "G"))
         controller.trailers.request(
             owner,
-            TrailerRequest(TrailerSlot.SPOTLIGHT_CARD, "g", TrailerSource("https://example.test/g.mpd", TrailerFormat.DASH)),
+            TrailerRequest(TrailerSlot.LIBRARY_BOX, "g", TrailerSource("https://example.test/g.mpd", TrailerFormat.DASH)),
         )
         settle(2_600)
     }

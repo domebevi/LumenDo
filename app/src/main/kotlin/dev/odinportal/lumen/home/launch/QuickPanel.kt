@@ -362,7 +362,6 @@ class QuickPanelState(
         private set
     var batteryMilliwatts: Int? by mutableStateOf(null)
         private set
-        private set
     var homeBackground: dev.odinportal.lumen.core.settings.HomeBackground? by mutableStateOf(null)
         private set
     var themeId: String? by mutableStateOf(null)

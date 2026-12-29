@@ -150,6 +150,7 @@ class DataStoreUiSettingsRepositoryTest {
 
     /** A fresh install (no stored choice) downloads art and trailers; a stored Not now is kept as it was. */
     @Test
+    fun mediaDownloadsStartAllowedAndAStoredChoiceIsKept() = runBlocking {
         val fresh = repository.mediaDownloads.first()
         assertEquals(MediaConsent.ALLOWED, fresh.consent)
         assertEquals(true, fresh.trailersAllowed)

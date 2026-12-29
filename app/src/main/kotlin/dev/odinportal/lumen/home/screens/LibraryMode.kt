@@ -110,7 +110,6 @@ internal fun LibraryContent(
     games: List<GameView>,
     focus: ScreenFocus,
     selection: Selection,
-    rowKey: Any? = null,
     rowStart: Int = 0,
     /** A drag or fling along the row (touch): +1 the next game, -1 the previous one, as Right / Left. */
     onRowStep: (Int) -> Unit = {},

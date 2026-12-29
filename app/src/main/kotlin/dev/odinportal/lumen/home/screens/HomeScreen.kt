@@ -631,7 +631,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     Box(Modifier.fillMaxSize()) {
         // the view is what the profile menu and the control center frost over
         Box(Modifier.fillMaxSize().panelBlurSource(dev.odinportal.lumen.home.ui.PANEL_SOURCE_SCREEN)) {
-            LibraryContent(controller, games, focus, selection, rowKey = filter.key, rowStart = rowStart, onRowStep = ::rowStep)
+            LibraryContent(controller, games, focus, selection, rowStart = rowStart, onRowStep = ::rowStep)
             if (!hasGames) {
                 EmptySourceHero(
                     tab as? SourceTab ?: SourceTab.ALL,

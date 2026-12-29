@@ -52,14 +52,14 @@ class TrailerControllerTest {
     fun theTrailerDelaySettingSetsHowLongTheFocusRests() = runTest {
         val trailers = controller()
         trailers.setAutoplayDelay(TrailerDelay.S5)
-        trailers.request(owner, request("a", TrailerSlot.SPOTLIGHT_CARD))
+        trailers.request(owner, request("a", TrailerSlot.LIBRARY_BOX))
         advance(4_999)
         assertTrue(trailers.state is TrailerState.Waiting)
         advance(1)
         assertTrue(trailers.state is TrailerState.Playing)
 
         // changed while one waits: it waits the new delay from then
-        trailers.request(owner, request("b", TrailerSlot.SPOTLIGHT_CARD))
+        trailers.request(owner, request("b", TrailerSlot.LIBRARY_BOX))
         advance(500)
         trailers.setAutoplayDelay(TrailerDelay.S1)
         advance(999)
@@ -81,7 +81,7 @@ class TrailerControllerTest {
     @Test
     fun neverStopsTrailersStartingByThemselvesButNotOpenedOrStoreOnes() = runTest {
         val trailers = controller()
-        trailers.request(owner, request("a", TrailerSlot.SPOTLIGHT_CARD))
+        trailers.request(owner, request("a", TrailerSlot.LIBRARY_BOX))
         advance(2_500)
         val player = players.created.single()
         assertTrue(player.isPlaying)
@@ -260,7 +260,7 @@ class TrailerControllerTest {
     @Test
     fun spotlightCardLoopsForAsLongAsItsTileStaysSelected() = runTest {
         val trailers = controller()
-        trailers.request(owner, request("a", TrailerSlot.SPOTLIGHT_CARD))
+        trailers.request(owner, request("a", TrailerSlot.LIBRARY_BOX))
         advance(2_500 + 120_000)
         assertTrue(trailers.state is TrailerState.Playing)
         val player = players.created.single()
@@ -282,7 +282,7 @@ class TrailerControllerTest {
     @Test
     fun spotlightFollowsTheSettingAndR3FlipsIt() = runTest {
         val trailers = controller()
-        trailers.request(owner, request("a", TrailerSlot.SPOTLIGHT_CARD))
+        trailers.request(owner, request("a", TrailerSlot.LIBRARY_BOX))
         advance(2_500)
         val player = players.created.single()
         assertEquals(true, player.muted)
@@ -290,7 +290,7 @@ class TrailerControllerTest {
         assertEquals(false, player.muted)
         assertTrue(trailers.toggleSound())
         assertEquals(true, player.muted)
-        trailers.request(owner, request("b", TrailerSlot.SPOTLIGHT_CARD))
+        trailers.request(owner, request("b", TrailerSlot.LIBRARY_BOX))
         advance(2_500)
         assertEquals(true, player.muted)
     }
@@ -318,7 +318,7 @@ class TrailerControllerTest {
         val trailers = controller()
         trailers.setPreviewSound(true)
         assertFalse("no trailer", trailers.withSound)
-        trailers.request(owner, request("a", TrailerSlot.SPOTLIGHT_CARD))
+        trailers.request(owner, request("a", TrailerSlot.LIBRARY_BOX))
         assertTrue(trailers.state is TrailerState.Waiting)
         assertTrue(trailers.withSound)
         assertFalse("not heard yet", trailers.soundOn)
