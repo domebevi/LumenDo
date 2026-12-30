@@ -25,8 +25,8 @@ class ShaderCacheTest {
     /** The end command with the first [writing] looks finding a cache file open: what was done, in order. */
     private fun end(writing: Int): List<String> {
         val log = folder.newFile()
-        val fakes = "n=0;pidof() { echo 42; };kill() { echo \"kill \$1 \$2\" >>$log; };sleep() { :; };am() { echo \"am \$*\" >>$log; };" +
-            "ls() { :; };grep() { n=\$((n+1)); [ \$n -le $writing ]; };"
+        val fakes = "c=0;pidof() { echo 42; };kill() { echo \"kill \$1 \$2\" >>$log; };sleep() { :; };am() { echo \"am \$*\" >>$log; };" +
+            "ls() { :; };grep() { c=\$((c+1)); [ \$c -le $writing ]; };"
         // the look is a pipe, whose last part must run in this shell for the count: read from here instead
         val command = ShaderCache.endCommand(eden).replace("ls -l /proc/\$p/fd|grep", "grep")
         assertEquals(listOf("ended"), run(fakes + command))
