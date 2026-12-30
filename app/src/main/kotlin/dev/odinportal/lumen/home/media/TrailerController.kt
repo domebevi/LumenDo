@@ -36,7 +36,6 @@ fun pickTrailerSource(trailer: Trailer): TrailerSource? {
     return null
 }
 
-fun trailerBackend(trailer: Trailer): TrailerBackend? = pickTrailerSource(trailer)?.format?.backend
 
 /** The one video player Lumen uses. Implementations must be driven from the main thread. */
 interface TrailerPlayer {
@@ -68,8 +67,8 @@ fun interface TrailerPlayerFactory {
     fun create(): TrailerPlayer
 }
 
-/** Where a trailer shows: Spotlight's trailer card, Library's trailer box, or the full-screen viewer. */
-enum class TrailerSlot { SPOTLIGHT_CARD, LIBRARY_BOX, VIEWER }
+/** Where a trailer shows: the frame on the game's page (and the Store's box), or the full-screen viewer. */
+enum class TrailerSlot { LIBRARY_BOX, VIEWER }
 
 /**
  * [autoplay] requests wait for the trailer delay ([delayMillis] when set, else the setting's or the policy's) and are off
@@ -98,8 +97,8 @@ data class TrailerPolicy(val delayMillis: Long = 2_500L)
  * makes a new one. Rebuilding it on every pause left a decoder thread and WebView memory behind each time. A trailer starts after it has been requested unchanged for the trailer delay; changing the
  * request (focus moved) stops it at once. Nothing plays while Lumen is paused, dimmed or idle, and autoplay is off in
  * reduced motion. A source the player reports unplayable is never tried again and is handed to [onUnplayable].
- * Sound follows Selene: Spotlight and the viewer use the trailer-sound setting, which R3 ([toggleSound]) flips for the
- * session; a Library trailer always starts muted and R3 turns its sound on until focus moves on. Main thread only.
+ * Sound follows Selene: the viewer uses the trailer-sound setting, which R3 ([toggleSound]) flips for the
+ * session; a trailer in the frame always starts muted and R3 turns its sound on until focus moves on. Main thread only.
  */
 @Stable
 class TrailerController(
@@ -122,7 +121,7 @@ class TrailerController(
     private var suppressed = false
     private var reducedMotion = false
     private var previewSoundOn by mutableStateOf(false)
-    /** Settings > Spotlight > Trailer delay; [NEVER_DELAY] keeps trailers without their own delay from starting by themselves. */
+    /** Settings > Look > Trailer delay; [NEVER_DELAY] keeps trailers without their own delay from starting by themselves. */
     private var autoplayDelayMillis: Long? = null
     private var librarySound by mutableStateOf(false)
     private var job: Job? = null
@@ -214,7 +213,7 @@ class TrailerController(
         update()
     }
 
-    /** True while the screen is dimmed or showing the idle screen. */
+    /** True while the screen is dimmed. */
     fun setSuppressed(suppressed: Boolean) {
         this.suppressed = suppressed
         update()
@@ -226,7 +225,7 @@ class TrailerController(
     }
 
     /**
-     * Selene's Trailer delay (`HomeNav.ArmPreview`, `LibraryStage`): how long a Spotlight or Collection game stays selected
+     * Selene's Trailer delay (`HomeNav.ArmPreview`, `LibraryStage`): how long a game stays open
      * before its trailer plays, or never. The shipped choice is the policy's delay (Selene's 2.5 s). Requests with their own
      * delay (the Store's) keep it.
      */
@@ -249,7 +248,7 @@ class TrailerController(
 
     private fun delayFor(request: TrailerRequest): Long = request.delayMillis ?: autoplayDelayMillis ?: policy.delayMillis
 
-    /** The trailer-sound setting: Spotlight and viewer trailers play with sound. */
+    /** The trailer-sound setting: viewer trailers play with sound. */
     fun setPreviewSound(on: Boolean) {
         previewSoundOn = on
         applySound()
@@ -266,7 +265,7 @@ class TrailerController(
     private fun soundFor(request: TrailerRequest?): Boolean = when (request?.slot) {
         null -> false
         TrailerSlot.LIBRARY_BOX -> librarySound
-        TrailerSlot.SPOTLIGHT_CARD, TrailerSlot.VIEWER -> previewSoundOn
+        TrailerSlot.VIEWER -> previewSoundOn
     }
 
     private fun applySound() {
@@ -347,7 +346,7 @@ class TrailerController(
 /** [TrailerController.setAutoplayDelay]'s "never". */
 private const val NEVER_DELAY = -1L
 
-private val SHIPPED_DELAY = dev.odinportal.lumen.core.settings.SpotlightSettings().trailerDelay
+private val SHIPPED_DELAY = dev.odinportal.lumen.core.settings.LibrarySettings().trailerDelay
 
 /** The longest a trailer's picture waits for the game's song to start ([TrailerController.holdFrames]). */
 internal const val MAX_FRAME_HOLD_MILLIS = 3_000L

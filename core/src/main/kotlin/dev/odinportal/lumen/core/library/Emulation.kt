@@ -225,10 +225,6 @@ object Emulation {
         return cleaned.ifEmpty { base }
     }
 
-    /** The first emulator for [system] that's installed, or null. */
-    fun installedEmulator(system: EmuSystem, packageManager: PackageManager): EmulatorLaunch? =
-        emulatorsOf(system).firstOrNull { Integrations.isInstalled(packageManager, it.packageName) }
-
     /** Every installed emulator for [system] that opens [fileName] (null: any file), best first; RetroArch once per core. */
     fun installedEmulators(system: EmuSystem, packageManager: PackageManager, fileName: String? = null): List<EmulatorLaunch> =
         emulatorsOf(system).filter { it.opens(fileName) && Integrations.isInstalled(packageManager, it.packageName) }

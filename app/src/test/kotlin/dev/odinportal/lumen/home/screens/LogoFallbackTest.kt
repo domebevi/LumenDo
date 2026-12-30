@@ -6,7 +6,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import dev.odinportal.lumen.core.metadata.GameMetadata
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.fakes.FakeMetadataRepository
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -47,7 +46,6 @@ class LogoFallbackTest {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val games = listOf(fakeGame(1).copy(title = title), fakeGame(2))
         val shell = FakeShell(games = games, scope = scope, metadata = FakeMetadataRepository(metadata))
-        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
         compose.waitForIdle()
@@ -57,14 +55,14 @@ class LogoFallbackTest {
     @Test
     fun aGameWithoutALogoShowsItsName() {
         start(emptyMap())
-        compose.onNodeWithTag(HomeKeys.SPOTLIGHT_NAME).assertTextEquals("Game 1")
+        compose.onNodeWithTag(LIBRARY_NAME_TAG).assertTextEquals("Game 1")
     }
 
     @Test
     fun aLogoThatCantBeReadShowsTheNameInstead() {
         start(mapOf("g1" to GameMetadata(gameId = "g1", logoUri = "file:///nowhere/g1/logo.webp")))
-        compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodesWithTag(HomeKeys.SPOTLIGHT_NAME).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag(HomeKeys.SPOTLIGHT_NAME).assertTextEquals("Game 1")
+        compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodesWithTag(LIBRARY_NAME_TAG).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(LIBRARY_NAME_TAG).assertTextEquals("Game 1")
     }
 
     @Test
@@ -87,7 +85,6 @@ class LogoFallbackTest {
     fun aLongNameWithoutALogoFitsTwoLinesInCollection() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val shell = FakeShell(games = listOf(fakeGame(1).copy(title = "Ori and the Blind Forest: Definitive Edition")), scope = scope)
-        shell.preferences.setHomeMode(HomeMode.SHELF)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
         compose.waitForIdle()

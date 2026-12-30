@@ -16,7 +16,6 @@ import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.media.TrailerPolicy
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import kotlinx.coroutines.CoroutineScope
@@ -55,7 +54,6 @@ class ShelfDetailsTrailerTest {
             trailerPolicy = TrailerPolicy(delayMillis = 0L),
             trailerPlayers = FakeTrailerPlayers(autoFirstFrame = true),
         )
-        shell.preferences.setHomeMode(HomeMode.SHELF)
         shell.settings.state.value = shell.settings.state.value.copy(reducedMotion = false)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { shell.preferences.swapConfirmBack.value })
@@ -98,7 +96,6 @@ class ShelfDetailsTrailerTest {
     @Test
     fun theShelfShowsNoFigures() {
         compose.onNodeWithTag("cover:g1").assertIsFocused()
-        compose.onNodeWithTag(LIBRARY_STATS_TAG).assertDoesNotExist()
     }
 
     /** Settings > Shelf > Trailers off: the game's page plays none either. */

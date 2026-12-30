@@ -8,7 +8,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.screens.HomeKeys
 import dev.odinportal.lumen.home.screens.SettingsGroup
-import dev.odinportal.lumen.home.screens.SpotlightCard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,7 +36,6 @@ class ScreenTransitionTest {
     fun setUp() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val shell = FakeShell(games = (1..6).map { fakeGame(it) }, scope = scope)
-        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         shell.settings.state.value = shell.settings.state.value.copy(reducedMotion = false)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         compose.setContent { LumenShell(controller, systemReducedMotion = false) }
@@ -52,7 +50,7 @@ class ScreenTransitionTest {
 
     @Test
     fun theOldScreenSlidesOutTheOtherWayWhileTheNewOneSlidesIn() {
-        val card = HomeKeys.card(SpotlightCard.SURPRISE.key)
+        val card = HomeKeys.cover("g1")
         val homeRest = left(card)!!
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { controller.navigate(Destination.Settings) }

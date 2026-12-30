@@ -46,7 +46,6 @@ import dev.odinportal.lumen.home.ui.GameView
 import dev.odinportal.lumen.privileged.AccessibilityEnableResult
 import dev.odinportal.lumen.privileged.PrivilegedGateway
 import dev.odinportal.lumen.privileged.PrivilegedState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -335,8 +334,6 @@ internal class ServiceMemory(context: Context) {
     fun recordRestore(outcome: String) {
         prefs.edit().putString(KEY_LAST_RESTORE, outcome).apply()
     }
-
-    fun lastRestore(): String? = prefs.getString(KEY_LAST_RESTORE, null)
 
     /** The player turned it off: it counts as lost again only once it has been seen on again. */
     fun turnedOff() {

@@ -29,14 +29,14 @@ import androidx.compose.ui.Modifier
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.Hint
 import dev.odinportal.lumen.home.shell.HintSet
 import dev.odinportal.lumen.home.shell.Profile
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.su
-import dev.odinportal.lumen.home.ui.LText
+import dev.odinportal.lumen.home.ui.LText
+
 
 private const val MAX_NAME = 16
 
@@ -106,7 +106,7 @@ fun ProfileEditScreen(controller: ShellController, entry: BackStackEntry, profil
     val k = minOf(1f, (scale.viewHeightSu - 104f) / (1080f - 140f))
     // their own picture (as on Who's playing?), the name as it is typed (QA 2026-12-05: editing showed the initial)
     val preview = (editing ?: manager.draft.takeIf { profileId == null })?.copy(name = name.ifEmpty { "?" })
-        ?: Profile(profileId ?: "new", name.ifEmpty { "?" }, themeId, emptySet(), HomeMode.SPOTLIGHT)
+        ?: Profile(profileId ?: "new", name.ifEmpty { "?" }, themeId, emptySet())
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.align(Alignment.TopCenter).padding(top = (60f * k).su), horizontalAlignment = Alignment.CenterHorizontally) {
             LText("What should we call you?", type.screenTitle.copy(fontSize = scale.sp(40f * k)), Modifier.padding(bottom = (20f * k).su))

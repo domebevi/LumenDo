@@ -51,6 +51,7 @@ import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.ActionPill
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.rememberTextEntry
+import dev.odinportal.lumen.home.shell.setArtServer
 
 object ArtworkServerKeys {
     const val FIELD = "artserver:field"

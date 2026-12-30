@@ -12,6 +12,7 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.shell.signInEmulators
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

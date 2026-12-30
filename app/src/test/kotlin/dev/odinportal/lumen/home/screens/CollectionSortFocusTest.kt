@@ -14,7 +14,6 @@ import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.CollectionOrder
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import kotlinx.coroutines.CoroutineScope
@@ -61,7 +60,6 @@ class CollectionSortFocusTest(private val motion: Boolean) {
     fun setUp() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         shell = FakeShell(games = games, scope = scope)
-        shell.preferences.setHomeMode(HomeMode.SHELF)
         shell.settings.state.value = shell.settings.state.value.copy(reducedMotion = !motion)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })

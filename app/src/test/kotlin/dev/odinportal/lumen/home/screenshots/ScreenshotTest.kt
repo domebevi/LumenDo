@@ -1,5 +1,7 @@
 package dev.odinportal.lumen.home.screenshots
 
+import dev.odinportal.lumen.home.shell.askClearMedia
+import dev.odinportal.lumen.home.shell.askStopMediaDownloads
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -46,12 +48,10 @@ import dev.odinportal.lumen.home.fakes.FakeSourceApps
 import dev.odinportal.lumen.home.fakes.FakeTrailerPlayers
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.media.TrailerPolicy
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.images.PackageIconFetcher
 import dev.odinportal.lumen.home.images.PackageIconKeyer
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.IdleController
-import dev.odinportal.lumen.home.shell.IdlePolicy
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.shell.ShellDialog
@@ -143,18 +143,6 @@ open class ScreenshotTest {
     fun home() = shoot("home")
 
     @Test
-    fun spotlight() = shoot("spotlight", mode = HomeMode.SPOTLIGHT)
-
-    @Test
-    fun spotlightSourceTab() = shoot("spotlight-source-tab", mode = HomeMode.SPOTLIGHT, afterSettle = listOf(InputAction.NEXT_TAB))
-
-    @Test
-    fun spotlightTrailerCard() = shoot("spotlight-trailer", mode = HomeMode.SPOTLIGHT, trailerDelayMillis = 0L)
-
-    @Test
-    fun spotlightScreenshotStrip() = shoot("spotlight-strip", mode = HomeMode.SPOTLIGHT, afterSettle = listOf(InputAction.DOWN, InputAction.DOWN))
-
-    @Test
     fun libraryTrailerBox() = shoot("library-trailer", trailerDelayMillis = 0L, afterSettle = listOf(InputAction.RIGHT))
 
     @Test
@@ -182,10 +170,6 @@ open class ScreenshotTest {
     @Test
     fun details() = shoot("details") { navigate(Destination.Details("hollow")) }
 
-    /** A GameNative game GameNative's list rates (BALL x PIT, next to the first game): COMPATIBILITY joins the stats. */
-    @Test
-    fun spotlightCompat() = shoot("spotlight-compat", mode = HomeMode.SPOTLIGHT, compat = true, afterSettle = listOf(InputAction.RIGHT))
-
     @Test
     fun homeCompat() = shoot("home-compat", compat = true, afterSettle = listOf(InputAction.RIGHT))
 
@@ -206,9 +190,6 @@ open class ScreenshotTest {
 
     @Test
     fun settingsLibrarySection() = shoot("settings-library", folder = FOLDER_URI) { openSettingsOn(SettingsGroup.GAMES, SettingsKeys.GAME_SOURCES) }
-
-    @Test
-    fun settingsArtworkSection() = shoot("settings-artwork", scrollToKey = "header:Art") { openSettingsOn(SettingsGroup.DOWNLOADS, SettingsKeys.STEAMGRIDDB_KEY) }
 
     @Test
     fun settingsDownloadsSection() = shoot("settings-downloads", scrollToKey = "header:Downloads") { openSettingsOn(SettingsGroup.DOWNLOADS, DownloadSettingsKeys.STATUS) }
@@ -430,16 +411,10 @@ open class ScreenshotTest {
     fun onboarding() = shoot("onboarding", onboarding = true)
 
     @Test
-    fun idle() = shoot("idle", idleScreen = true)
-
-    @Test
     fun gameOptions() = shoot("game-options") { navigate(Destination.GameOptions("hollow")) }
 
     @Test
     fun startMenu() = shoot("start-menu", afterSettle = listOf(InputAction.MENU))
-
-    @Test
-    fun spotlightStartMenu() = shoot("spotlight-start-menu", mode = HomeMode.SPOTLIGHT, afterSettle = listOf(InputAction.MENU))
 
     @Test
     fun search() = shoot("search") { navigate(Destination.Search) }
@@ -461,9 +436,6 @@ open class ScreenshotTest {
 
     @Test
     fun launchCover() = shoot("launch-cover", afterSettleRun = { launch(shell.library.games.value.first { it.id == "hollow" }) })
-
-    @Test
-    fun notInstalled() = shoot("not-installed") { navigate(Destination.NotInstalled("portal")) }
 
     @Test
     fun profiles() = shoot("profiles") { navigate(Destination.Who()) }
@@ -548,7 +520,6 @@ open class ScreenshotTest {
     @Test
     fun profileMenu() = shoot(
         "profile-menu",
-        mode = HomeMode.SPOTLIGHT,
         profiles = sampleProfiles(askAtStart = false),
         afterSettle = listOf(InputAction.UP, InputAction.CONFIRM),
     )
@@ -598,10 +569,10 @@ open class ScreenshotTest {
     /** Three players, one of them a kid, the first signed in. */
     private fun sampleProfiles(askAtStart: Boolean) = dev.odinportal.lumen.home.shell.ProfileBook(
         listOf(
-            dev.odinportal.lumen.home.shell.Profile("matt", "Matt", "selene", emptySet(), HomeMode.SPOTLIGHT),
-            dev.odinportal.lumen.home.shell.Profile("alex", "Alexandra", "nord", emptySet(), HomeMode.SHELF),
+            dev.odinportal.lumen.home.shell.Profile("matt", "Matt", "selene", emptySet()),
+            dev.odinportal.lumen.home.shell.Profile("alex", "Alexandra", "nord", emptySet()),
             dev.odinportal.lumen.home.shell.Profile(
-                "kid", "Sam", "selene", emptySet(), HomeMode.SPOTLIGHT,
+                "kid", "Sam", "selene", emptySet(),
                 kids = dev.odinportal.lumen.home.shell.KidsSettings(allowedGames = setOf("celeste", "stardew")),
             ),
         ),
@@ -619,10 +590,8 @@ open class ScreenshotTest {
     private fun shoot(
         name: String,
         onboarding: Boolean = false,
-        idleScreen: Boolean = false,
         folder: String? = null,
         scrollToKey: String? = null,
-        mode: HomeMode = HomeMode.SHELF,
         installed: Set<GameSource> = emptySet(),
         trailerDelayMillis: Long = TimeUnit.HOURS.toMillis(1),
         afterSettle: List<InputAction> = emptyList(),
@@ -641,11 +610,7 @@ open class ScreenshotTest {
         setUpNavigation: ShellController.() -> Unit = {},
     ) {
         installAppIcons(appIcons)
-        val idle = if (idleScreen) {
-            IdleController(scope, clock = { 0L }, policy = IdlePolicy(0, 0, 0, 0, TimeUnit.HOURS.toMillis(1), TimeUnit.HOURS.toMillis(1)))
-        } else {
-            IdleController(scope, clock = { 0L })
-        }
+        val idle = IdleController(scope, clock = { 0L })
         shell = FakeShell(
             games = games ?: (sampleGames() + (if (steam) steamGames() else emptyList()) + (if (compat) listOf(compatGame()) else emptyList())),
             scope = scope,
@@ -667,7 +632,6 @@ open class ScreenshotTest {
         )
         shell.metadata.ingest.value = ingest
         shell.settings.state.value = settings
-        shell.preferences.setHomeMode(mode)
         shell.library.folder.value = folder
         shell.library.report.value = RefreshReport(
             finishedAtMillis = System.currentTimeMillis(),
@@ -679,11 +643,10 @@ open class ScreenshotTest {
         )
         val controller = ShellController(shell.deps, startWithOnboarding = onboarding)
         controller.setUpNavigation()
-        if (idleScreen) idle.start()
 
         render(name) {
             // Ken Burns slides chain without end and never let the test go idle.
-            LumenShell(controller, systemReducedMotion = idleScreen)
+            LumenShell(controller, systemReducedMotion = false)
         }
         settle()
         compose.runOnUiThread { controller.afterSettleRun() }

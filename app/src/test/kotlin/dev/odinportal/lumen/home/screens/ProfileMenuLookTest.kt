@@ -12,7 +12,6 @@ import dev.odinportal.lumen.core.library.GameArtwork
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.MemoryProfileStore
 import dev.odinportal.lumen.home.shell.Profile
@@ -62,10 +61,9 @@ class ProfileMenuLookTest {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val games = (1..6).map { fakeGame(it).copy(artwork = GameArtwork(coverUri = "file:///missing/g$it.png")) }
         val profiles = MemoryProfileStore().apply {
-            write(ProfileBook(listOf(Profile("p", "Alex", "selene", emptySet(), HomeMode.SPOTLIGHT)), activeId = "p", askAtStart = false))
+            write(ProfileBook(listOf(Profile("p", "Alex", "selene", emptySet())), activeId = "p", askAtStart = false))
         }
         val shell = FakeShell(games = games, scope = scope, profileStore = profiles)
-        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
         router.sink = controller

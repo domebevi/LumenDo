@@ -114,7 +114,7 @@ class YouTubeTrailerPlayer(context: Context) : TrailerPlayer {
 
     @Composable
     override fun Surface(modifier: Modifier) {
-        // The WebView keeps one 16:9 size that covers the slot (a Spotlight card grows into 16:9 while the trailer loads):
+        // The WebView keeps one 16:9 size that covers the slot (whatever the slot does while the trailer loads):
         // the page's fit-to-width zoom is set once at load, so a WebView that resized mid-load showed the video off-centre
         // with a black band. The growing slot reveals it from the centre instead.
         BoxWithConstraints(modifier.clipToBounds().background(Color.Black), contentAlignment = Alignment.Center) {

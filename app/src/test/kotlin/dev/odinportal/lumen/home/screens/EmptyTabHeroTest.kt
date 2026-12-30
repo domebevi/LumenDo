@@ -18,7 +18,6 @@ import dev.odinportal.lumen.home.fakes.FakeSourceApps
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import kotlinx.coroutines.CoroutineScope
@@ -62,7 +61,6 @@ class EmptyTabHeroTest {
 
     private fun start(installed: Set<GameSource>) {
         shell = FakeShell(games = listOf(fakeGame(1)), scope = scope, sourceApps = FakeSourceApps(installed), pcHosts = hosts)
-        shell.preferences.setHomeMode(HomeMode.SHELF)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false }).also { it.sink = controller }
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
@@ -78,10 +76,10 @@ class EmptyTabHeroTest {
         compose.waitForIdle()
     }
 
-    /** Tabs: Android, All, Moonlight. */
+    /** Tabs: Android (the home opens on it), All, Moonlight, then the platforms. */
     private fun openMoonlightTab() {
         start(setOf(GameSource.MOONLIGHT))
-        press(KeyEvent.KEYCODE_BUTTON_R1)
+        repeat(2) { press(KeyEvent.KEYCODE_BUTTON_R1) }
     }
 
     private val current get() = controller.navigator.current.destination
@@ -177,8 +175,7 @@ class EmptyTabHeroTest {
     @Test
     fun theSteamCodeOnAnEmptyTabIsCompact() {
         start(setOf(GameSource.GAMENATIVE))
-        // tabs: GameNative, All, Android
-        press(KeyEvent.KEYCODE_BUTTON_L1)
+        // tabs: GameNative (the home opens on it), All, Android
         compose.onNodeWithText("Add your Steam games").assertExists()
         val code = compose.onNodeWithTag(SteamSignInKeys.QR).fetchSemanticsNode()
         val screen = compose.onRoot().fetchSemanticsNode().size

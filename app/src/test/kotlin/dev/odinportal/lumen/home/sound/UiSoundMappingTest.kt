@@ -5,7 +5,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.ScreenInputHandler
 import dev.odinportal.lumen.home.shell.ShellController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import dev.odinportal.lumen.home.shell.pickDroidDeckFolder
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class UiSoundMappingTest {
@@ -118,14 +118,6 @@ class UiSoundMappingTest {
         shell.takePlayed()
         controller.finishOnboarding()
         assertEquals(listOf(UiSound.LOGIN_SELECT), shell.takePlayed())
-    }
-
-    @Test
-    fun viewSwitchPlaysOpenPanelOnce() = runTest {
-        val (shell, controller) = shell()
-        controller.setHomeMode(HomeMode.SPOTLIGHT)
-        controller.setHomeMode(HomeMode.SPOTLIGHT)
-        assertEquals(listOf(UiSound.OPEN_PANEL), shell.takePlayed())
     }
 
     @Test

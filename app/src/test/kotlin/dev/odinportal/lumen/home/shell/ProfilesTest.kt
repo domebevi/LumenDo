@@ -17,9 +17,9 @@ class ProfilesTest {
     fun aSavedAnimatedAvatarKeepsItsPictureNowItShipsAsWebp() {
         val saved = ProfileBook(
             listOf(
-                Profile("a", "Matt", "selene", emptySet(), HomeMode.SPOTLIGHT, avatar = "avatars/gon.gif"),
-                Profile("b", "Ana", "selene", emptySet(), HomeMode.SPOTLIGHT, avatar = "avatars/00000-00001.jpg"),
-                Profile("c", "Kim", "selene", emptySet(), HomeMode.SPOTLIGHT, avatar = "/data/avatars/kept/picture-1.gif"),
+                Profile("a", "Matt", "selene", emptySet(), avatar = "avatars/gon.gif"),
+                Profile("b", "Ana", "selene", emptySet(), avatar = "avatars/00000-00001.jpg"),
+                Profile("c", "Kim", "selene", emptySet(), avatar = "/data/avatars/kept/picture-1.gif"),
             ),
             activeId = "a",
         ).toJson()
@@ -43,8 +43,8 @@ class ProfilesTest {
     fun theBookReadsBackAsItWasWritten() {
         val book = ProfileBook(
             listOf(
-                Profile("a", "Matt", "selene", setOf("g1", "g2"), HomeMode.SHELF),
-                Profile("b", "Ana", "gruvbox", emptySet(), HomeMode.SPOTLIGHT),
+                Profile("a", "Matt", "selene", setOf("g1", "g2")),
+                Profile("b", "Ana", "gruvbox", emptySet()),
             ),
             activeId = "b",
             askAtStart = false,
@@ -54,13 +54,12 @@ class ProfilesTest {
     }
 
     @Test
-    fun eachPersonKeepsTheirFavouritesThemeAndView() = runTest {
+    fun eachPersonKeepsTheirFavouritesAndTheme() = runTest {
         val shell = FakeShell(listOf(fakeGame(1), fakeGame(2), fakeGame(3)), backgroundScope)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         val profiles = controller.profiles
         shell.library.setFavourite("g1", true)
         shell.settings.update { it.copy(themeId = "kanagawa") }
-        shell.preferences.setHomeMode(HomeMode.SHELF)
 
         profiles.add("Ana", "gruvbox")
         assertEquals("Ana", profiles.active?.name)
@@ -71,7 +70,6 @@ class ProfilesTest {
         val first = profiles.book.profiles.first { it.name == "Player 1" }
         profiles.switchTo(first.id)
         assertEquals("kanagawa", shell.settings.state.value.themeId)
-        assertEquals(HomeMode.SHELF, shell.preferences.homeMode.value)
         assertTrue(shell.library.games.value.first { it.id == "g1" }.isFavourite)
         assertFalse(shell.library.games.value.first { it.id == "g3" }.isFavourite)
 

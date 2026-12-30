@@ -173,19 +173,6 @@ fun ChevronGlyph(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-fun PlayGlyph(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(24.su)) {
-        val path = Path().apply {
-            moveTo(size.width * 0.3f, size.height * 0.18f)
-            lineTo(size.width * 0.82f, size.height * 0.5f)
-            lineTo(size.width * 0.3f, size.height * 0.82f)
-            close()
-        }
-        drawPath(path, color)
-    }
-}
-
 /** "All games": a 2x2 grid of rounded squares. */
 fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGrid(color: Color) {
     val gap = size.minDimension * 0.14f
@@ -242,21 +229,6 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCrescent(color: Color) 
     val h = size.height
     drawCircle(color, w * 0.42f, Offset(w * 0.5f, h * 0.5f))
     drawCircle(Color.Black, w * 0.36f, Offset(w * 0.7f, h * 0.36f), blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
-}
-
-/** Selene's download sign (MDL2 E896 / Material file_download): an arrow down onto a line. */
-fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDownload(color: Color) {
-    val w = size.width
-    val h = size.height
-    val stroke = Stroke(w * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    drawLine(color, Offset(w * 0.5f, h * 0.12f), Offset(w * 0.5f, h * 0.66f), stroke.width, StrokeCap.Round)
-    val head = Path().apply {
-        moveTo(w * 0.26f, h * 0.44f)
-        lineTo(w * 0.5f, h * 0.68f)
-        lineTo(w * 0.74f, h * 0.44f)
-    }
-    drawPath(head, color, style = stroke)
-    drawLine(color, Offset(w * 0.18f, h * 0.88f), Offset(w * 0.82f, h * 0.88f), stroke.width, StrokeCap.Round)
 }
 
 /** A drawn glyph in its own small layer, so the cut-outs (eyes, screens) show what is behind the icon. */

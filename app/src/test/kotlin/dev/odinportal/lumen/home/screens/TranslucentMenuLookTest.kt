@@ -29,7 +29,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.MemoryProfileStore
 import dev.odinportal.lumen.home.shell.Profile
@@ -159,11 +158,10 @@ class TranslucentMenuLookTest {
         val games = (1..6).map { fakeGame(it) }
         val metadata = games.associate { it.id to GameMetadata(it.id, heroUri = brightHero()) }
         val profiles = MemoryProfileStore().apply {
-            write(ProfileBook(listOf(Profile("p", "Alex", themeId, emptySet(), HomeMode.SPOTLIGHT)), activeId = "p", askAtStart = false))
+            write(ProfileBook(listOf(Profile("p", "Alex", themeId, emptySet())), activeId = "p", askAtStart = false))
         }
         val shell = FakeShell(games = games, scope = scope, metadata = FakeMetadataRepository(metadata), profileStore = profiles)
         shell.settings.state.value = shell.settings.state.value.copy(themeId = themeId, highContrast = highContrast)
-        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         start(shell, controller)
         // the menu's profile item opens it (no avatar in the top bar): Start, Left from Achievements to it, A

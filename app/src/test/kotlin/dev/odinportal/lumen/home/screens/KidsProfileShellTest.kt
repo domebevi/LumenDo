@@ -10,7 +10,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.KidsSettings
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.MemoryPinStore
@@ -61,8 +60,8 @@ class KidsProfileShellTest {
             write(
                 ProfileBook(
                     listOf(
-                        Profile("parent", "Parent", "selene", emptySet(), HomeMode.SPOTLIGHT),
-                        Profile("kid", "Kid", "selene", emptySet(), HomeMode.SPOTLIGHT, kids = kids),
+                        Profile("parent", "Parent", "selene", emptySet()),
+                        Profile("kid", "Kid", "selene", emptySet(), kids = kids),
                     ),
                     activeId = if (kidsSignedIn) "kid" else "parent",
                     askAtStart = false,

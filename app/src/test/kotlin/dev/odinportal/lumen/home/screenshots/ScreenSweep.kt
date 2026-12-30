@@ -64,13 +64,13 @@ abstract class ScreenSweep : FormFactorLayoutTest() {
     companion object {
         /** Every screen of the sweep, by [ScreenshotTest] method. */
         val SWEEP = setOf(
-            "spotlight", "home", "details", "store", "settings", "settingsSoundSection", "settingsLibrarySection", "setupCheck",
+            "home", "details", "store", "settings", "settingsSoundSection", "settingsLibrarySection", "setupCheck",
             "onboarding", "profileMenu", "achievements", "achievementsHub", "activity", "search", "gameOptions",
             "dialogRemoveLongTitle", "quickPanel", "quickPanelEnd", "pinPad", "whoIsPlaying", "startMenu", "systemStatus",
         )
 
         /** The screens asserted at every size on every run (about 5 s a render). */
-        val REGRESSION = setOf("home", "homeCompat", "spotlightCompat", "settings", "gameOptions", "pinPad", "quickPanel", "quickPanelEnd")
+        val REGRESSION = setOf("home", "homeCompat", "settings", "gameOptions", "pinPad", "quickPanel", "quickPanelEnd")
     }
 }
 

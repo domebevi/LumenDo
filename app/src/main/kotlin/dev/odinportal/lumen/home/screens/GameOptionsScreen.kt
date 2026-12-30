@@ -17,9 +17,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,9 +27,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -59,12 +54,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odinportal.lumen.core.library.Emulation
@@ -78,7 +68,6 @@ import dev.odinportal.lumen.home.ui.Stat
 import dev.odinportal.lumen.home.ui.SeleneTile
 import dev.odinportal.lumen.home.ui.GameView
 import dev.odinportal.lumen.home.ui.ArtImage
-import androidx.compose.ui.graphics.StrokeJoin
 import dev.odinportal.lumen.core.library.InstallState
 import dev.odinportal.lumen.core.library.Integrations
 import dev.odinportal.lumen.home.input.InputAction
@@ -94,7 +83,19 @@ import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.LumenEasing
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.LText
-import dev.odinportal.lumen.home.ui.PlayGlyph
+import dev.odinportal.lumen.home.shell.chooseGameArt
+import dev.odinportal.lumen.home.shell.nextProviderArt
+import dev.odinportal.lumen.home.shell.removeFromLibrary
+import dev.odinportal.lumen.home.shell.runnerCopy
+import dev.odinportal.lumen.home.shell.setFavourite
+import dev.odinportal.lumen.home.shell.setGameEmulator
+import dev.odinportal.lumen.home.shell.setGameRunner
+import dev.odinportal.lumen.home.shell.setHidden
+import dev.odinportal.lumen.home.shell.setPlatform
+import dev.odinportal.lumen.home.shell.setShownOnHome
+import dev.odinportal.lumen.home.shell.unpinAppFromHome
+import dev.odinportal.lumen.home.shell.useAutomaticArt
+import dev.odinportal.lumen.home.shell.useGameEmulatorForSystem
 
 private class GameOption(
     val label: String,
@@ -436,10 +437,6 @@ private fun gameOptions(controller: ShellController, game: GameEntry, emulatorCh
     // list keeps the rows it was laid out for (an eleventh was cut on 720p and 4:3 screens)
     val platform = controller.platforms.all.value.firstOrNull { it.holds(game.id) }
     add(GameOption("Add to collection", platform?.let { "Platform: ${it.name}" }, LumenIcon.COLLECTION, opens = true) { open(OptionLevel.COLLECTIONS) })
-    // Selene's "Move": only in Spotlight's last-played order, where the player's own order applies
-    if (!game.isHidden && controller.canMoveGamesOnHome()) {
-        add(GameOption("Move", "Change its place on Spotlight.", LumenIcon.SORT) { controller.moveGameOnHome(game.id) })
-    }
     add(GameOption("Rename", null, LumenIcon.EDIT, opens = true) { controller.navigate(Destination.GameName(game.id)) })
     add(GameOption("Hidden", "Hidden games stay out of your lists.", LumenIcon.HIDDEN, toggle = game.isHidden) {
         controller.setHidden(game, !game.isHidden, sound = null)

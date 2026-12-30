@@ -36,7 +36,6 @@ import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.GameView
-import dev.odinportal.lumen.home.ui.LocalSnapshotRender
 import dev.odinportal.lumen.home.ui.rememberTrailerMask
 import kotlin.math.roundToInt
 
@@ -128,13 +127,11 @@ internal class ShelfTrailer(val playing: State<TrailerState.Playing?>, val alpha
 internal fun rememberShelfTrailer(controller: ShellController, game: GameView?, active: Boolean): ShelfTrailer {
     val motion = Lumen.motion
     val owner = remember { Any() }
-    val offstage = LocalSnapshotRender.current
     val ui = controller.deps.uiSettings.collectAsStateWithLifecycle().value
     val trailersOn = ui.playTrailers && ui.library.trailers
     val gameId = game?.id
     val source = game?.trailer
     LaunchedEffect(controller, gameId, source, trailersOn, active) {
-        if (offstage) return@LaunchedEffect
         val wanted = if (trailersOn && active && gameId != null && source != null) TrailerRequest(TrailerSlot.LIBRARY_BOX, gameId, source) else null
         controller.trailers.request(owner, wanted)
     }

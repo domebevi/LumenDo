@@ -59,7 +59,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalFocusManager
@@ -78,20 +77,19 @@ import dev.odinportal.lumen.home.theme.LumenColors
 import dev.odinportal.lumen.home.theme.LumenSpacing
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.ActionPill
-import dev.odinportal.lumen.home.ui.ArtImage
 import dev.odinportal.lumen.home.ui.BackgroundStage
 import dev.odinportal.lumen.home.ui.GameView
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.LumenIcon
 import dev.odinportal.lumen.home.ui.LumenIconImage
 import dev.odinportal.lumen.home.ui.MediaTile
-import dev.odinportal.lumen.home.ui.PlayGlyph
 import dev.odinportal.lumen.home.ui.Stat
 import dev.odinportal.lumen.home.ui.StatRow
 import dev.odinportal.lumen.home.ui.StatusChip
 import dev.odinportal.lumen.home.ui.label
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import dev.odinportal.lumen.home.shell.refreshMetadata
 
 object DetailsKeys {
     const val PLAY = "details:play"
@@ -99,12 +97,14 @@ object DetailsKeys {
     val PILLS = listOf(PLAY, OPTIONS)
     const val ACHIEVEMENTS_STAT = "details:achievements"
     const val TITLE = "details:title"
-    const val ACTIVITY = "details:activity"
     fun media(index: Int) = "details:media:$index"
     fun more(index: Int) = "details:more:$index"
 }
 
 private const val LOGO_MAX_WIDTH = 680f
+
+/** Room around a strip's shots for the focus ring. */
+private const val STRIP_RING_SU = 14f
 private const val TITLE_MAX_WIDTH = 1100f
 /** Selene: band 1 at 720 of 1080; the top block (96 + 604) ends 20 above it. */
 /** LumenDo: the trailer's frame on the game's page, as a share of the screen's width (the Shelf's is smaller). */

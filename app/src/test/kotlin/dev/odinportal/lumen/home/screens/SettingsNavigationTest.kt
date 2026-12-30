@@ -4,7 +4,6 @@ import android.app.Application
 import android.view.KeyEvent
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -14,7 +13,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.ui.ChoiceListKeys
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
@@ -153,7 +151,6 @@ class SettingsNavigationTest {
 
     @Test
     fun changedListsWhatDiffersFromTheDefaultsUnderItsGroup() {
-        shell.preferences.setHomeMode(dev.odinportal.lumen.home.shell.ShellPreferenceDefaults.HOME_MODE)
         shell.preferences.setBatterySaver(dev.odinportal.lumen.home.shell.ShellPreferenceDefaults.BATTERY_SAVER)
         shell.settings.state.value = dev.odinportal.lumen.core.settings.UiSettings()
         shell.preferences.setGameSongs(dev.odinportal.lumen.home.shell.ShellPreferenceDefaults.GAME_SONGS)
@@ -248,41 +245,6 @@ class SettingsNavigationTest {
         // back on the row left
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithTag("home_view").assertIsFocused()
-    }
-
-    @Test
-    fun aOpensTheLayoutPickerWhereLeftRightAndAPick() {
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        compose.onNodeWithTag("home_view").assertIsFocused()
-        assertEquals(HomeMode.SHELF, shell.preferences.homeMode.value)
-
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        compose.onNodeWithTag(ChoiceListKeys.LIST).assertExists()
-        // the layouts in a row along the bottom of a full-screen preview (Spotlight, Library, Shelf, Art Book): left twice from Shelf
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        compose.onNodeWithTag(ChoiceListKeys.LIST).assertDoesNotExist()
-        assertEquals(HomeMode.SPOTLIGHT, shell.preferences.homeMode.value)
-        compose.onNodeWithTag("home_view").assertIsFocused()
-    }
-
-    @Test
-    fun bClosesAChoicesListWithoutAChangeAndLeftOnAChoiceGoesBackToTheGroups() {
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        press(KeyEvent.KEYCODE_DPAD_UP)
-        press(KeyEvent.KEYCODE_BUTTON_B)
-        compose.onNodeWithTag(ChoiceListKeys.LIST).assertDoesNotExist()
-        assertEquals(HomeMode.SHELF, shell.preferences.homeMode.value)
-        assertEquals(Destination.Settings, controller.navigator.current.destination)
-        compose.onNodeWithTag("home_view").assertIsFocused()
-
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        compose.onNodeWithTag(SettingsGroup.START_UP.key).assertIsFocused()
-        assertEquals(HomeMode.SHELF, shell.preferences.homeMode.value)
     }
 
     @Test

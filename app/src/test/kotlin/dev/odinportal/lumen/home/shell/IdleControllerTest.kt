@@ -1,6 +1,5 @@
 package dev.odinportal.lumen.home.shell
 
-import dev.odinportal.lumen.core.settings.IdleScreenAfter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -93,8 +92,8 @@ class IdleControllerTest {
     }
 
     @Test
-    fun calmDimAndIdleScreenFollowTheirThresholds() = runTest {
-        val idle = idle().apply { setIdleScreenAfter(dev.odinportal.lumen.core.settings.IdleScreenAfter.MIN_10) }
+    fun calmAndDimFollowTheirThresholds() = runTest {
+        val idle = idle()
         advance(45_000)
         assertFalse(idle.state.value.ambientActive)
         assertTrue(idle.state.value.chromeDimmed)
@@ -102,40 +101,10 @@ class IdleControllerTest {
 
         advance(75_000)
         assertTrue(idle.state.value.screenDimmed)
-        assertFalse(idle.state.value.idleScreen)
-
-        advance(480_000)
-        assertTrue(idle.state.value.idleScreen)
-        assertFalse(idle.state.value.idleScreenExpired)
-
-        advance(20 * 60_000L)
-        assertTrue(idle.state.value.idleScreenExpired)
 
         assertTrue("waking input is swallowed", idle.onInput())
         assertEquals(true, idle.state.value.hintsVisible)
-        assertFalse(idle.state.value.idleScreen)
         assertFalse(idle.state.value.screenDimmed)
-    }
-
-    @Test
-    fun theIdleScreenSettingMovesTheIdleScreenAndNeverKeepsOnlyTheDim() = runTest {
-        val idle = idle()
-        idle.setIdleScreenAfter(IdleScreenAfter.MIN_5)
-        advance(5 * 60_000L - 1)
-        assertFalse(idle.state.value.idleScreen)
-        advance(1)
-        assertTrue(idle.state.value.idleScreen)
-
-        idle.onInput()
-        idle.setIdleScreenAfter(IdleScreenAfter.NEVER)
-        advance(60 * 60_000L)
-        assertTrue("the dim stays", idle.state.value.screenDimmed)
-        assertFalse(idle.state.value.idleScreen)
-
-        // turned on again while idle: counted from the last input, so it shows at once
-        idle.setIdleScreenAfter(IdleScreenAfter.MIN_20)
-        runCurrent()
-        assertTrue(idle.state.value.idleScreen)
     }
 
     @Test
@@ -151,9 +120,9 @@ class IdleControllerTest {
         val idle = idle()
         idle.pause()
         advance(60_000)
-        // nothing calms, dims or starts the idle screen (only the button guide still goes: theGuideStillHidesWhilePausedButSeen)
+        // nothing calms or dims (only the button guide still goes: theGuideStillHidesWhilePausedButSeen)
         val state = idle.state.value
-        assertFalse(state.chromeDimmed || state.screenDimmed || state.idleScreen)
+        assertFalse(state.chromeDimmed || state.screenDimmed)
     }
 
     @Test
@@ -169,15 +138,6 @@ class IdleControllerTest {
 
         idle.start()
         assertTrue(idle.state.value.ambientActive)
-    }
-
-    /** The screensaver is off by default (user, 2026-12-05): idle time only calms and dims. */
-    @Test
-    fun theIdleScreenIsOffByDefault() = runTest {
-        val idle = idle()
-        advance(30 * 60_000L)
-        assertTrue(idle.state.value.screenDimmed)
-        assertFalse(idle.state.value.idleScreen)
     }
 
 }

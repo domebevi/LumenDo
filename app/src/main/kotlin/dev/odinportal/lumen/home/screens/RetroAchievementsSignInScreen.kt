@@ -74,6 +74,7 @@ import dev.odinportal.lumen.home.ui.ActionPill
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.TextEntry
 import dev.odinportal.lumen.home.ui.rememberTextEntry
+import dev.odinportal.lumen.home.shell.signInToRetroAchievements
 
 object RetroAchievementsKeysUi {
     const val USER_FIELD = "ra:user"

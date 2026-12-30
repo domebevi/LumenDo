@@ -19,7 +19,6 @@ data class Profile(
     val name: String,
     val themeId: String,
     val favourites: Set<String>,
-    val homeMode: HomeMode,
     /** Their background (`<theme>/<file>`, or one of their own as a `content://` URI), or null for their theme's own. */
     val wallpaper: String? = null,
     /** Selene's per-profile Look: the home shows game art, or the background only. */
@@ -44,7 +43,6 @@ data class ProfileBook(val profiles: List<Profile>, val activeId: String?, val a
                 .put("id", p.id)
                 .put("name", p.name)
                 .put("theme", p.themeId)
-                .put("home", p.homeMode.storageId)
                 .put("wallpaper", p.wallpaper.orEmpty())
                 .put("homeBackground", p.homeBackground.name)
                 .put("avatar", p.avatar.orEmpty())
@@ -68,7 +66,6 @@ data class ProfileBook(val profiles: List<Profile>, val activeId: String?, val a
                     name = o.optString("name").ifEmpty { "Player" },
                     themeId = o.optString("theme").ifEmpty { "selene" },
                     favourites = if (favourites == null) emptySet() else (0 until favourites.length()).map { favourites.optString(it) }.filter { it.isNotEmpty() }.toSet(),
-                    homeMode = HomeMode.fromStorage(o.optString("home")) ?: HomeMode.SHELF,
                     wallpaper = o.optString("wallpaper").takeIf { it.isNotEmpty() },
                     homeBackground = HomeBackground.entries.firstOrNull { it.name == o.optString("homeBackground") } ?: HomeBackground.GAME_ART,
                     avatar = o.optString("avatar").takeIf { it.isNotEmpty() }?.let(::currentBuiltInAvatar),
@@ -146,10 +143,6 @@ class ProfileManager(
     /** The signed-in person's kids' profile settings, or null when they aren't a kids' profile. */
     val activeKids: KidsSettings? get() = book.active?.kids
 
-    /** The games the signed-in person sees ([KidsRules.visible]). */
-    fun visibleGames(games: List<dev.odinportal.lumen.core.library.GameEntry>): List<dev.odinportal.lumen.core.library.GameEntry> =
-        KidsRules.visible(games, activeKids)
-
     /**
      * Makes [id] a kids' profile with [kids] (null: an ordinary profile again). The signed-in person becoming one starts
      * counting their play time now; played sessions themselves are never changed.
@@ -180,7 +173,7 @@ class ProfileManager(
     /** Starts (or renames) the new person being set up; nothing is saved yet. */
     fun startDraft(name: String) {
         val named = name.trim().ifEmpty { "Player ${maxOf(1, book.profiles.size) + 1}" }
-        draft = draft?.copy(name = named) ?: Profile(DRAFT_ID, named, DEFAULT_THEME, emptySet(), deps.preferences.homeMode.value)
+        draft = draft?.copy(name = named) ?: Profile(DRAFT_ID, named, DEFAULT_THEME, emptySet())
     }
 
     fun dropDraft() {
@@ -203,7 +196,7 @@ class ProfileManager(
         draft = null
         val keptLook = pending.copy(themeId = signedInTheme, wallpaper = signedInWallpaper, homeBackground = signedInShow)
         if (book.profiles.isEmpty()) {
-            val first = snapshot(Profile(ProfileBook.newId(), "Player 1", "selene", emptySet(), HomeMode.SPOTLIGHT))
+            val first = snapshot(Profile(ProfileBook.newId(), "Player 1", "selene", emptySet()))
                 .copy(themeId = signedInTheme, wallpaper = signedInWallpaper, homeBackground = signedInShow)
             save(ProfileBook(listOf(first), first.id, book.askAtStart))
         }
@@ -221,7 +214,6 @@ class ProfileManager(
         wallpaper = deps.uiSettings.value.wallpaper,
         homeBackground = deps.uiSettings.value.homeBackground,
         favourites = deps.library.games.value.filter { it.isFavourite }.map { it.id }.toSet(),
-        homeMode = deps.preferences.homeMode.value,
         collections = collections(),
     )
 
@@ -233,7 +225,7 @@ class ProfileManager(
     /** With no profiles yet, the setup as it is becomes the first one ("Player 1"), signed in. */
     fun ensureFirst() {
         if (book.profiles.isNotEmpty()) return
-        val first = snapshot(Profile(ProfileBook.newId(), "Player 1", "selene", emptySet(), HomeMode.SPOTLIGHT))
+        val first = snapshot(Profile(ProfileBook.newId(), "Player 1", "selene", emptySet()))
         save(ProfileBook(listOf(first), first.id, book.askAtStart))
     }
 
@@ -268,7 +260,7 @@ class ProfileManager(
     /** A new person (Selene's Add); they sign in at once, starting from no favourites. */
     suspend fun add(name: String, themeId: String) {
         ensureFirst()
-        val profile = Profile(ProfileBook.newId(), name.trim().ifEmpty { "Player ${book.profiles.size + 1}" }, themeId, emptySet(), deps.preferences.homeMode.value)
+        val profile = Profile(ProfileBook.newId(), name.trim().ifEmpty { "Player ${book.profiles.size + 1}" }, themeId, emptySet())
         save(book.copy(profiles = book.profiles + profile))
         switchTo(profile.id)
     }

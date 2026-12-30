@@ -6,7 +6,6 @@ import dev.odinportal.lumen.home.shell.tapToFocus
 import androidx.compose.ui.platform.testTag
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,7 +57,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odinportal.lumen.core.settings.HomeBackground
-import dev.odinportal.lumen.home.ui.LumenIconImage
 import dev.odinportal.lumen.home.theme.LumenBrushes
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.BackStackEntry
@@ -82,6 +79,7 @@ import dev.odinportal.lumen.home.ui.SeleneTile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import dev.odinportal.lumen.home.theme.LumenShapes
+import dev.odinportal.lumen.home.shell.pickWallpapersFolder
 
 /**
  * Selene's look picker (`ProfileSteps` ThemeStep then BackgroundStep), from the menu's Theme and Settings > Theme.
@@ -185,7 +183,7 @@ fun ThemePickerScreen(controller: ShellController, entry: BackStackEntry, profil
                     } else {
                         controller.updateSettings { it.copy(themeId = themeId, wallpaper = chosen, homeBackground = show) }
                     }
-                    // saved from the menu's Theme: home again, in its Spotlight or Collection (user, 2026-12-05); from the
+                    // saved from the menu's Theme: home again, (user, 2026-12-05); from the
                     // profile steps: back to where they were opened
                     if (profileId == null) controller.navigator.popToRoot() else controller.leaveProfileSteps()
                 }
@@ -224,14 +222,9 @@ fun ThemePickerScreen(controller: ShellController, entry: BackStackEntry, profil
         },
         label = "lookStep",
     ) { shown ->
-        // the sample home shows the cards this Spotlight row shows and the clock as Look > 24-hour clock has it
+        // the sample home shows the clock as Top bar > 24-hour clock has it
         val context = androidx.compose.ui.platform.LocalContext.current
-        val kids = controller.profiles.activeKids != null
         val sample = SampleLook(
-            cards = SpotlightCard.entries.filter {
-                (it != SpotlightCard.STORE || (controller.deps.store != null && !kids)) &&
-                    (it != SpotlightCard.NEWS || (controller.deps.news != null && !kids)) && it.shownBy(settings.spotlight)
-            },
             clock = dev.odinportal.lumen.home.shell.clockFormat(context, settings.clock24Hour)
                 .format(java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 16); set(java.util.Calendar.MINUTE, 20) }.time),
         )
@@ -484,17 +477,17 @@ private fun WallpaperGrid(palette: LumenPalette, choices: List<WallpaperChoice>,
     }
 }
 
-/** What the sample home copies from the player's own: the Spotlight cards it leads with and the clock's format. */
-private data class SampleLook(val cards: List<SpotlightCard>, val clock: String)
+/** What the sample home copies from the player's own: the clock's format. */
+private data class SampleLook(val clock: String)
 
 private val LocalSampleLook = androidx.compose.runtime.staticCompositionLocalOf {
-    SampleLook(listOf(SpotlightCard.ACTIVITY, SpotlightCard.SURPRISE, SpotlightCard.STORE), "4:20 PM")
+    SampleLook("4:20 PM")
 }
 
 /**
  * Selene's `Preview` / `SampleHome`: Clair Obscur: Expedition 33 on a home drawn in [palette] at 1920 × 1080, scaled into a
  * 16:9 box [widthSu] wide: the background, the game's art when [art], Selene's three shades, the tabs and the clock, the
- * row (the player's Spotlight cards, the game picked and glowing, more covers), its logo with Play and Details, and the hints. A new look
+ * row (the game picked and glowing, more covers), its logo with Play and Details, and the hints. A new look
  * fades in over 160 ms.
  */
 @Composable
@@ -550,18 +543,8 @@ private fun SampleHome(palette: LumenPalette, wallpaper: String?, art: Boolean) 
         val look = LocalSampleLook.current
         androidx.compose.foundation.text.BasicText(look.clock, Modifier.align(Alignment.TopEnd).padding(top = v(36f), end = v(70f)), style = text(32f))
 
-        // the row: the Spotlight cards, then games, the sample game picked (bigger, its ring glowing)
+        // the row of games, the sample game picked (bigger, its ring glowing)
         Row(Modifier.padding(start = v(80f), top = v(140f)), verticalAlignment = Alignment.Top) {
-            look.cards.forEach { card ->
-                Box(
-                    Modifier.padding(end = v(18f)).size(v(160f))
-                        .background(colors.glassAt(0.72f), RoundedCornerShape(v(14f)))
-                        .border(v(1f), colors.inkAt(0.12f), RoundedCornerShape(v(14f))),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LumenIconImage(card.icon, colors.inkAt(0.9f), Modifier.size(v(76f)))
-                }
-            }
             Box(
                 Modifier.padding(end = v(18f)).size(v(220f))
                     .dropShadowGlow(colors.focus, v(30f))

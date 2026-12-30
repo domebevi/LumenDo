@@ -33,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import dev.odinportal.lumen.home.shell.signOutOfSteam
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w832dp-h468dp-land-xhdpi")
@@ -150,12 +151,11 @@ class SteamAccountUiTest {
     }
 
     private fun twoProfiles() = dev.odinportal.lumen.home.shell.MemoryProfileStore().apply {
-        val mode = dev.odinportal.lumen.home.shell.HomeMode.SPOTLIGHT
         write(
             dev.odinportal.lumen.home.shell.ProfileBook(
                 listOf(
-                    dev.odinportal.lumen.home.shell.Profile("p1", "Ana", "selene", emptySet(), mode),
-                    dev.odinportal.lumen.home.shell.Profile("p2", "Ben", "selene", emptySet(), mode),
+                    dev.odinportal.lumen.home.shell.Profile("p1", "Ana", "selene", emptySet()),
+                    dev.odinportal.lumen.home.shell.Profile("p2", "Ben", "selene", emptySet()),
                 ),
                 activeId = "p1",
             ),
@@ -239,9 +239,7 @@ class SteamAccountUiTest {
     fun emptyGameNativeTabShowsTheSteamCodeAndOffersTheSyncFolder() {
         start(games = listOf(fakeGame(1)))
         shell.folderPicker.result = "content://tree/gamenative"
-        // tabs: GameNative, All, Android
-        press(InputAction.PREV_TAB)
-
+        // tabs: GameNative (the home opens on it), All, Android
         compose.onNodeWithText("Add your Steam games").assertExists()
         assertEquals(1, shell.steam.qrStarts)
         compose.onNodeWithTag(HomeKeys.EMPTY_ACTION).assertIsFocused()

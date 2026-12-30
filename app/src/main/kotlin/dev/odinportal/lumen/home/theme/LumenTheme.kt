@@ -61,7 +61,7 @@ private fun LumenThemeWith(
     val metrics = context.resources.displayMetrics
     // the whole window, system bars included: Lumen is edge to edge and hides the bars, but for its first frames they
     // still show and screenHeightDp / the constraints are shorter; sizing from them made everything jump when the bars
-    // went (user, 2026-12-05: the start-up animation)
+    // went (user, 2026-12-05)
     val fullWindowPx = remember(configuration) { fullWindowSizePx(context) }
     val panelHeightInches = LocalPanelHeightInches.current
         ?: LumenScale.physicalHeightInches(

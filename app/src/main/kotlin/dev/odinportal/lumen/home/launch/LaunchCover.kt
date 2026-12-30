@@ -11,7 +11,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.su
@@ -34,7 +32,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
-import kotlin.math.roundToInt
 
 /** Selene's launch timings (`HomeNav.ShowCoverWindow`, `CloseCoverWindow`). */
 object LaunchCoverTiming {
@@ -49,8 +46,6 @@ object LaunchCoverTiming {
     const val TO_BLACK_MS = 800
     const val DARKEN_MS = 1000
     const val BRIGHTEN_MS = 500
-    const val BLACK_HOLD_MS = 300L
-    const val MELT_MS = 700
 
     /** Selene's "Soft" launch shade (the default): the radial dim's alpha at the centre and the edge. */
     const val DIM_CENTRE = 0x60 * 0.5f / 255f

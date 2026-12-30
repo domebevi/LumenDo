@@ -37,18 +37,11 @@ class DataStoreUiSettingsRepositoryTest {
     fun newSettingsStartAsLumenShipsAndComeBackAsWritten() = runBlocking {
         repository.update { UiSettings() }
         val shipped = repository.settings.first()
-        assertEquals(SpotlightSettings(), shipped.spotlight)
         assertEquals(NotificationSettings(), shipped.notifications)
         assertEquals(true, shipped.startUpSound)
 
-        val spotlight = SpotlightSettings(
-            activityCard = false,
-            surpriseCard = false,
-            newsCard = false,
-            storeCard = false,
-            cardPictures = false,
+        val library = LibrarySettings(
             trailerDelay = TrailerDelay.NEVER,
-            idleScreen = IdleScreenAfter.MIN_20,
             backgroundShade = 25,
         )
         val notifications = NotificationSettings(
@@ -58,16 +51,16 @@ class DataStoreUiSettingsRepositoryTest {
             time = NoticeTime.LONG,
             updateChecks = false,
         )
-        repository.update { it.copy(startUpSound = false, spotlight = spotlight, notifications = notifications) }
+        repository.update { it.copy(startUpSound = false, library = library, notifications = notifications) }
 
         val read = DataStoreUiSettingsRepository(RuntimeEnvironment.getApplication()).settings.first()
-        assertEquals(spotlight, read.spotlight)
+        assertEquals(library, read.library)
         assertEquals(notifications, read.notifications)
         assertEquals(false, read.startUpSound)
 
         // a shade outside the slider is kept on it
-        repository.update { it.copy(spotlight = it.spotlight.copy(backgroundShade = 140)) }
-        assertEquals(100, repository.settings.first().spotlight.backgroundShade)
+        repository.update { it.copy(library = it.library.copy(backgroundShade = 140)) }
+        assertEquals(100, repository.settings.first().library.backgroundShade)
     }
 
     /** Second screen starts off (on only on the Thor) and is kept as written. */
@@ -96,18 +89,12 @@ class DataStoreUiSettingsRepositoryTest {
     fun layoutAndAccountSettingsStartAsBeforeAndAreKept() = runBlocking {
         repository.update { UiSettings() }
         val fresh = repository.settings.first()
-        assertEquals(GameLibrarySettings(), fresh.gameLibrary)
-        assertEquals(ArtBookSettings(), fresh.artBook)
-        assertEquals(true, fresh.spotlight.achievements && fresh.spotlight.stats && fresh.spotlight.screenshots)
-        assertEquals(true, fresh.library.stats && fresh.library.logos)
+        assertEquals(true, fresh.library.logos)
         assertEquals(true, fresh.steamAutoSync)
         assertEquals(false, fresh.storeHideOwned)
 
         val changed = fresh.copy(
-            spotlight = fresh.spotlight.copy(achievements = false, stats = false, screenshots = false),
-            library = fresh.library.copy(stats = false, logos = false),
-            gameLibrary = GameLibrarySettings(LibraryTileSize.LARGE, LibraryTileNames.OFF, LibraryBackground.GAME_ART, dimNotInstalled = false),
-            artBook = ArtBookSettings(ArtBookPanelArt.GAMES, logos = false, speed = ArtBookSpeed.SLOW, sources = false, systems = false),
+            library = fresh.library.copy(logos = false),
             steamAutoSync = false,
             storeHideOwned = true,
         )
@@ -166,7 +153,6 @@ class DataStoreUiSettingsRepositoryTest {
     fun mediaDownloadsStartAllowedAndAStoredChoiceIsKept() = runBlocking {
         val fresh = repository.mediaDownloads.first()
         assertEquals(MediaConsent.ALLOWED, fresh.consent)
-        assertEquals(true, fresh.artAllowed)
         assertEquals(true, fresh.trailersAllowed)
 
         repository.updateMediaDownloads { it.copy(consent = MediaConsent.NOT_NOW) }

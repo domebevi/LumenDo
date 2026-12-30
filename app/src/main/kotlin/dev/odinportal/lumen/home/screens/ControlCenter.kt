@@ -35,11 +35,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -65,7 +60,7 @@ import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.lumenGlassPanel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import dev.odinportal.lumen.home.shell.checkForUpdates
 
 /** One icon in Selene's menu: its mark, its name (and a quieter second line), what A does. */
 class MenuItem(
@@ -103,8 +98,6 @@ class ControlCenter(
     private val controller: ShellController,
     /** Opens the signed-in profile's menu (Profile, Trophies, Switch user, Log out); the profile item does with one. */
     private val openProfileMenu: (() -> Unit)? = null,
-    /** Switches the home to a layout keeping its game in focus; without one, the layout is just set. */
-    private val switchLayout: ((dev.odinportal.lumen.home.shell.HomeMode) -> Unit)? = null,
 ) {
     var open by mutableStateOf(false)
         private set
@@ -122,12 +115,6 @@ class ControlCenter(
         private set
     var openedAt by mutableIntStateOf(0)
         private set
-
-    /** The order Sort set while the menu is up (its second line shows it at once); null reads the stored one. */
-    private var sortedTo by mutableStateOf<dev.odinportal.lumen.home.shell.CollectionOrder?>(null)
-
-    /** The layout Layout set while the menu is up; null reads the stored one. */
-    private var layoutTo by mutableStateOf<dev.odinportal.lumen.home.shell.HomeMode?>(null)
 
     fun items(): List<MenuItem> = buildList {
         val profile = controller.profiles.active
@@ -171,9 +158,6 @@ class ControlCenter(
         }
         val controls = controller.deps.deviceControls
         add(MenuItem("sound", "Sound", if (controls.isMuted()) "Muted" else "${controls.volumePercent()}%", LumenIcon.SOUND) { openCard("sound") })
-        val prefs = controller.deps.preferences
-        // the home's layout is chosen in Settings > Home Screen > Layout only (user, 2026-12-07: not in the menu)
-        val layout = layoutTo ?: prefs.homeMode.value
         // (sorting lives with the layouts themselves: the Library's sort button, Settings; not in this menu, user 2026-12-07)
         // no Power item (user, 2026-12-05): the device's own power button sleeps it
         // one Update only: Lumen's own shows when a newer version is out (Settings > Update checks by hand)
@@ -205,8 +189,6 @@ class ControlCenter(
         index = openIndex(items)
         card = null
         status = ""
-        sortedTo = null
-        layoutTo = null
         open = true
         openedAt++
         controller.sounds.play(UiSound.OPEN_PANEL)
@@ -371,8 +353,6 @@ private const val CELL = 96f
 internal fun menuItemTag(key: String) = "menu:$key"
 internal const val MENU_VOLUME_TAG = "menu:volume"
 private const val OPEN_ON = "settings"
-internal const val SORT_ITEM = "sort"
-internal const val LAYOUT_ITEM = "layout"
 private const val RING = 70f
 
 @Composable

@@ -8,13 +8,8 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import dev.odinportal.lumen.core.settings.IdleScreenAfter
-import dev.odinportal.lumen.core.settings.LibraryBackground
-import dev.odinportal.lumen.core.settings.LibraryTileNames
-import dev.odinportal.lumen.core.settings.LibraryTileSize
 import dev.odinportal.lumen.core.settings.NoticeTime
 import dev.odinportal.lumen.core.settings.NotificationSettings
-import dev.odinportal.lumen.core.settings.SpotlightSettings
 import dev.odinportal.lumen.core.settings.TrailerDelay
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.fakes.FakeShell
@@ -43,7 +38,7 @@ import org.robolectric.annotation.Config
 /** Settings > Spotlight and Notifications with the controller: every new row is reached, set and saved at once. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w832dp-h468dp-land-xhdpi")
-class SpotlightNotificationSettingsRowsTest {
+class ShelfAndNotificationSettingsRowsTest {
     @get:Rule
     val compose = createComposeRule()
 
@@ -96,12 +91,6 @@ class SpotlightNotificationSettingsRowsTest {
         assertEquals(expected, focused())
     }
 
-    /** Down until [key] has the focus (rows of the long Home Screen group). */
-    private fun downTo(key: String) {
-        repeat(60) { if (focused() != key) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        assertEquals(key, focused())
-    }
-
     /** A on a choice opens its list; [steps] down (or up) and A picks. */
     private fun pick(steps: Int) {
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -109,82 +98,6 @@ class SpotlightNotificationSettingsRowsTest {
         repeat(kotlin.math.abs(steps)) { press(if (steps > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP) }
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithTag(ChoiceListKeys.LIST).assertDoesNotExist()
-    }
-
-    @Test
-    fun everyStartUpRowIsReachedAndSetWithTheController() {
-        openGroup(SettingsGroup.START_UP)
-        assertEquals("use_as_home", focused())
-        // one row opens Android's home apps: no Default home app beside it (owner, 2026-12-06)
-        compose.onNodeWithTag("default_home").assertDoesNotExist()
-        compose.onNodeWithText("Default home app").assertDoesNotExist()
-        down("home_view")
-
-        val prefs = shell.preferences
-        down(SettingsKeys.HOME_START_TAB)
-        compose.onNodeWithText("All").assertExists()
-        // All (index 1) up to Last used
-        pick(-1)
-        assertEquals(dev.odinportal.lumen.home.shell.HOME_START_LAST_USED, prefs.homeStartTab.value)
-        pick(3)
-        assertEquals(SourceTab.DROIDDECK.name, prefs.homeStartTab.value)
-
-        down(SettingsKeys.HOME_START_FILTER)
-        compose.onNodeWithText("All games").assertExists()
-        pick(1)
-        assertEquals("FAVOURITES", prefs.homeStartFilter.value)
-
-        down(SettingsKeys.TAB_ORDER)
-        down(SettingsKeys.COLLECTION_ORDER)
-
-        // first of Games shown, where the "my whole Steam library shows" question looks (Reddit, 2026-12)
-        down(SettingsKeys.HIDE_NOT_INSTALLED)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertTrue(ui.hideNotInstalled)
-
-        downTo(SettingsKeys.START_UP_ANIMATION)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(prefs.startUpAnimation.value)
-
-        down(SettingsKeys.START_UP_SOUND)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(ui.startUpSound)
-
-        val d = dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
-        val changed = changedSettings(
-            UiSettings(startUpSound = ui.startUpSound, hideNotInstalled = ui.hideNotInstalled), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, null, d.GAME_SONGS,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
-            homeStartTab = prefs.homeStartTab.value, homeStartFilter = prefs.homeStartFilter.value, startUpAnimation = prefs.startUpAnimation.value,
-        )
-        assertEquals(
-            setOf(
-                SettingsKeys.HOME_START_TAB, SettingsKeys.HOME_START_FILTER, SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.START_UP_ANIMATION,
-                SettingsKeys.START_UP_SOUND,
-            ),
-            changed,
-        )
-
-        compose.runOnUiThread { resetLumenSettings(controller) }
-        compose.waitForIdle()
-        assertEquals(d.HOME_START_TAB, prefs.homeStartTab.value)
-        assertEquals(d.HOME_START_FILTER, prefs.homeStartFilter.value)
-        assertTrue(prefs.startUpAnimation.value)
-        assertTrue(ui.startUpSound)
-        assertFalse(ui.hideNotInstalled)
-    }
-
-    @Test
-    fun theNewStartUpChoicesStartAsLumenAlwaysDid() {
-        val d = dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
-        assertEquals(SourceTab.ALL.name, d.HOME_START_TAB)
-        assertEquals(HomeFilter.ALL.name, d.HOME_START_FILTER)
-        assertTrue(d.START_UP_ANIMATION)
-        assertEquals(dev.odinportal.lumen.core.settings.LibrarySettings(trailers = true, genres = true, achievements = true), UiSettings().library)
-        // Opens on: the chosen source, the last one for Last used, All for a name Lumen doesn't know
-        assertEquals("ALL", startTabName(d.HOME_START_TAB, "MOONLIGHT"))
-        assertEquals("MOONLIGHT", startTabName(dev.odinportal.lumen.home.shell.HOME_START_LAST_USED, "MOONLIGHT"))
-        assertEquals("EMULATION", startTabName("EMULATION", "ALL"))
-        assertEquals("ALL", startTabName("STEAM", "ALL"))
     }
 
     @Test
@@ -233,30 +146,25 @@ class SpotlightNotificationSettingsRowsTest {
         compose.runOnUiThread {
             shell.settings.state.value = ui.copy(
                 startUpSound = false,
-                spotlight = SpotlightSettings(surpriseCard = false, trailerDelay = TrailerDelay.S5),
-                library = dev.odinportal.lumen.core.settings.LibrarySettings(genres = false),
+                library = dev.odinportal.lumen.core.settings.LibrarySettings(genres = false, trailerDelay = TrailerDelay.S5),
                 notifications = NotificationSettings(sessionCard = false, time = NoticeTime.SHORT),
             )
         }
         compose.waitForIdle()
         assertEquals(
             setOf(
-                SettingsKeys.START_UP_SOUND, SpotlightSettingsKeys.card(SpotlightCard.SURPRISE), SpotlightSettingsKeys.TRAILER_DELAY,
+                SettingsKeys.START_UP_SOUND, LibrarySettingsKeys.TRAILER_DELAY,
                 LibrarySettingsKeys.GENRES, NotificationSettingsKeys.SESSION_CARD, NotificationSettingsKeys.TIME,
             ),
-            changedSpotlightAndNotifications(ui),
+            changedShelfAndNotifications(ui),
         )
         // Settings opens on Home Screen; Changed is at the foot, above Search (user, 2026-12-07)
         repeat(SettingsGroup.entries.size) { if (focused() != SettingsGroup.CHANGED.key) press(KeyEvent.KEYCODE_DPAD_DOWN) }
         assertEquals(SettingsGroup.CHANGED.key, focused())
-        // Spotlight's come first under Changed, under its name
-        compose.onNodeWithTag(SpotlightSettingsKeys.card(SpotlightCard.SURPRISE)).assertExists()
-        compose.onNodeWithTag(SpotlightSettingsKeys.TRAILER_DELAY).assertExists()
-        compose.onNodeWithTag(SpotlightSettingsKeys.IDLE_SCREEN).assertDoesNotExist()
+        compose.onNodeWithTag(LibrarySettingsKeys.TRAILER_DELAY).assertExists()
 
         compose.runOnUiThread { resetLumenSettings(controller) }
         compose.waitForIdle()
-        assertEquals(SpotlightSettings(), ui.spotlight)
         assertEquals(dev.odinportal.lumen.core.settings.LibrarySettings(), ui.library)
         assertEquals(NotificationSettings(), ui.notifications)
         assertTrue(ui.startUpSound)
@@ -289,7 +197,7 @@ class SpotlightNotificationSettingsRowsTest {
         val d = dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
         return changedSettings(
             UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, null, d.GAME_SONGS,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
+            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.BATTERY_SAVER, d.REFRESH_POLICY,
             askAtStart = controller.profiles.book.askAtStart,
         )
     }
@@ -297,11 +205,11 @@ class SpotlightNotificationSettingsRowsTest {
     @Test
     fun searchFindsTheNewRows() {
         val items = listOf(
-            SettingsItem.Toggle(SpotlightSettingsKeys.card(SpotlightCard.NEWS), "News card", checked = true, onToggle = {}),
+            SettingsItem.Toggle(LibrarySettingsKeys.GENRES, "Genres", checked = true, onToggle = {}),
             SettingsItem.Toggle(NotificationSettingsKeys.SOUND, "Notification sound", checked = true, onToggle = {}),
         )
-        assertEquals(listOf(SpotlightSettingsKeys.card(SpotlightCard.NEWS)), findSettings(items, "news").map { it.key })
-        assertEquals("Layouts · Spotlight cards", findSettings(items, "news card").single().where)
+        assertEquals(listOf(LibrarySettingsKeys.GENRES), findSettings(items, "genres").map { it.key })
+        assertEquals("Look · Info", findSettings(items, "genres").single().where)
         assertEquals("Notifications", findSettings(items, "notification sound").single().where)
     }
 }

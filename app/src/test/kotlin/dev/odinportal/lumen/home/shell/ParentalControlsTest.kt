@@ -125,7 +125,7 @@ class ParentalControlsTest {
     fun kidsSettingsKeepThroughTheProfileFile() {
         val kids = KidsSettings(setOf("g1", "g3"), PlayLimit.H_2, listOf(SignedInSpan(1L, 2L), SignedInSpan(3L, null)))
         val book = ProfileBook(
-            listOf(Profile("a", "Ann", "selene", emptySet(), HomeMode.SPOTLIGHT), Profile("b", "Bo", "selene", emptySet(), HomeMode.SPOTLIGHT, kids = kids)),
+            listOf(Profile("a", "Ann", "selene", emptySet()), Profile("b", "Bo", "selene", emptySet(), kids = kids)),
             "b",
         )
         val read = ProfileBook.fromJson(book.toJson())
@@ -157,8 +157,8 @@ class ParentalControlsTest {
     @Test
     fun aBackupKeepsThePinHashAndARestoreNeverReplacesOne() {
         val backup = SettingsBackup(
-            swapConfirmBack = false, homeMode = HomeMode.SPOTLIGHT, interfaceSounds = true, soundVolume = 80, trailerSound = false,
-            gameSongs = true, songsWithoutTrailers = false, musicVolume = 50, spotlightOrder = SpotlightOrder.LAST_PLAYED,
+            swapConfirmBack = false, interfaceSounds = true, soundVolume = 80, trailerSound = false,
+            gameSongs = true, songsWithoutTrailers = false, musicVolume = 50,
             batterySaver = BatterySaver.WHEN_LOW, refreshPolicy = RefreshPolicy.DYNAMIC, ui = UiSettings(), downloads = MediaDownloads(),
             favourites = emptySet(), hidden = emptySet(),
         )

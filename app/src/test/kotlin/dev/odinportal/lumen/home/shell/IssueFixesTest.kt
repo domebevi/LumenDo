@@ -5,7 +5,6 @@ import dev.odinportal.lumen.core.library.InstallState
 import dev.odinportal.lumen.home.fakes.FakeRetroAchievements
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
-import dev.odinportal.lumen.home.screens.HomeFilter
 import dev.odinportal.lumen.home.screens.SourceTab
 import dev.odinportal.lumen.home.screens.homeLibrary
 import dev.odinportal.lumen.home.screens.SettingsGroup
@@ -132,9 +131,9 @@ class IssueFixesTest {
     @Test
     fun aGameLeftOffTheHomeIsOutOfAllButStaysInItsOwnTabAndCollections() {
         val off = setOf("g1")
-        assertFalse(onHome("g1", SourceTab.ALL, HomeFilter.ALL, off))
-        assertTrue(onHome("g1", SourceTab.ANDROID, HomeFilter.ALL, off))
-        assertTrue(onHome("g2", SourceTab.ALL, HomeFilter.ALL, off))
+        assertFalse(onHome("g1", SourceTab.ALL, off))
+        assertTrue(onHome("g1", SourceTab.ANDROID, off))
+        assertTrue(onHome("g2", SourceTab.ALL, off))
     }
 
     /** One tile in All stands for every copy: left off the home, its other copy no longer took its place. */
@@ -142,9 +141,9 @@ class IssueFixesTest {
     fun aGameLeftOffTheHomeTakesItsOtherCopiesWithIt() {
         val off = offHomeWithCopies(listOf("g1"), copies())
         assertEquals(setOf("g1", "g2"), off)
-        assertFalse(onHome("g2", SourceTab.ALL, HomeFilter.ALL, off))
-        assertTrue("still in its own tab", onHome("g2", SourceTab.MOONLIGHT, HomeFilter.ALL, off))
-        assertTrue(onHome("g3", SourceTab.ALL, HomeFilter.ALL, off))
+        assertFalse(onHome("g2", SourceTab.ALL, off))
+        assertTrue("still in its own tab", onHome("g2", SourceTab.MOONLIGHT, off))
+        assertTrue(onHome("g3", SourceTab.ALL, off))
         assertTrue(offHomeWithCopies(emptyList(), copies()).isEmpty())
     }
 
@@ -217,7 +216,7 @@ class IssueFixesTest {
     fun whatTheHomeShowsIsUnderHomeScreen() {
         // user, 2026-12-10: settings looked for under Home Screen were elsewhere (Play trailers was under System > More)
         for (key in listOf(
-            SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.PLATFORMS, SettingsKeys.COLLECTIONS,
+            SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.COLLECTIONS,
             SettingsKeys.TOP_BAR_CLOCK, SettingsKeys.TOP_BAR_BATTERY, SettingsKeys.TAB_ORDER,
         )) {
             assertEquals(key, SettingsGroup.START_UP, settingsGroupOf(key))
