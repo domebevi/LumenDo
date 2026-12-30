@@ -100,6 +100,9 @@ sealed interface Destination {
     /** LumenDo: the settings of the emulator that plays [system], from its platform's page. */
     data class EmulatorSettings(val system: String) : Destination
 
+    /** LumenDo: where each emulator keeps its data (Settings > Games > Folders). */
+    data object EmulatorFolders : Destination
+
     /** LumenDo: the streaming PC's MAC address for Wake PC (Settings > Connections > PC streaming). */
     data object PcWake : Destination
 

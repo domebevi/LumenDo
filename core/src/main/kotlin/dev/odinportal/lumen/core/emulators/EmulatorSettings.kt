@@ -3,6 +3,8 @@ package dev.odinportal.lumen.core.emulators
 import android.net.Uri
 import dev.odinportal.lumen.core.library.SafLocation
 import dev.odinportal.lumen.core.retro.EmulatorProfile
+import dev.odinportal.lumen.core.retro.PpssppProfile
+import dev.odinportal.lumen.core.retro.RetroArchProfile
 
 /** LumenDo: what one platform's emulator is set to, and what can be chosen. */
 data class EmulatorSettingsState(
@@ -12,6 +14,9 @@ data class EmulatorSettingsState(
     /** Where the emulator keeps the platform's saves, as a path; null when it isn't known. */
     val savesFolder: String?,
 )
+
+/** LumenDo: where an emulator keeps its data and looks for BIOS files, as paths; [bios] is null when Lumen can't tell. */
+data class EmulatorFolders(val data: String, val bios: String? = null)
 
 /** LumenDo: the emulators' own settings, read and changed from a platform's page (user, 2026-12-30). */
 class EmulatorSettings(private val editor: EmulatorFileEditor, private val sdCard: () -> String?) {
@@ -29,6 +34,29 @@ class EmulatorSettings(private val editor: EmulatorFileEditor, private val sdCar
             shapes = found.options.shapes,
             savesFolder = found.options.saves(choice.substringBefore('/'), found.settings, sdCard(), found.texts),
         )
+    }
+
+    /** Where [packageName] keeps its data, by its own settings; null for one Lumen doesn't know or that was never opened, or without root. */
+    suspend fun folders(packageName: String): EmulatorFolders? {
+        suspend fun text(path: String): String? = editor.read(listOf(path))?.single()?.let(::utf8)
+        return when (val profile = EmulatorProfile.of(packageName)) {
+            null -> null
+            RetroArchProfile -> text("${EmulatorProfile.appFolder(packageName)}/retroarch.cfg")
+                ?.let { cfg -> RetroArchOptions.savesIn(cfg)?.let { EmulatorFolders(it, RetroArchOptions.biosIn(cfg)) } }
+            else -> {
+                val settings = profile.settingsPath(packageName)?.let { text(it) }
+                val folder = profile.folder(packageName, settings, sdCard()) ?: return null
+                if (text("$folder/${profile.files.first()}") == null) return null
+                EmulatorFolders(folder.removeSuffix("/SYSTEM").takeIf { profile == PpssppProfile } ?: folder)
+            }
+        }
+    }
+
+    /** Where [choice] keeps [system]'s saves; RetroArch's are in one folder for every core. */
+    suspend fun savesFolder(choice: String, system: String): String? {
+        find(choice, system)?.let { return it.options.saves(choice.substringBefore('/'), it.settings, sdCard(), it.texts) }
+        val packageName = choice.substringBefore('/')
+        return if (EmulatorProfile.of(packageName) == RetroArchProfile) folders(packageName)?.data else null
     }
 
     suspend fun setResolution(choice: String, system: String, resolution: EmulatorResolution): EmulatorEdit =
@@ -70,6 +98,9 @@ class EmulatorSettings(private val editor: EmulatorFileEditor, private val sdCar
             val id = if (volume == PRIMARY) "primary" else volume.removePrefix("/storage/")
             return SafLocation.storageFolder("$id:" + path.removePrefix(volume).trim('/'))
         }
+
+        /** The path of the folder [location] names (a granted tree or a folder inside one); null for one that isn't on storage. */
+        fun pathOf(location: String): String? = EmulatorProfile.pathOf(location)
 
         private const val PRIMARY = "/storage/emulated/0"
 

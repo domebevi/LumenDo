@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.odinportal.lumen.core.emulators.EmulatorSettings
 import dev.odinportal.lumen.core.emulators.EmulatorSettingsState
 import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameEntry
@@ -62,7 +63,7 @@ object PlatformKeys {
     const val LOGO_REMOVE = "platform:logo_remove"
     const val SAVES_RESET = "platform:saves_reset"
 
-    /** Settings > Games > Folders: the Saves folder. */
+    /** Settings > Games > Folders: the Systems folder (Saves before). */
     const val SAVES_ROOT = "platforms:saves"
 
     /** The row in Settings > Games that opens [system]'s page. */
@@ -100,16 +101,20 @@ internal fun platformSavesItems(
     found: Map<String, String>,
     pick: () -> Unit,
     reset: () -> Unit,
+    /** Where the emulator keeps them now, as a path; null when it isn't known. */
+    emulators: String? = null,
 ): List<SettingsItem> {
     val chosen = folders.chosen[system]
+    val elsewhere = emulators?.takeIf { path -> chosen?.let(EmulatorSettings::pathOf)?.let { !it.equals(path, ignoreCase = true) } == true }
     val label = platformFolderLabel(system, folders, savesRoot, found)
     return listOfNotNull(
         SettingsItem.Action(
             key = PlatformKeys.SAVES,
             label = "Saves folder",
             about = when {
+                elsewhere != null -> "The emulator now uses ${storageLabel(elsewhere)}. A picks another."
                 chosen != null -> "Chosen for $name. A picks another."
-                label != null -> "Found in your Saves folder. A picks another."
+                label != null -> "Found in your Systems folder. A picks another."
                 else -> "A picks the folder with the $name saves."
             },
             onActivate = pick,
@@ -117,8 +122,8 @@ internal fun platformSavesItems(
         ),
         SettingsItem.Action(
             key = PlatformKeys.SAVES_RESET,
-            label = "Use the Saves folder's",
-            about = "Uses the $name folder inside your Saves folder again.",
+            label = "Use the Systems folder's",
+            about = "Uses the $name folder inside your Systems folder again.",
             onActivate = reset,
             chevron = false,
         ).takeIf { chosen != null },
@@ -311,7 +316,11 @@ private fun EmulatedPlatformScreen(controller: ShellController, entry: BackStack
     val emulatorSettings by produceState<EmulatorSettingsState?>(null, emulator) {
         value = null
         value = emulator?.let { deps.emulatorSettings?.read(it, system) }
-        value?.savesFolder?.let { controller.useEmulatorSavesFolder(system, it) }
+    }
+    val emulatorSaves by produceState<String?>(null, emulator) {
+        value = null
+        value = emulator?.let { deps.emulatorSettings?.savesFolder(it, system) }
+        value?.let { controller.useEmulatorSavesFolder(system, it) }
     }
     val logos by deps.platformLogos.logos.collectAsStateWithLifecycle()
     val romM by deps.romm.state.collectAsStateWithLifecycle()
@@ -352,13 +361,14 @@ private fun EmulatedPlatformScreen(controller: ShellController, entry: BackStack
         ).takeIf { emulatorSettings?.hasDisplay == true },
         *platformSavesItems(
             system, name, saveFolders, savesRoot, savesFound,
-            pick = { controller.pickPlatformSavesFolder(system, emulatorSettings?.savesFolder) },
+            pick = { controller.pickPlatformSavesFolder(system, emulatorSaves) },
             reset = { controller.clearPlatformSavesFolder(system) },
+            emulators = emulatorSaves,
         ).toTypedArray(),
         *platformSaveSyncItems(
             place = savesPlace,
             on = system in syncing,
-            ready = savesPlace in savesPlaces(romM = romM.address != null, drive = drive.connected) && (saveFolders.chosen[system] != null || (saveFolders.auto && savesRoot != null)),
+            ready = savesPlace in savesPlaces(romM = romM.address != null, drive = drive.connected) && (system in syncing || platformFolderLabel(system, saveFolders, savesRoot, savesFound) != null),
             toggle = { controller.setSaveSync(system, it) },
             send = { controller.sendPlatformSaves(system) },
             get = { controller.getPlatformSaves(system) },

@@ -126,10 +126,42 @@ fun ShellController.setAutoPlatformFolders(on: Boolean) {
     runLibraryAction("Couldn't change the folders") { deps.libraryActions.setAutoPlatformFolders(on) }
 }
 
-/** LumenDo: the Saves folder (a folder per system); the picker opens on it, else the ROMs folder (user, 2026-12-20). */
-fun ShellController.pickSavesFolder() {
-    val start = (deps.libraryActions.savesFolder.value ?: deps.libraryActions.romsFolder.value)?.let(::pickerStart)
-    pickFolder(start, refresh = false) { treeUri -> deps.libraryActions.setSavesFolder(treeUri) }
+/** LumenDo: the folder with Roms, Systems and BIOS inside: one choice for the three (user, 2026-12-30). */
+fun ShellController.pickMainFolder() = pickSuggested({ deps.libraryActions.suggestedMainFolder() }, successSound = false) { treeUri ->
+    val setup = deps.libraryActions.setMainFolder(treeUri)
+    val (title, body) = mainFolderNotice(setup)
+    showNotice(title, body, if (setup.any) NoticeKind.DONE else NoticeKind.ALERT)
+}
+
+/** LumenDo: what choosing the main folder found: a title and a line. */
+internal fun mainFolderNotice(setup: dev.odinportal.lumen.core.library.MainFolderSetup): Pair<String, String> {
+    if (!setup.any) return "Nothing found there" to "It needs a Roms, Systems or BIOS folder inside."
+    val folders = listOf("Roms" to setup.roms, "Systems" to setup.systems, "BIOS" to setup.bios)
+    val missing = folders.filterNot { it.second }.joinToString(", ") { it.first }
+    return "Found ${folders.filter { it.second }.joinToString(", ") { it.first }}" to if (missing.isEmpty()) "" else "Not there: $missing."
+}
+
+/** LumenDo: the Systems folder (a folder per emulator); the picker opens on the one beside Roms, else the one in use. */
+fun ShellController.pickSavesFolder() = pickSuggested(
+    { deps.libraryActions.suggestedSystemsFolder() ?: (deps.libraryActions.savesFolder.value ?: deps.libraryActions.romsFolder.value)?.let(::pickerStart) },
+) { treeUri -> deps.libraryActions.setSavesFolder(treeUri) }
+
+fun ShellController.pickBiosFolder() = pickSuggested(
+    { (deps.libraryActions.biosFolder.value?.let(::pickerStart)) ?: deps.libraryActions.suggestedBiosFolder() ?: deps.libraryActions.romsFolder.value?.let(::pickerStart) },
+) { treeUri -> deps.libraryActions.setBiosFolder(treeUri) }
+
+private fun ShellController.pickSuggested(start: suspend () -> String?, successSound: Boolean = true, store: suspend (String) -> Unit) {
+    sounds.play(UiSound.CONFIRM)
+    deps.scope.launch {
+        val initial = try {
+            start()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        pickFolder(initial, refresh = false, sound = false, successSound = successSound, store = store)
+    }
 }
 
 fun ShellController.clearSavesFolder() {
@@ -137,24 +169,24 @@ fun ShellController.clearSavesFolder() {
     runLibraryAction("Couldn't clear the folder") { deps.libraryActions.clearSavesFolder() }
 }
 
-/** LumenDo: picks [system]'s own saves folder (Dolphin's GC folder, say); opens on the one in use, else [emulators] (a path), else the Saves folder. */
+/** LumenDo: picks [system]'s own saves folder (Dolphin's GC folder, say); opens on [emulators] (a path), else the one in use, else the Systems folder. */
 fun ShellController.pickPlatformSavesFolder(system: String, emulators: String? = null) {
-    val start = deps.libraryActions.saveFolders.value.chosen[system]?.let(::pickerStart)
-        ?: emulators?.let(EmulatorSettings::pickerStart)?.toString()
+    val start = emulators?.let(EmulatorSettings::pickerStart)?.toString()
+        ?: deps.libraryActions.saveFolders.value.chosen[system]?.let(::pickerStart)
         ?: deps.libraryActions.savesFolder.value?.let(::pickerStart)
     pickFolder(start, refresh = false) { treeUri -> deps.libraryActions.setPlatformSavesFolder(system, treeUri) }
 }
 
 /**
- * LumenDo: a platform without a saves folder takes the one its emulator keeps them in ([path]), when it is inside the Saves
- * or Roms folder. Not while its saves sync: the folder isn't changed under them.
+ * LumenDo: a platform without a saves folder takes the one its emulator keeps them in ([path]), when it is inside the
+ * Systems, Roms or main folder. Not while its saves sync: the folder isn't changed under them.
  */
 internal suspend fun ShellController.useEmulatorSavesFolder(system: String, path: String) {
     val actions = deps.libraryActions
     val folders = actions.saveFolders.value
     if (system in folders.chosen || system in deps.saveSync.systems.value) return
     if (folders.auto && system in actions.saveFolderNames()) return
-    val folder = listOfNotNull(actions.savesFolder.value, actions.romsFolder.value)
+    val folder = listOfNotNull(actions.savesFolder.value, actions.romsFolder.value, actions.mainFolder.value)
         .firstNotNullOfOrNull { EmulatorSettings.folderInside(it.toUri(), path) } ?: return
     try {
         actions.setPlatformSavesFolder(system, folder.toString())

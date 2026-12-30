@@ -35,6 +35,8 @@ import dev.odinportal.lumen.home.shell.clearWallpapersFolder
 import dev.odinportal.lumen.home.shell.formatBytes
 import dev.odinportal.lumen.home.shell.pickGameNativeFolder
 import dev.odinportal.lumen.home.shell.pickRomsFolder
+import dev.odinportal.lumen.home.shell.pickBiosFolder
+import dev.odinportal.lumen.home.shell.pickMainFolder
 import dev.odinportal.lumen.home.shell.pickSavesFolder
 import dev.odinportal.lumen.home.shell.pickWallpapersFolder
 import dev.odinportal.lumen.home.shell.reportProblem
@@ -227,6 +229,8 @@ private fun gamesItems(controller: ShellController): List<SettingsItem> {
     val removed by library.removedGames.collectAsStateWithLifecycle()
     val romsFolder by library.romsFolder.collectAsStateWithLifecycle()
     val savesFolder by library.savesFolder.collectAsStateWithLifecycle()
+    val mainFolder by library.mainFolder.collectAsStateWithLifecycle()
+    val biosFolder by library.biosFolder.collectAsStateWithLifecycle()
     val gameNativeFolder by library.gameNativeFolder.collectAsStateWithLifecycle()
     val steamFolder by library.droidDeckFolder.collectAsStateWithLifecycle()
     val platformFolders by library.platformFolders.collectAsStateWithLifecycle()
@@ -288,13 +292,18 @@ private fun gamesItems(controller: ShellController): List<SettingsItem> {
             FolderState(
                 games = romsFolder,
                 saves = savesFolder,
+                main = mainFolder,
+                bios = biosFolder,
                 gameNative = gameNativeFolder,
                 gameNativeInstalled = GameSource.GAMENATIVE in installedApps,
                 matchByName = platformFolders.auto && saveFolders.auto,
             ),
             FolderActions(
+                chooseMain = controller::pickMainFolder,
                 chooseGames = controller::pickRomsFolder,
                 chooseSaves = controller::pickSavesFolder,
+                chooseBios = controller::pickBiosFolder,
+                openEmulators = { controller.navigate(Destination.EmulatorFolders) },
                 setMatchByName = { on ->
                     controller.setAutoPlatformFolders(on)
                     controller.setAutoSaveFolders(on)

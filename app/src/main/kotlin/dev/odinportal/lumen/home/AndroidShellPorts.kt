@@ -386,6 +386,24 @@ class AndroidLibraryActions(
 
     override suspend fun systemFolderNames(): Map<String, String> = repository.systemFolderNames()
 
+    override val mainFolder: StateFlow<String?> = settings.appPreferences
+        .map { it.mainTreeUri }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    override val biosFolder: StateFlow<String?> = settings.appPreferences
+        .map { it.biosTreeUri }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    override suspend fun setMainFolder(treeUri: String) = repository.setMainFolder(Uri.parse(treeUri))
+
+    override suspend fun setBiosFolder(treeUri: String) = repository.setBiosFolder(Uri.parse(treeUri))
+
+    override suspend fun suggestedMainFolder(): String? = repository.suggestedMainFolder()?.toString()
+
+    override suspend fun suggestedSystemsFolder(): String? = repository.suggestedSystemsFolder()?.toString()
+
+    override suspend fun suggestedBiosFolder(): String? = repository.suggestedBiosFolder()?.toString()
+
     override val savesFolder: StateFlow<String?> = settings.appPreferences
         .map { it.savesTreeUri }
         .stateIn(scope, SharingStarted.Eagerly, null)
@@ -525,7 +543,7 @@ class AndroidOwnWallpapers(
 
     private suspend fun releaseIfUnused(treeUri: String) {
         val prefs = settings.currentAppPreferences()
-        val libraryLocations = listOf(prefs.gameNativeTreeUri, prefs.droidDeckTreeUri, prefs.libraryTreeUri, prefs.savesTreeUri) + prefs.romsTreeUris +
+        val libraryLocations = listOf(prefs.gameNativeTreeUri, prefs.droidDeckTreeUri, prefs.libraryTreeUri, prefs.savesTreeUri, prefs.mainTreeUri, prefs.biosTreeUri) + prefs.romsTreeUris +
             prefs.platformFolders.chosen.values + prefs.saveFolders.chosen.values
         if (libraryLocations.any { SafLocation.sameGrant(it, treeUri) }) return
         val uri = Uri.parse(treeUri)

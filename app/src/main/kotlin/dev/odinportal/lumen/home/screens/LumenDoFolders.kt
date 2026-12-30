@@ -4,7 +4,10 @@ import dev.odinportal.lumen.home.ui.SettingsItem
 
 /** LumenDo: Settings > Games' Folders rows (user, 2026-12-13): every folder Lumen reads, in one place. */
 object FolderSettingsKeys {
+    const val MAIN = "folders:main"
     const val GAMES = "folders:games"
+    const val BIOS = "folders:bios"
+    const val EMULATORS = "folders:emulators"
     const val GAMENATIVE = "folders:gamenative"
     const val RESCAN = "folders:rescan"
     const val AUTO_BACKUP = "folders:auto_backup"
@@ -17,6 +20,8 @@ internal const val AUTO_BACKUP_ABOUT = "Once a day, to the lumendo folder in you
 internal class FolderState(
     val games: String?,
     val saves: String?,
+    val main: String?,
+    val bios: String?,
     val gameNative: String?,
     val gameNativeInstalled: Boolean,
     /** Each platform's games and saves folders are found by name. */
@@ -25,8 +30,11 @@ internal class FolderState(
 
 /** What the rows do. */
 internal class FolderActions(
+    val chooseMain: () -> Unit,
     val chooseGames: () -> Unit,
     val chooseSaves: () -> Unit,
+    val chooseBios: () -> Unit,
+    val openEmulators: () -> Unit,
     val setMatchByName: (Boolean) -> Unit,
     val chooseGameNative: () -> Unit,
     val rescan: () -> Unit,
@@ -43,6 +51,13 @@ internal fun steamIsInGamesFolder(games: String?, steam: String?): Boolean {
 
 internal fun folderItems(state: FolderState, actions: FolderActions): List<SettingsItem> = listOfNotNull(
     SettingsItem.Action(
+        key = FolderSettingsKeys.MAIN,
+        label = "Main folder",
+        about = "Holds Roms, Systems and BIOS. Android doesn't allow the top of a card or of the storage.",
+        onActivate = actions.chooseMain,
+        trailingText = state.main?.let(::treeFolderLabel) ?: "Not set",
+    ),
+    SettingsItem.Action(
         key = FolderSettingsKeys.GAMES,
         label = "Roms folder",
         about = GAMES_FOLDER_ABOUT,
@@ -51,15 +66,27 @@ internal fun folderItems(state: FolderState, actions: FolderActions): List<Setti
     ),
     SettingsItem.Action(
         key = PlatformKeys.SAVES_ROOT,
-        label = "Saves folder",
-        about = "A folder per platform (gc, ps2, psx...) for the saves.",
+        label = "Systems folder",
+        about = "A folder per emulator, with its saves. An older Saves folder works too.",
         onActivate = actions.chooseSaves,
         trailingText = state.saves?.let(::treeFolderLabel) ?: "Not set",
+    ),
+    SettingsItem.Action(
+        key = FolderSettingsKeys.BIOS,
+        label = "BIOS folder",
+        onActivate = actions.chooseBios,
+        trailingText = state.bios?.let(::treeFolderLabel) ?: "Not set",
+    ),
+    SettingsItem.Action(
+        key = FolderSettingsKeys.EMULATORS,
+        label = "Emulators' folders",
+        about = "Where each one keeps its data.",
+        onActivate = actions.openEmulators,
     ),
     SettingsItem.Toggle(
         key = PlatformKeys.AUTO,
         label = "Match folders by name",
-        about = "Each platform uses the folder named for it (gc, ps2, snes...) in Roms and in Saves.",
+        about = "Each platform uses the folder named for it (gc, ps2, snes...) in Roms and in Systems.",
         checked = state.matchByName,
         onToggle = actions.setMatchByName,
     ),

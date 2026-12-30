@@ -125,6 +125,7 @@ class AndroidLibraryRepository(
         withContext(ioDispatcher) {
             refreshMutex.withLock {
                 adoptHeldGrantsOnce()
+                followMainFolder()
                 linkSteamFolderIfUnset()
                 val results = sources.map { refreshSource(it) }
                 lastRefreshState.value = RefreshReport(clock(), results)
@@ -243,7 +244,9 @@ class AndroidLibraryRepository(
     }
 
     /** The ROMs folder (a folder per system), picked with `ACTION_OPEN_DOCUMENT_TREE`. */
-    suspend fun setRomsFolder(uri: Uri) = setFolder(uri, { it.romsTreeUri }) { chosen ->
+    suspend fun setRomsFolder(uri: Uri) = setFolder(uri, { it.romsTreeUri }, ::linkRomsFolder)
+
+    private suspend fun linkRomsFolder(chosen: String?) {
         // LumenDo: the old folder's own `steam` goes with it, and the new one's is linked as it is read
         val prefs = settings.currentAppPreferences()
         val steamWasInside = prefs.droidDeckTreeUri != null && prefs.romsTreeUri != chosen && SafLocation.sameGrant(prefs.droidDeckTreeUri, prefs.romsTreeUri)
@@ -281,12 +284,98 @@ class AndroidLibraryRepository(
     /** LumenDo: the ROMs folder's folders that stand for a system, by system id (`gc` to `GC`). */
     suspend fun systemFolderNames(): Map<String, String> = systemFoldersIn(settings.currentAppPreferences().romsTreeUri)
 
-    /** LumenDo: the Saves folder (a folder per system); saves aren't read yet, so nothing is rescanned. */
+    /**
+     * LumenDo: the main folder picked with `ACTION_OPEN_DOCUMENT_TREE`: its Roms, Systems (or Saves) and BIOS folders become
+     * the ones in use; one that isn't in it stays as it was. With none of them inside, nothing changes.
+     */
+    suspend fun setMainFolder(uri: Uri): MainFolderSetup {
+        val setup = withContext(ioDispatcher) {
+            takeGrant(uri)
+            val before = settings.currentAppPreferences()
+            val found = try {
+                MainFolders.find(subfoldersOf(uri))
+            } catch (e: Exception) {
+                releaseReadGrantIfUnused(uri)
+                throw e
+            }
+            if (!found.any) {
+                releaseReadGrantIfUnused(uri)
+                return@withContext MainFolderSetup(roms = false, systems = false, bios = false)
+            }
+            fun location(id: String) = SafLocation.folderInside(uri, id).toString()
+            settings.setMainTreeUri(uri.toString())
+            found.roms?.let { linkRomsFolder(location(it)) }
+            found.systems?.let { settings.setSavesTreeUri(location(it)) }
+            found.bios?.let { settings.setBiosTreeUri(location(it)) }
+            listOfNotNull(before.mainTreeUri, before.romsTreeUri, before.savesTreeUri, before.biosTreeUri, before.droidDeckTreeUri)
+                .forEach { releaseReadGrantIfUnused(Uri.parse(it)) }
+            MainFolderSetup(roms = found.roms != null, systems = found.systems != null, bios = found.bios != null)
+        }
+        if (setup.any) refresh()
+        return setup
+    }
+
+    /** LumenDo: a folder of the main folder's that wasn't there before, or was renamed (Saves to Systems), is found again. */
+    private suspend fun followMainFolder() {
+        try {
+            val prefs = settings.currentAppPreferences()
+            val root = prefs.mainTreeUri?.let(Uri::parse) ?: return
+            val subfolders = subfoldersOf(root)
+            val found = MainFolders.find(subfolders)
+            fun moved(current: String?, id: String?): String? {
+                val gone = current == null ||
+                    (SafLocation.sameGrant(current, prefs.mainTreeUri) && subfolders.none { it.id == SafLocation.documentId(Uri.parse(current)) })
+                return if (gone && id != null) SafLocation.folderInside(root, id).toString() else null
+            }
+            moved(prefs.romsTreeUri, found.roms)?.let { linkRomsFolder(it) }
+            moved(prefs.savesTreeUri, found.systems)?.let { settings.setSavesTreeUri(it) }
+            moved(prefs.biosTreeUri, found.bios)?.let { settings.setBiosTreeUri(it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // the card is out, or access was lost: the folders stay as they are
+        }
+    }
+
+    private fun subfoldersOf(folder: Uri): List<LibraryFolders.Folder> {
+        val tree = SafTree(context, folder)
+        return tree.children(tree.rootId, "main").filter { it.isDirectory }.map { LibraryFolders.Folder(it.id, it.name) }
+    }
+
+    /** LumenDo: the BIOS folder on its own, for one outside the main folder. */
+    suspend fun setBiosFolder(uri: Uri) = setFolder(uri, { it.biosTreeUri }, settings::setBiosTreeUri)
+
+    /** LumenDo: where the picker opens for the main folder: the one in use, else the one with Roms inside (never a storage's top: Android can't give it). */
+    suspend fun suggestedMainFolder(): Uri? = withContext(ioDispatcher) {
+        val prefs = settings.currentAppPreferences()
+        val roms = prefs.romsTreeUri?.let { SafLocation.documentId(Uri.parse(it)) }
+        val folder = prefs.mainTreeUri?.let { SafLocation.documentId(Uri.parse(it)) } ?: roms?.let(MainFolders::parentOf)?.takeUnless { it.endsWith(":") } ?: roms
+        folder?.let(SafLocation::storageFolder)
+    }
+
+    /** LumenDo: the Systems folder beside Roms, else (with none chosen yet) the Saves one; null when neither is there. */
+    suspend fun suggestedSystemsFolder(): Uri? = withContext(ioDispatcher) {
+        besideRoms("Systems") ?: if (settings.currentAppPreferences().savesTreeUri == null) besideRoms("Saves") else null
+    }
+
+    /** LumenDo: the BIOS folder beside Roms; null when it isn't there. */
+    suspend fun suggestedBiosFolder(): Uri? = withContext(ioDispatcher) { besideRoms("BIOS") }
+
+    private suspend fun besideRoms(name: String): Uri? {
+        val parent = settings.currentAppPreferences().romsTreeUri?.let { MainFolders.parentOf(SafLocation.documentId(Uri.parse(it))) } ?: return null
+        val volume = parent.substringBefore(':')
+        val top = context.getSystemService(android.os.storage.StorageManager::class.java)?.storageVolumes.orEmpty()
+            .firstOrNull { if (volume == "primary") it.isPrimary else it.uuid.equals(volume, ignoreCase = true) }?.directory ?: return null
+        val folder = MainFolders.inside(parent, name)
+        return if (java.io.File(top, folder.substringAfter(':')).isDirectory) SafLocation.storageFolder(folder) else null
+    }
+
+    /** LumenDo: the Systems folder (a folder per emulator; Saves before, a folder per system). */
     suspend fun setSavesFolder(uri: Uri) = setFolder(uri, { it.savesTreeUri }, settings::setSavesTreeUri)
 
     suspend fun clearSavesFolder() = clearFolder({ it.savesTreeUri }, settings::setSavesTreeUri)
 
-    /** LumenDo: [system]'s own saves folder ([treeUri]), or back to the one named for it in the Saves folder (null). */
+    /** LumenDo: [system]'s own saves folder ([treeUri]), or back to the one named for it in the Systems folder (null). */
     suspend fun setPlatformSavesFolder(system: String, treeUri: Uri?) = withContext(ioDispatcher) {
         if (treeUri != null) {
             // a folder inside one already granted (the emulator's, in the Roms folder) shares its grant, and has to be there
@@ -300,15 +389,15 @@ class AndroidLibraryRepository(
         if (previous != null && previous != treeUri?.toString()) releaseReadGrantIfUnused(Uri.parse(previous))
     }
 
-    /** LumenDo: whether each platform's saves folder is found by its name in the Saves folder. */
+    /** LumenDo: whether each platform's saves folder is found by its name in the Systems folder. */
     suspend fun setAutoSaveFolders(on: Boolean) = settings.updateSaveFolders { it.copy(auto = on) }
 
-    /** LumenDo: the Saves folder's folders that stand for a system, by system id. */
+    /** LumenDo: the Systems folder's folders that stand for a system, by system id. */
     suspend fun saveFolderNames(): Map<String, String> = systemFoldersIn(settings.currentAppPreferences().savesTreeUri)
 
     /**
      * LumenDo: where [system]'s saves are: its chosen folder; else, with save folders found by name, the one named for it
-     * in the Saves folder (made, named by its id, when there is none); else null.
+     * in the Systems folder; else null. None is made there: no emulator would write in it.
      */
     suspend fun savesLocation(system: String): Uri? = withContext(ioDispatcher) {
         val prefs = settings.currentAppPreferences()
@@ -317,7 +406,6 @@ class AndroidLibraryRepository(
         runCatching {
             val tree = SafTree(context, root)
             val id = tree.children(tree.rootId, "saves").firstOrNull { it.isDirectory && Emulation.systemForFolder(it.name)?.id == system }?.id
-                ?: createFolder(tree, system)
             id?.let { SafLocation.folderInside(root, it) }
         }.getOrNull()
     }
@@ -704,7 +792,7 @@ class AndroidLibraryRepository(
      */
     private suspend fun releaseReadGrantIfUnused(uri: Uri) {
         val prefs = settings.currentAppPreferences()
-        val locations = listOf(prefs.gameNativeTreeUri, prefs.droidDeckTreeUri, prefs.wallpapersTreeUri, prefs.libraryTreeUri, prefs.savesTreeUri) + prefs.romsTreeUris +
+        val locations = listOf(prefs.gameNativeTreeUri, prefs.droidDeckTreeUri, prefs.wallpapersTreeUri, prefs.libraryTreeUri, prefs.savesTreeUri, prefs.mainTreeUri, prefs.biosTreeUri) + prefs.romsTreeUris +
             prefs.platformFolders.chosen.values + prefs.saveFolders.chosen.values
         if (locations.none { SafLocation.sameGrant(it, uri.toString()) }) releaseGrant(SafLocation.grantUri(uri))
     }

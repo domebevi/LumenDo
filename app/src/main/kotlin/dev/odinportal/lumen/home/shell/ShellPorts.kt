@@ -541,7 +541,26 @@ interface LibraryActions {
     /** LumenDo: the ROMs folder's folders that stand for a system, by system id. */
     suspend fun systemFolderNames(): Map<String, String> = emptyMap()
 
-    /** LumenDo: the Saves folder, a folder per system (user, 2026-12-20). */
+    /** LumenDo: the folder that holds Roms, Systems and BIOS (user, 2026-12-30). */
+    val mainFolder: StateFlow<String?>
+        get() = NO_SAVES_FOLDER
+
+    val biosFolder: StateFlow<String?>
+        get() = NO_SAVES_FOLDER
+
+    /** LumenDo: uses the Roms, Systems and BIOS folders found in [treeUri]; says which. */
+    suspend fun setMainFolder(treeUri: String) = dev.odinportal.lumen.core.library.MainFolderSetup(roms = false, systems = false, bios = false)
+
+    suspend fun setBiosFolder(treeUri: String) {}
+
+    /** LumenDo: where the picker opens for each; null when there is no better place than usual. */
+    suspend fun suggestedMainFolder(): String? = null
+
+    suspend fun suggestedSystemsFolder(): String? = null
+
+    suspend fun suggestedBiosFolder(): String? = null
+
+    /** LumenDo: the Systems folder, a folder per emulator (Saves before, a folder per system; user, 2026-12-30). */
     val savesFolder: StateFlow<String?>
         get() = NO_SAVES_FOLDER
 

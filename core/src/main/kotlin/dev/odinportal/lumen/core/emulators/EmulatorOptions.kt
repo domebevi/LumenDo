@@ -258,14 +258,25 @@ internal class RetroArchOptions(private val core: String, private val option: St
         null,
     )
 
-    override fun saves(packageName: String, settings: String?, sdCard: String?, texts: List<String?>): String =
-        folderIn(settings, "savefile_directory") ?: "${EmulatorProfile.INTERNAL}/RetroArch/saves"
-
-    private fun folderIn(cfg: String?, key: String): String? =
-        cfg?.let { ConfigText.get(it, null, key) }?.takeIf { it.startsWith("/") }?.trimEnd('/')
+    override fun saves(packageName: String, settings: String?, sdCard: String?, texts: List<String?>): String? = savesIn(settings)
 
     companion object {
         private const val ASPECT = "aspect_ratio_index"
+
+        /** The saves folder [cfg] (`retroarch.cfg`) names; null when each save sits beside its game. */
+        fun savesIn(cfg: String?): String? = when {
+            cfg != null && ConfigText.isOn(ConfigText.get(cfg, null, "savefiles_in_content_dir")) -> null
+            else -> folderIn(cfg, "savefile_directory") ?: "${EmulatorProfile.INTERNAL}/RetroArch/saves"
+        }
+
+        /** The folder [cfg] has the cores look for BIOS files in; null when it is each game's own. */
+        fun biosIn(cfg: String?): String? = when {
+            cfg != null && ConfigText.isOn(ConfigText.get(cfg, null, "systemfiles_in_content_dir")) -> null
+            else -> folderIn(cfg, "system_directory") ?: "${EmulatorProfile.INTERNAL}/RetroArch/system"
+        }
+
+        private fun folderIn(cfg: String?, key: String): String? =
+            cfg?.let { ConfigText.get(it, null, key) }?.takeIf { it.startsWith("/") }?.trimEnd('/')
 
         /** Of RetroArch's list: 22 is the core's own shape, 24 the whole screen. */
         private val ASPECTS = mapOf(ScreenShape.ORIGINAL to "22", ScreenShape.FILL to "24")

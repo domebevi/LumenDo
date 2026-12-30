@@ -154,4 +154,28 @@ class EmulatorSettingsTest {
         assertNull(EmulatorSettings.pickerStart("$data/dev.eden.eden_emulator/files/nand"))
         assertNull(EmulatorSettings.pickerStart("/data/user/0/com.armsx2/files"))
     }
+
+    /** user, 2026-12-30: Systems holds a folder per emulator, BIOS the files RetroArch's cores need. */
+    @Test
+    fun eachEmulatorSaysWhereItsDataIs() {
+        fun folders(app: String) = runBlocking { settings.folders(app) }
+        val retroArch = "com.retroarch.aarch64"
+        val cfg = "$data/$retroArch/files/retroarch.cfg"
+        for (app in listOf(retroArch, "com.armsx2", "com.joeyos.dolphinemu", "org.ppsspp.ppsspp", "com.github.stenzek.duckstation")) assertNull(app, folders(app))
+
+        disk[cfg] = "savefile_directory = \"/storage/1234-ABCD/Systems/RetroArch/saves è\"\nsystem_directory = \"/storage/1234-ABCD/BIOS\"\n"
+        assertEquals(EmulatorFolders("/storage/1234-ABCD/Systems/RetroArch/saves è", "/storage/1234-ABCD/BIOS"), folders(retroArch))
+        assertEquals("a core without settings here", "/storage/1234-ABCD/Systems/RetroArch/saves è", runBlocking { settings.savesFolder("$retroArch/snes9x", "snes") })
+        disk[cfg] = "savefile_directory = \"default\"\n"
+        assertEquals(EmulatorFolders("/storage/emulated/0/RetroArch/saves", "/storage/emulated/0/RetroArch/system"), folders(retroArch))
+        disk[cfg] = "savefiles_in_content_dir = \"true\"\n"
+        assertNull("beside the games", folders(retroArch))
+
+        disk["/data/user/0/com.armsx2/shared_prefs/ARMSX2.xml"] = "<map><string name=\"systemDir\">/storage/1234-ABCD/Systems/ARMSX2</string></map>"
+        disk["/storage/1234-ABCD/Systems/ARMSX2/PCSX2-Android.ini"] = "[UI]\n"
+        assertEquals(EmulatorFolders("/storage/1234-ABCD/Systems/ARMSX2"), folders("com.armsx2"))
+        disk["/data/user/0/org.ppsspp.ppsspp/files/memstick_dir.txt"] = "/storage/1234-ABCD/Systems/PPSSPP"
+        disk["/storage/1234-ABCD/Systems/PPSSPP/PSP/SYSTEM/ppsspp.ini"] = "[Graphics]\n"
+        assertEquals(EmulatorFolders("/storage/1234-ABCD/Systems/PPSSPP/PSP"), folders("org.ppsspp.ppsspp"))
+    }
 }

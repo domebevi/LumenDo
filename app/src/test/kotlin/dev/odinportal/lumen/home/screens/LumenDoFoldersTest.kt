@@ -1,5 +1,6 @@
 package dev.odinportal.lumen.home.screens
 
+import dev.odinportal.lumen.core.emulators.EmulatorFolders
 import dev.odinportal.lumen.home.ui.SettingsItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +47,56 @@ class LumenDoFoldersTest {
         assertEquals("SAVE/Dolphin/GC", (gc.first() as SettingsItem.Action).trailingText)
         (gc.last() as SettingsItem.Action).onActivate?.invoke()
         assertTrue(reset)
+    }
+
+    @Test
+    fun aPlatformsPageSaysWhenItsEmulatorMovedTheSaves() {
+        // user, 2026-12-30: Saves/ARMSX2 became Systems/ARMSX2
+        val chosen = "content://com.android.externalstorage.documents/tree/primary%3ASaves/document/primary%3ASaves%2FARMSX2%2Fmemcards"
+        val folders = dev.odinportal.lumen.core.library.PlatformFolders(chosen = mapOf("ps2" to chosen))
+        fun about(emulators: String?) =
+            (platformSavesItems("ps2", "PlayStation 2", folders, null, emptyMap(), {}, {}, emulators).first() as SettingsItem.Action).about
+        assertEquals("The emulator now uses Systems/ARMSX2/memcards. A picks another.", about("/storage/emulated/0/Systems/ARMSX2/memcards"))
+        assertEquals("Chosen for PlayStation 2. A picks another.", about("/storage/emulated/0/Saves/ARMSX2/memcards"))
+        assertEquals("Chosen for PlayStation 2. A picks another.", about(null))
+    }
+
+    @Test
+    fun eachEmulatorsFolderIsInSystemsOrSaysWhere() {
+        val systems = "content://com.android.externalstorage.documents/tree/1234-ABCD%3ASystems"
+        val bios = "content://com.android.externalstorage.documents/tree/1234-ABCD%3ABIOS"
+        val packages = foldersEmulators { system ->
+            when (system) {
+                "snes" -> listOf("com.retroarch.aarch64/snes9x", "com.retroarch.aarch64/bsnes")
+                "ps2" -> listOf("com.armsx2")
+                "psx" -> listOf("com.github.stenzek.duckstation", "com.retroarch.aarch64/swanstation")
+                "switch" -> listOf("dev.eden.eden_emulator")
+                else -> emptyList()
+            }
+        }
+        assertEquals("once each, without Eden", setOf("com.retroarch.aarch64", "com.armsx2", "com.github.stenzek.duckstation"), packages.toSet())
+        assertEquals(3, packages.size)
+        val rows = emulatorFolderItems(
+            packages,
+            mapOf(
+                "com.retroarch.aarch64" to EmulatorFolders("/storage/1234-ABCD/Systems/RetroArch/saves", "/storage/emulated/0/RetroArch/system"),
+                "com.armsx2" to EmulatorFolders("/storage/1234-ABCD/SystemsOld/ARMSX2"),
+            ),
+            systems, bios,
+        ).associate { it.key.substringAfter(':') to it as SettingsItem.Action }
+        assertEquals("In Systems", rows.getValue("com.retroarch.aarch64").trailingText)
+        assertEquals("BIOS files in RetroArch/system.", rows.getValue("com.retroarch.aarch64").about)
+        assertEquals("SystemsOld/ARMSX2", rows.getValue("com.armsx2").trailingText)
+        assertEquals("Unknown", rows.getValue("com.github.stenzek.duckstation").trailingText)
+    }
+
+    @Test
+    fun theMainFolderSaysWhatItFound() {
+        fun notice(roms: Boolean, systems: Boolean, bios: Boolean) =
+            dev.odinportal.lumen.home.shell.mainFolderNotice(dev.odinportal.lumen.core.library.MainFolderSetup(roms, systems, bios))
+        assertEquals("Found Roms, Systems, BIOS" to "", notice(roms = true, systems = true, bios = true))
+        assertEquals("Found Roms, BIOS" to "Not there: Systems.", notice(roms = true, systems = false, bios = true))
+        assertEquals("Nothing found there", notice(roms = false, systems = false, bios = false).first)
     }
 
     @Test
@@ -96,15 +147,18 @@ class LumenDoFoldersTest {
     }
 
     private fun folderRows(gameNative: Boolean = false, match: Boolean = true, set: (Boolean) -> Unit = {}) = folderItems(
-        FolderState(games = games, saves = null, gameNative = null, gameNativeInstalled = gameNative, matchByName = match),
-        FolderActions(chooseGames = {}, chooseSaves = {}, setMatchByName = set, chooseGameNative = {}, rescan = {}),
+        FolderState(games = games, saves = null, main = null, bios = null, gameNative = null, gameNativeInstalled = gameNative, matchByName = match),
+        FolderActions(chooseMain = {}, chooseGames = {}, chooseSaves = {}, chooseBios = {}, openEmulators = {}, setMatchByName = set, chooseGameNative = {}, rescan = {}),
     )
 
     @Test
-    fun theFoldersAreRomsAndSavesWithNoPcFolderOfTheirOwn() {
+    fun theFoldersAreRomsSystemsAndBiosWithNoPcFolderOfTheirOwn() {
         // user, 2026-12-29: steam is inside Roms like the others
         assertEquals(
-            listOf(FolderSettingsKeys.GAMES, PlatformKeys.SAVES_ROOT, PlatformKeys.AUTO, FolderSettingsKeys.RESCAN),
+            listOf(
+                FolderSettingsKeys.MAIN, FolderSettingsKeys.GAMES, PlatformKeys.SAVES_ROOT, FolderSettingsKeys.BIOS,
+                FolderSettingsKeys.EMULATORS, PlatformKeys.AUTO, FolderSettingsKeys.RESCAN,
+            ),
             folderRows().map { it.key },
         )
         assertTrue(FolderSettingsKeys.GAMENATIVE in folderRows(gameNative = true).map { it.key })

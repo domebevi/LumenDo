@@ -74,7 +74,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.GAMES to listOf(
         SettingsSection("Platforms", listOf(PlatformKeys.row(PlatformKeys.STEAM)) + Emulation.systems.map { PlatformKeys.row(it.id) }),
         SettingsSection("Home", listOf(SettingsKeys.TAB_ORDER, SettingsKeys.COLLECTIONS, SettingsKeys.COLLECTION_ORDER, SettingsKeys.HIDDEN_GAMES)),
-        SettingsSection("Folders", listOf(FolderSettingsKeys.GAMES, PlatformKeys.SAVES_ROOT, PlatformKeys.AUTO, FolderSettingsKeys.GAMENATIVE, FolderSettingsKeys.RESCAN)),
+        SettingsSection("Folders", listOf(FolderSettingsKeys.MAIN, FolderSettingsKeys.GAMES, PlatformKeys.SAVES_ROOT, FolderSettingsKeys.BIOS, FolderSettingsKeys.EMULATORS, PlatformKeys.AUTO, FolderSettingsKeys.GAMENATIVE, FolderSettingsKeys.RESCAN)),
         SettingsSection("Launching", listOf("launch_cover")),
     ),
     SettingsGroup.CONTROLLERS to listOf(
