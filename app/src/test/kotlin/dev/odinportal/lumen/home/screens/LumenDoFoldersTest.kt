@@ -146,7 +146,7 @@ class LumenDoFoldersTest {
         assertEquals("DroidDeck, 1 game", row.trailingText)
         row.onActivate!!()
         assertEquals(PlatformKeys.STEAM, opened)
-        assertEquals(row.key, SETTINGS_LAYOUT.getValue(SettingsGroup.GAMES).first().keys.first())
+        assertEquals(row.key, SETTINGS_LAYOUT.getValue(SettingsGroup.PLATFORMS).first().keys.first())
     }
 
     /** A PC folder chosen before stays, and its page offers the Roms folder's. */
