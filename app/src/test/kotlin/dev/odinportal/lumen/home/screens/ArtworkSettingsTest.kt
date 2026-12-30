@@ -1,7 +1,9 @@
 package dev.odinportal.lumen.home.screens
 
 import android.app.Application
-import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -15,6 +17,7 @@ import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.shell.setSteamGridDbKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,15 +58,21 @@ class ArtworkSettingsTest {
         scope.cancel()
     }
 
-    private fun openArtworkRow(key: String) {
-        compose.showSettingsRow(key)
-        compose.onNodeWithTag(key).performClick()
+    private val row = ConnectionKeys.row(ConnectionKeys.STEAMGRIDDB)
+
+    private fun openKeyPage() {
+        compose.runOnUiThread { controller.navigate(Destination.SteamGridDbKey) }
         compose.waitForIdle()
+    }
+
+    private fun assertRowSays(status: String) {
+        compose.showSettingsRow(row)
+        compose.onNode(hasText(status) and hasAnyAncestor(hasTestTag(row))).assertExists()
     }
 
     @Test
     fun savingAKeyRefetchesGamesWithoutArt() {
-        openArtworkRow(SettingsKeys.STEAMGRIDDB_KEY)
+        openKeyPage()
         assertEquals(Destination.SteamGridDbKey, controller.navigator.current.destination)
         // a whole key typed saves at once, no Save press (user, 2026-12-07)
         compose.onNodeWithTag(SteamGridDbKeyKeys.FIELD).performTextInput(" 0123456789abcdef0123456789ABCDEF ")
@@ -72,12 +81,12 @@ class ArtworkSettingsTest {
         assertEquals("0123456789abcdef0123456789ABCDEF", shell.artworkKeys.stored)
         assertEquals("g1 has a cover but no logo or background", listOf("g1", "g2", "g3"), shell.metadata.ingestRequests.last().toList())
         assertEquals(Destination.Settings, controller.navigator.current.destination)
-        compose.onNodeWithText("Set").assertExists()
+        assertRowSays("Key set")
     }
 
     @Test
     fun aMalformedKeyIsNotSaved() {
-        openArtworkRow(SettingsKeys.STEAMGRIDDB_KEY)
+        openKeyPage()
         compose.onNodeWithTag(SteamGridDbKeyKeys.FIELD).performTextInput("not-a-key")
         compose.onNodeWithTag(SteamGridDbKeyKeys.SAVE).performClick()
         compose.waitForIdle()
@@ -92,10 +101,11 @@ class ArtworkSettingsTest {
         shell.artworkKeys.state.value = CredentialState.PRESENT
         shell.artworkKeys.stored = "0123456789abcdef0123456789abcdef"
         compose.waitForIdle()
-        openArtworkRow(SettingsKeys.STEAMGRIDDB_REMOVE)
+        assertRowSays("Key set")
+        compose.runOnUiThread { controller.setSteamGridDbKey(null) }
+        compose.waitForIdle()
 
         assertNull(shell.artworkKeys.stored)
-        compose.showSettingsRow(SettingsKeys.STEAMGRIDDB_KEY)
-        compose.onNodeWithText("Add SteamGridDB key").assertExists()
+        assertRowSays("Not connected")
     }
 }

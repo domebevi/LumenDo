@@ -1,8 +1,8 @@
 package dev.odinportal.lumen.home.launch
 
+import dev.odinportal.lumen.core.settings.Accent
 import dev.odinportal.lumen.core.settings.HomeBackground
 import dev.odinportal.lumen.home.input.InputAction
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.SwitchTarget
 import dev.odinportal.lumen.home.sound.UiSound
 import dev.odinportal.lumen.privileged.DeviceChoice
@@ -225,10 +225,8 @@ class FakeQuickActions : QuickActions {
 /** Lumen's own settings and the device's power actions, each null (hidden) until a test sets it. */
 class FakeQuickLumen : QuickLumen {
     val calls = mutableListOf<String>()
-    var layout: HomeMode? = null
     var background: HomeBackground? = null
-    var themeList: List<Pair<String, String>> = emptyList()
-    var themeNow: String? = null
+    var accentNow: Accent? = null
     var motion: Boolean? = null
     var display: ExternalDisplayInfo? = null
     var second: Boolean? = null
@@ -237,21 +235,15 @@ class FakeQuickLumen : QuickLumen {
     var restartable = false
     var pulse = false
 
-    override fun homeLayout() = layout
-    override fun setHomeLayout(mode: HomeMode) {
-        calls += "layout $mode"
-        layout = mode
-    }
     override fun homeBackground() = background
     override fun setHomeBackground(background: HomeBackground) {
         calls += "background $background"
         this.background = background
     }
-    override fun themes() = themeList
-    override fun themeId() = themeNow
-    override fun setTheme(id: String) {
-        calls += "theme $id"
-        themeNow = id
+    override fun accent() = accentNow
+    override fun setAccent(accent: Accent) {
+        calls += "accent $accent"
+        accentNow = accent
     }
     override fun reducedMotion() = motion
     override fun setReducedMotion(on: Boolean) {
@@ -738,7 +730,7 @@ class QuickPanelStateTest {
             QuickTab.PERFORMANCE to listOf(QuickItem.PERFORMANCE_MODE, QuickItem.FAN, QuickItem.OPEN_PULSE),
             QuickTab.BATTERY to listOf(QuickItem.BYPASS_CHARGING, QuickItem.CHARGE_LIMIT, QuickItem.CHARGING_SPEED, QuickItem.BATTERY_SAVER),
             QuickTab.APPEARANCE to listOf(
-                QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.THEME, QuickItem.REDUCED_MOTION,
+                QuickItem.HOME_BACKGROUND, QuickItem.ACCENT, QuickItem.REDUCED_MOTION,
             ),
             QuickTab.EXTERNAL_DISPLAY to listOf(QuickItem.SECOND_SCREEN),
             QuickTab.NOTIFICATIONS to listOf(QuickItem.DO_NOT_DISTURB, QuickItem.NOTIFICATION_ACCESS, QuickItem.CLEAR_NOTIFICATIONS),
@@ -748,7 +740,7 @@ class QuickPanelStateTest {
         controls.withDeviceRoot(ALL_TUNING)
         assertEquals(listOf(QuickTab.SETTINGS, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), state().tabs)
         // everything there: every page, Lumen's after Battery
-        lumen.layout = HomeMode.SPOTLIGHT
+        lumen.motion = false
         lumen.display = ExternalDisplayInfo("TV", 1920, 1080, 60f)
         assertEquals(listOf(QuickTab.SETTINGS, QuickTab.PERFORMANCE, QuickTab.BATTERY) + QuickPanelState.LUMEN_TABS, state().tabs)
         // no root: Performance only for PULSE's row
@@ -1503,13 +1495,6 @@ class QuickPanelStateTest {
         assertEquals(55, panel.vitals?.cpuTempC)
         panel.tapTab(QuickTab.BATTERY)
         assertTrue(panel.showsVitals)
-        assertEquals(
-            listOf("CPU" to "41°C", "GPU" to "38°C", "POWER" to "4.2 W"),
-            vitalsStats(DeviceVitals(cpuTempC = 41, gpuTempC = 38, drawMilliwatts = 4200)),
-        )
-        // charging (negative draw) and a zone that didn't read are left out
-        assertEquals(listOf("CPU" to "41°C"), vitalsStats(DeviceVitals(cpuTempC = 41, drawMilliwatts = -9000)))
-        assertEquals(emptyList<Pair<String, String>>(), vitalsStats(null))
     }
 
     // Quick Access pages
@@ -1633,36 +1618,30 @@ class QuickPanelStateTest {
     /** Appearance's rows set Lumen's own settings and show what Lumen reads back afterwards. */
     @Test
     fun appearanceRowsSetLumensSettingsAndShowWhatItReadsBack() {
-        lumen.layout = HomeMode.SPOTLIGHT
         lumen.background = HomeBackground.GAME_ART
-        lumen.themeList = listOf("selene" to "Selene", "deck" to "Deck")
-        lumen.themeNow = "selene"
+        lumen.accentNow = Accent.ICE
         lumen.motion = false
-        val panel = state(QuickItem.HOME_LAYOUT)
+        val panel = state(QuickItem.HOME_BACKGROUND)
         assertEquals(QuickTab.APPEARANCE, panel.tab)
         assertEquals(
-            listOf(QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.THEME, QuickItem.REDUCED_MOTION),
+            listOf(QuickItem.HOME_BACKGROUND, QuickItem.ACCENT, QuickItem.REDUCED_MOTION),
             panel.items,
         )
-        assertEquals("Spotlight", rowLook(panel, QuickItem.HOME_LAYOUT).value)
-        panel.press(InputAction.RIGHT)
-        assertEquals(HomeMode.SHELF, panel.homeLayout)
-        assertEquals("Shelf", rowLook(panel, QuickItem.HOME_LAYOUT).value)
-        panel.press(InputAction.DOWN, InputAction.CONFIRM)
-        assertEquals("Wallpaper", rowLook(panel, QuickItem.HOME_BACKGROUND).value)
-        assertEquals("Selene", rowLook(panel, QuickItem.THEME).value)
+        panel.press(InputAction.CONFIRM)
+        assertEquals("Colour", rowLook(panel, QuickItem.HOME_BACKGROUND).value)
+        assertEquals("Ice", rowLook(panel, QuickItem.ACCENT).value)
         panel.press(InputAction.DOWN, InputAction.RIGHT)
-        assertEquals("Deck", rowLook(panel, QuickItem.THEME).value)
+        assertEquals("Blue", rowLook(panel, QuickItem.ACCENT).value)
         panel.tap(QuickItem.REDUCED_MOTION)
         assertEquals(true, rowLook(panel, QuickItem.REDUCED_MOTION).switchOn)
         assertEquals(
-            listOf("layout LIBRARY", "background BACKGROUND_ONLY", "theme deck", "motion true"),
+            listOf("background COLOUR", "accent BLUE", "motion true"),
             lumen.calls,
         )
         // changed in Lumen while the panel is open: shown as read
-        lumen.themeNow = "selene"
+        lumen.accentNow = Accent.ICE
         panel.refreshLumen()
-        assertEquals("Selene", rowLook(panel, QuickItem.THEME).value)
+        assertEquals("Ice", rowLook(panel, QuickItem.ACCENT).value)
     }
 
     /** Airplane mode and battery saver go through root: the switch moves only once root has read the new value. */
@@ -1703,15 +1682,12 @@ class QuickPanelStateTest {
         plain.tapTab(QuickTab.SETTINGS)
         assertTrue(QuickItem.SCREEN_TIMEOUT in plain.items)
         assertTrue(QuickItem.HAPTICS in plain.items)
-        // a theme without the list, or the list without a theme: no Theme row
-        lumen.layout = HomeMode.SPOTLIGHT
-        lumen.themeNow = "selene"
-        assertEquals(listOf(QuickItem.HOME_LAYOUT), state(QuickItem.HOME_LAYOUT).items)
-        lumen.themeList = listOf("selene" to "Selene")
-        lumen.themeNow = null
-        assertEquals(listOf(QuickItem.HOME_LAYOUT), state(QuickItem.HOME_LAYOUT).items)
+        // no accent to show: no Accent row
+        lumen.motion = false
+        lumen.accentNow = null
+        assertEquals(listOf(QuickItem.REDUCED_MOTION), state(QuickItem.REDUCED_MOTION).items)
         // nothing of Appearance at all: no page
-        lumen.layout = null
+        lumen.motion = null
         assertFalse(QuickTab.APPEARANCE in state().tabs)
         // notifications: Allow without access, Clear all only with something to clear
         lumen.access = false

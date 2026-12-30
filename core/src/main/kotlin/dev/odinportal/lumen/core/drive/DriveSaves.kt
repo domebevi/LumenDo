@@ -8,6 +8,8 @@ import dev.odinportal.lumen.core.saves.SaveServer
 import java.io.IOException
 import java.net.URLEncoder
 import java.security.MessageDigest
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONException
@@ -36,6 +38,11 @@ interface DriveAccess {
  */
 class DriveSaves(private val http: DriveHttp, private val access: DriveAccess) : SaveServer {
     override val place = SaveServer.DRIVE
+
+    private val lastProblem = MutableStateFlow<String?>(null)
+
+    /** Why Drive refused the last call (signed out, full, API off); null once one goes through. Offline isn't one. */
+    val problem: StateFlow<String?> = lastProblem
 
     /** Two games ending together make one folder, not two. */
     private val folderLock = Mutex()
@@ -99,14 +106,19 @@ class DriveSaves(private val http: DriveHttp, private val access: DriveAccess) :
         maxBytes: Int = DriveHttp.MAX_JSON_BYTES,
     ): DriveHttp.Response {
         repeat(2) {
-            val token = access.token() ?: throw DriveSignInException()
+            val token = access.token() ?: throw refused(DriveSignInException())
             val response = http.send(DriveHttp.Request(method, url, headers + ("Authorization" to "Bearer $token"), body, maxBytes))
-            if (response.status in 200..299) return response
-            if (response.status != 401) throw refusal(response)
+            if (response.status in 200..299) {
+                lastProblem.value = null
+                return response
+            }
+            if (response.status != 401) throw refused(refusal(response))
             access.refused(token)
         }
-        throw DriveSignInException()
+        throw refused(DriveSignInException())
     }
+
+    private fun refused(why: DriveException): DriveException = why.also { lastProblem.value = it.message }
 
     private fun refusal(response: DriveHttp.Response): DriveException {
         val reason = try {

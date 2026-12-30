@@ -8,7 +8,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.screens.HomeKeys
 import dev.odinportal.lumen.home.screens.SettingsGroup
-import dev.odinportal.lumen.home.screens.SpotlightCard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,7 +36,6 @@ class ScreenTransitionTest {
     fun setUp() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val shell = FakeShell(games = (1..6).map { fakeGame(it) }, scope = scope)
-        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         shell.settings.state.value = shell.settings.state.value.copy(reducedMotion = false)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         compose.setContent { LumenShell(controller, systemReducedMotion = false) }
@@ -52,16 +50,16 @@ class ScreenTransitionTest {
 
     @Test
     fun theOldScreenSlidesOutTheOtherWayWhileTheNewOneSlidesIn() {
-        val card = HomeKeys.card(SpotlightCard.SURPRISE.key)
+        val card = HomeKeys.cover("g1")
         val homeRest = left(card)!!
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { controller.navigate(Destination.Settings) }
         repeat(10) { compose.mainClock.advanceTimeBy(16); left(card) }
         val homeLeaving = left(card)
-        val settingsArriving = left(SettingsGroup.START_UP.key)
+        val settingsArriving = left(SettingsGroup.LOOK.key)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
-        val settingsRest = left(SettingsGroup.START_UP.key)!!
+        val settingsRest = left(SettingsGroup.LOOK.key)!!
         assertTrue("Home is still drawn while it leaves", homeLeaving != null)
         assertTrue("Home slides left as Settings opens: $homeRest -> $homeLeaving", homeLeaving!! < homeRest - 10f)
         assertTrue("Settings comes in from the right: $settingsArriving -> $settingsRest", settingsArriving!! > settingsRest + 10f)
@@ -69,7 +67,7 @@ class ScreenTransitionTest {
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { controller.back() }
         repeat(10) { compose.mainClock.advanceTimeBy(16); left(card) }
-        val settingsLeaving = left(SettingsGroup.START_UP.key)
+        val settingsLeaving = left(SettingsGroup.LOOK.key)
         val homeArriving = left(card)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()

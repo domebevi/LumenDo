@@ -13,41 +13,10 @@ import dev.odinportal.lumen.privileged.PackageRunState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/**
- * The home layouts, in the picker's order (Settings > Home Screen > Layout, the menu's Layout, View/Select steps through
- * them). [storageId] is what preferences, profiles and backups keep: Shelf was "Library" before the grid took that name,
- * so its id stays "LIBRARY" and existing choices carry over unchanged. A new layout needs an entry here (a new, unique
- * [storageId]), its content in HomeScreen's `when (m)`, its game focus key in `HomeKeys.game` and its keys' handling in
- * HomeScreen's input.
- */
-enum class HomeMode(val label: String, val storageId: String) {
-    SPOTLIGHT("Spotlight", "SPOTLIGHT"),
-
-    /** Selene's Collection view: the game's art, logo and figures over one row of covers. */
-    SHELF("Shelf", "LIBRARY"),
-    ;
-
-    /** The next layout (View/Select and the menu's Layout step through them). */
-    fun next(): HomeMode = entries[(ordinal + 1) % entries.size]
-
-    /** What builds before the layout picker read [storageId] from the old key: Spotlight for any layout they don't know. */
-    val legacyId: String get() = if (this == SHELF) SHELF.storageId else SPOTLIGHT.storageId
-
-    companion object {
-        /**
-         * A stored id (also the old enum names: "LIBRARY" was today's Shelf); null when unknown. LumenDo: Lumen's Library
-         * grid ("GAME_LIBRARY") and Art Book ("ART_BOOK") are gone, so they read as unknown.
-         */
-        fun fromStorage(id: String?): HomeMode? = entries.firstOrNull { it.storageId == id }
-    }
-}
-
 /** App-local preferences that core's UiSettings does not cover. */
 /** What each [ShellPreferences] value is until the user changes it (Settings' Changed group and Reset compare with these). */
 object ShellPreferenceDefaults {
     const val SWAP_CONFIRM_BACK = false
-    /** LumenDo: the Shelf is the only home (user, 2026-12-12). */
-    val HOME_MODE = HomeMode.SHELF
     const val INTERFACE_SOUNDS = true
     const val SOUND_VOLUME = 100
     const val TRAILER_SOUND = false
@@ -57,27 +26,17 @@ object ShellPreferenceDefaults {
     const val SONGS_WITHOUT_TRAILERS = false
     const val MUSIC_VOLUME = 50
     const val BACKGROUND_MUSIC = true
-    val SPOTLIGHT_ORDER = SpotlightOrder.LAST_PLAYED
     val COLLECTION_ORDER = CollectionOrder.NAME
     val BATTERY_SAVER = BatterySaver.WHEN_LOW
     val REFRESH_POLICY = RefreshPolicy.DYNAMIC
     /** The home starts on All, as it always has. */
     const val HOME_START_TAB = "ALL"
-    const val HOME_START_FILTER = "ALL"
-    const val START_UP_ANIMATION = true
     const val LOADING_SCREEN = true
 }
-
-/** [ShellPreferences.homeStartTab]'s value for the source tab the home was last on. */
-const val HOME_START_LAST_USED = "LAST_USED"
 
 interface ShellPreferences {
     val swapConfirmBack: StateFlow<Boolean>
     val onboardingDone: StateFlow<Boolean>
-    val homeMode: StateFlow<HomeMode>
-
-    /** The layout View/Select switches to from Spotlight: the last other layout chosen (Shelf until one is). */
-    val otherHomeMode: HomeMode
     val interfaceSounds: StateFlow<Boolean>
 
     /** Interface sound volume, 0-100 (Selene's `soundvolume`). */
@@ -102,9 +61,6 @@ interface ShellPreferences {
     /** Selene OST behind the home when no game's song or trailer sound plays (D-4; Selene's "Ambient music"). */
     val backgroundMusic: StateFlow<Boolean>
 
-    /** Spotlight's order (Selene's "Sort each tab"): last played, name or most played; favourites first in each. */
-    val spotlightOrder: StateFlow<SpotlightOrder>
-
     /** The Collection view's order (Selene's "Sort this tab"): name A-Z, last played, most played or recently added. */
     val collectionOrder: StateFlow<CollectionOrder>
 
@@ -112,23 +68,9 @@ interface ShellPreferences {
     val batterySaver: StateFlow<BatterySaver>
     val refreshPolicy: StateFlow<RefreshPolicy>
 
-    /** Spotlight's cards in the order the player moved them to (Selene's `selene-card-order.txt`), by card key; empty: as shipped. */
-    val cardOrder: StateFlow<List<String>>
-
-    /** Games the player moved on Spotlight, leading its row in this order (Selene's `selene-game-order.txt`), by game id. */
-    val gamePins: StateFlow<List<String>>
-
-    /** Settings > Start-up > Opens on: a source tab's name, or [HOME_START_LAST_USED] for the one the home was last on. */
-    val homeStartTab: StateFlow<String>
-
     /** The source tab the home was last on, by name (what Opens on's Last used starts on). */
     val lastHomeTab: StateFlow<String>
 
-    /** Settings > Start-up > Starting filter: the built-in filter the home's row starts with, by name. */
-    val homeStartFilter: StateFlow<String>
-
-    /** Settings > Start-up > Start-up animation: Spotlight's fly-in the first time it shows after Lumen starts. */
-    val startUpAnimation: StateFlow<Boolean>
 
     /**
      * Settings > Loading screen over games: Lumen covers launches and keeps its loading-screen service on (turning it on
@@ -136,13 +78,9 @@ interface ShellPreferences {
      */
     val loadingScreen: StateFlow<Boolean>
     fun setLoadingScreen(enabled: Boolean)
-    fun setHomeStartTab(tab: String)
     fun setLastHomeTab(tab: String)
-    fun setHomeStartFilter(filter: String)
-    fun setStartUpAnimation(enabled: Boolean)
     fun setSwapConfirmBack(enabled: Boolean)
     fun setOnboardingDone()
-    fun setHomeMode(mode: HomeMode)
     fun setInterfaceSounds(enabled: Boolean)
     fun setSoundVolume(percent: Int)
     fun setTrailerSound(enabled: Boolean)
@@ -152,12 +90,9 @@ interface ShellPreferences {
     fun setSongsWithoutTrailers(enabled: Boolean)
     fun setMusicVolume(percent: Int)
     fun setBackgroundMusic(enabled: Boolean)
-    fun setSpotlightOrder(order: SpotlightOrder)
     fun setCollectionOrder(order: CollectionOrder)
     fun setBatterySaver(saver: BatterySaver)
     fun setRefreshPolicy(policy: RefreshPolicy)
-    fun setCardOrder(keys: List<String>)
-    fun setGamePins(ids: List<String>)
 
     /** Games the player left off the home (still in the library, Search and collections), by game id. */
     val offHomeGames: StateFlow<List<String>>
@@ -789,7 +724,6 @@ object NoOwnWallpapers : OwnWallpapers {
     override suspend fun clearFolder() = Unit
 }
 
-enum class SpotlightOrder(val label: String) { LAST_PLAYED("Last played"), NAME("Name"), MOST_PLAYED("Most played"), RECENTLY_ADDED("Recently added") }
 
 enum class CollectionOrder(val label: String) {
     NAME("Name"),
@@ -851,11 +785,15 @@ interface PlatformLogos {
 }
 
 /**
- * LumenDo (user, 2026-12-20): each platform's saves kept in step with the RomM server
+ * LumenDo (user, 2026-12-20): each platform's saves kept in step with the RomM server or Google Drive
  * ([dev.odinportal.lumen.core.saves.SaveSync]), for the platforms it is turned on for.
  */
 interface SaveSyncPort {
     val systems: StateFlow<Set<String>>
+
+    /** Where the saves are kept, one of [dev.odinportal.lumen.core.saves.SaveServer]'s places. */
+    val place: StateFlow<String>
+    suspend fun setPlace(place: String) {}
     suspend fun setOn(system: String, on: Boolean) {}
 
     /** Whether [game]'s saves are looked at before it starts. */
@@ -869,6 +807,7 @@ interface SaveSyncPort {
 }
 
 object NoSaveSync : SaveSyncPort {
+    override val place: StateFlow<String> = kotlinx.coroutines.flow.MutableStateFlow(dev.odinportal.lumen.core.saves.SaveServer.ROMM)
     override val systems: StateFlow<Set<String>> = kotlinx.coroutines.flow.MutableStateFlow(emptySet())
 }
 

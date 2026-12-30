@@ -9,7 +9,6 @@ import androidx.compose.ui.test.performClick
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
-import dev.odinportal.lumen.home.screens.HomeKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,16 +46,15 @@ class WakeInputTest {
         idleScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(idleScheduler))
         val idle = IdleController(idleScope, clock = { idleScheduler.currentTime })
         shell = FakeShell(games = (1..6).map { fakeGame(it) }, scope = scope, idle = idle)
-        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
         router.sink = controller
         controller.onWake = router::swallowHeld
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
         compose.waitForIdle()
-        // Spotlight opens on the first game
+        // the home opens on the first game
         compose.runOnUiThread { idle.start() }
-        compose.onNodeWithTag("tile:g1").assertIsFocused()
+        compose.onNodeWithTag("cover:g1").assertIsFocused()
     }
 
     @After
@@ -78,22 +76,14 @@ class WakeInputTest {
     @Test
     fun tapOnADimmedScreenOnlyWakes() {
         dimScreen()
-        compose.onNodeWithTag(HomeKeys.PILL_DETAILS).performClick()
+        compose.onNodeWithTag("cover:g1").performClick()
         compose.waitForIdle()
         assertFalse(shell.idle.state.value.screenDimmed)
         assertEquals(Destination.Home, controller.navigator.current.destination)
 
-        compose.onNodeWithTag(HomeKeys.PILL_DETAILS).performClick()
+        compose.onNodeWithTag("cover:g1").performClick()
         compose.waitForIdle()
         assertEquals(Destination.Details("g1"), controller.navigator.current.destination)
-    }
-
-    @Test
-    fun tapOnTheFocusedTileWhileDimmedDoesNotLaunch() {
-        dimScreen()
-        compose.onNodeWithTag("tile:g1").performClick()
-        compose.waitForIdle()
-        assertTrue(shell.launcher.launched.isEmpty())
     }
 
     @Test
@@ -105,7 +95,7 @@ class WakeInputTest {
         compose.runOnUiThread { router.onStick(0.95f, 0.1f) }
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
-        compose.onNodeWithTag("tile:g1").assertIsFocused()
+        compose.onNodeWithTag("cover:g1").assertIsFocused()
 
         compose.runOnUiThread {
             router.onStick(0f, 0f)
@@ -113,6 +103,6 @@ class WakeInputTest {
             router.onKeyUp(KeyEvent.KEYCODE_DPAD_RIGHT)
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("tile:g2").assertIsFocused()
+        compose.onNodeWithTag("cover:g2").assertIsFocused()
     }
 }

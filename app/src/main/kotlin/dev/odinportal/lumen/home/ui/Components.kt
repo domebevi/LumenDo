@@ -1,8 +1,6 @@
 package dev.odinportal.lumen.home.ui
 
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.SideEffect
@@ -39,8 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import dev.odinportal.lumen.home.input.ControllerMap
 import dev.odinportal.lumen.home.theme.LumenEasing
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
@@ -76,21 +72,13 @@ data class ChromeState(
     val batterySaving: Boolean = false,
     /** The percentage inside the top bar's battery (Settings > Look > Battery percentage). */
     val batteryPercent: Boolean = true,
-    /** Settings > Theme and Display > Top bar > Clock and Battery. */
+    /** Settings > Look > Clock and Battery. */
     val clock: Boolean = true,
     val battery: Boolean = true,
 )
 
 val LocalChrome = compositionLocalOf { ChromeState() }
 
-/**
- * Extra room at the left of the top bar and the button guide, in px, for a screen with something of its own along the
- * left edge (Art Book's spine: the battery and the guide sat on it, user 2026-12-07). 0 everywhere else.
- */
-object ChromeInsets {
-    var topStartPx by mutableFloatStateOf(0f)
-    var bottomStartPx by mutableFloatStateOf(0f)
-}
 val LocalBattery = compositionLocalOf<State<BatteryInfo?>?> { null }
 val LocalClockText = compositionLocalOf<State<String>?> { null }
 
@@ -404,15 +392,13 @@ fun HintBar(hintSet: HintSet?, modifier: Modifier = Modifier, extents: HintExten
     // a screen without hints frees the whole bar; hints faded out at idle keep their room (they come back on input)
     if (hintSet == null && extents != null) SideEffect { extents.leftPx = 0; extents.rightPx = 0 }
     if (!drawn || hintSet == null) return
-    val insetBottom by animateFloatAsState(ChromeInsets.bottomStartPx, motion.tween(motion.focus), label = "hintInset")
     Row(
         modifier
             .fillMaxWidth()
             .height(LumenSpacing.HINT_BAR_FULL.su)
             .orbit(chrome.idle.orbitStep)
             .graphicsLayer { this.alpha = alpha.value }
-            .padding(horizontal = LumenSpacing.CHROME_MARGIN.su)
-            .padding(start = with(LocalDensity.current) { insetBottom.toDp() }),
+            .padding(horizontal = LumenSpacing.CHROME_MARGIN.su),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // the groups with their "Hold: …" lines; where those don't fit beside each other (a narrow panel), without them
@@ -461,7 +447,6 @@ fun TopBar(modifier: Modifier = Modifier, beforeClock: @Composable () -> Unit = 
     val scale = Lumen.scale
     val dim by animateFloatAsState(if (chrome.idle.chromeDimmed) 0.6f else 1f, motion.fade(motion.shade), label = "topbar")
     val gapPx = scale.px(LumenSpacing.S22).roundToInt()
-    val insetTop by animateFloatAsState(ChromeInsets.topStartPx, motion.tween(motion.focus), label = "topInset")
     Layout(
         content = {
             Box {
@@ -485,7 +470,6 @@ fun TopBar(modifier: Modifier = Modifier, beforeClock: @Composable () -> Unit = 
             .orbit(chrome.idle.orbitStep)
             .graphicsLayer { alpha = dim }
             .padding(horizontal = LumenSpacing.CHROME_MARGIN.su)
-            .padding(start = with(LocalDensity.current) { insetTop.toDp() }),
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val left = measurables[0].measure(loose)
@@ -637,46 +621,15 @@ fun SeleneActionPill(
 }
 
 /**
- * The running-game affordance for the non-Spotlight layouts (user, 2026-12-08: parity with Spotlight's pills): the
- * Now Playing chip over a Resume (A, primary) and Close game (X) pill. Not focusable — the layout's tile/cover/panel
- * keeps focus; the pills stand for the same buttons the hint bar shows, so A resumes and X closes the focused running
- * game. [onResume] launches (resumes) it, [onClose] closes it.
+ * The running game's place in the home's info area (user, 2026-12-08): the Now Playing chip, then Resume and Close game on
+ * one row. Up lands on the pills ([focus]); [onResume] launches (resumes) the game, [onClose] closes it.
  */
 @Composable
-fun RunningGameActions(
-    onResume: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-    /** True for a short info area (the Library grid's header): the chip and pills sit on one row instead of stacked. */
-    horizontal: Boolean = false,
-    /** Given (with [resumeKey]/[closeKey]) the pills become D-pad focusable, so Up lands on them (Shelf, Library grid). */
-    focus: ScreenFocus? = null,
-    resumeKey: String? = null,
-    closeKey: String? = null,
-    /** Manual-focus layouts (Art Book): which pill reads as focused — 0 Resume, 1 Close, -1 none (Resume shown primary). */
-    highlight: Int = -1,
-) {
-    val pills = @Composable {
-        if (focus != null && resumeKey != null && closeKey != null) {
-            ActionPill("Resume", focus, resumeKey, onResume, minWidthSu = 0f, heightSu = 44f, paddingSu = 28f)
-            ActionPill("Close game", focus, closeKey, onClose, minWidthSu = 0f, heightSu = 44f, paddingSu = 28f)
-        } else {
-            // Art Book: a pill reads as selected only once focus is on it (highlight 0 / 1), not while the card is focused (-1)
-            SeleneActionPill(InputAction.CONFIRM, "Resume", main = highlight == 0, onTap = onResume)
-            SeleneActionPill(InputAction.INFO, "Close game", main = highlight == 1, onTap = onClose)
-        }
-    }
-    if (horizontal) {
-        Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LumenSpacing.S12.su)) {
-            NowPlayingChip()
-            pills()
-        }
-    } else {
-        Column(modifier) {
-            NowPlayingChip()
-            Spacer(Modifier.height(LumenSpacing.S14.su))
-            Row(horizontalArrangement = Arrangement.spacedBy(LumenSpacing.S12.su)) { pills() }
-        }
+fun RunningGameActions(focus: ScreenFocus, resumeKey: String, closeKey: String, onResume: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LumenSpacing.S12.su)) {
+        NowPlayingChip()
+        ActionPill("Resume", focus, resumeKey, onResume, minWidthSu = 0f, heightSu = 44f, paddingSu = 28f)
+        ActionPill("Close game", focus, closeKey, onClose, minWidthSu = 0f, heightSu = 44f, paddingSu = 28f)
     }
 }
 

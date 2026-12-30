@@ -40,6 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import dev.odinportal.lumen.home.shell.askMediaDownloads
 
 /**
  * The question card and the notice (user, 2026-12-05: "improve the design"): which answer is focused and what each press

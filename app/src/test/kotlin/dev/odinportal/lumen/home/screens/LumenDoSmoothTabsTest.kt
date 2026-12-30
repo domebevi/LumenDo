@@ -15,7 +15,6 @@ import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.theme.Lumen
@@ -91,12 +90,12 @@ class LumenDoSmoothTabsTest {
             LumenTheme(UiSettings(reducedMotion = true), reducedMotion = true) { scale = Lumen.scale }
         }
         compose.waitForIdle()
-        val warm = rowArtToWarm(row, HomeMode.SHELF, scale, 1920, 1080, logoPx = 900)
+        val warm = rowArtToWarm(row, scale, 1920, 1080, logoPx = 900)
         assertEquals(ArtWarm("/h0", 1920, 1080), warm[0])
         assertEquals(ArtWarm("/l0", 900, 0, logo = true), warm[1])
         assertEquals((0 until ROW_PREFETCH_COVERS).map { "/c$it" }, warm.drop(2).map { it.model })
-        assertTrue("no logo when logos are off", rowArtToWarm(row, HomeMode.SHELF, scale, 1920, 1080, logoPx = null).none { it.logo })
-        assertTrue(rowArtToWarm(emptyList(), HomeMode.SHELF, scale, 1920, 1080, logoPx = 900).isEmpty())
+        assertTrue("no logo when logos are off", rowArtToWarm(row, scale, 1920, 1080, logoPx = null).none { it.logo })
+        assertTrue(rowArtToWarm(emptyList(), scale, 1920, 1080, logoPx = 900).isEmpty())
     }
 
     @Test
@@ -145,7 +144,6 @@ class LumenDoSmoothTabsTest {
             ),
             scope = testScope,
         )
-        shell.preferences.setHomeMode(HomeMode.SHELF)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         val router = InputRouter(testScope, swapConfirmBack = { shell.preferences.swapConfirmBack.value })
         router.sink = controller

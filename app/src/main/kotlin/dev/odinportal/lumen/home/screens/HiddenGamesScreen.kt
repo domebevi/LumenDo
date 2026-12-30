@@ -21,6 +21,8 @@ import dev.odinportal.lumen.home.ui.SettingsItem
 import dev.odinportal.lumen.home.ui.SettingsScreenFrame
 import dev.odinportal.lumen.home.ui.isFocusable
 import dev.odinportal.lumen.home.ui.label
+import dev.odinportal.lumen.home.shell.restoreToLibrary
+import dev.odinportal.lumen.home.shell.setHidden
 
 object HiddenGamesKeys {
     const val EMPTY = "hidden:none"

@@ -34,7 +34,7 @@ data class AmbientInputs(
     val gameSong: Boolean = false,
     /** A trailer is playing with its sound (Selene's VideoIsPlaying pause). */
     val trailerSound: Boolean = false,
-    /** The screen is dimmed or shows the idle screen. */
+    /** The screen is dimmed. */
     val idle: Boolean = false,
     /** Settings > Battery saver is saving now ("Pauses trailers, songs, ..."). */
     val batterySaving: Boolean = false,

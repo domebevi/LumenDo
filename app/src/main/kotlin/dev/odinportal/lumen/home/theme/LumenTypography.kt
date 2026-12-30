@@ -61,7 +61,6 @@ class LumenTypography(private val scale: LumenScale, private val colors: LumenCo
     val screenTitle = role(40f, FontWeight.Normal)
     val headline = role(34f, FontWeight.SemiBold)
     val headlineQuiet = role(34f, FontWeight.Normal)
-    val sectionTitle = role(30f, FontWeight.SemiBold)
     val panelTitle = role(28f, FontWeight.SemiBold)
     val figure = role(26f, FontWeight.SemiBold)
     val bodyLarge = role(22f, FontWeight.Normal)

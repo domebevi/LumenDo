@@ -32,7 +32,6 @@ import dev.odinportal.lumen.home.shell.FolderPicker
 import dev.odinportal.lumen.home.shell.HomeAliasControl
 import dev.odinportal.lumen.home.shell.InstalledApp
 import dev.odinportal.lumen.home.display.RefreshPolicy
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LibraryActions
 import dev.odinportal.lumen.home.shell.MediaStorage
 import dev.odinportal.lumen.home.shell.OwnWallpapers
@@ -40,7 +39,6 @@ import dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
 import dev.odinportal.lumen.home.shell.ShellPreferences
 import dev.odinportal.lumen.home.shell.BatterySaver
 import dev.odinportal.lumen.home.shell.SourceApps
-import dev.odinportal.lumen.home.shell.SpotlightOrder
 import dev.odinportal.lumen.home.shell.CollectionOrder
 import dev.odinportal.lumen.home.shell.GameProcesses
 import dev.odinportal.lumen.home.shell.SystemActions
@@ -60,7 +58,6 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     private val prefs = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
     private val swap = MutableStateFlow(prefs.getBoolean(KEY_SWAP, ShellPreferenceDefaults.SWAP_CONFIRM_BACK))
     private val onboarding = MutableStateFlow(prefs.getBoolean(KEY_ONBOARDING, false))
-    private val mode = MutableStateFlow(readHomeMode())
     private val sounds = MutableStateFlow(prefs.getBoolean(KEY_SOUNDS, ShellPreferenceDefaults.INTERFACE_SOUNDS))
     private val volume = MutableStateFlow(prefs.getInt(KEY_SOUND_VOLUME, ShellPreferenceDefaults.SOUND_VOLUME).coerceIn(0, 100))
     private val trailerAudio = MutableStateFlow(prefs.getBoolean(KEY_TRAILER_SOUND, ShellPreferenceDefaults.TRAILER_SOUND))
@@ -73,31 +70,19 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     private val saver = MutableStateFlow(
         BatterySaver.entries.firstOrNull { it.name == prefs.getString(KEY_BATTERY_SAVER, null) } ?: ShellPreferenceDefaults.BATTERY_SAVER,
     )
-    private val order = MutableStateFlow(
-        SpotlightOrder.entries.firstOrNull { it.name == prefs.getString(KEY_SPOTLIGHT_ORDER, null) } ?: ShellPreferenceDefaults.SPOTLIGHT_ORDER,
-    )
     private val collection = MutableStateFlow(
         CollectionOrder.entries.firstOrNull { it.name == prefs.getString(KEY_COLLECTION_ORDER, null) } ?: ShellPreferenceDefaults.COLLECTION_ORDER,
     )
     private val refresh = MutableStateFlow(readRefreshPolicy())
-    private val cards = MutableStateFlow(readList(KEY_CARD_ORDER))
-    private val pins = MutableStateFlow(readList(KEY_GAME_PINS))
     private val offHome = MutableStateFlow(readList(KEY_OFF_HOME))
     private val pinned = MutableStateFlow(readList(KEY_PINNED_APPS))
     private val tabs = MutableStateFlow(readList(KEY_TAB_ORDER))
     private val hiddenTabList = MutableStateFlow(readList(KEY_HIDDEN_TABS))
-    private val startTab = MutableStateFlow(prefs.getString(KEY_HOME_START_TAB, null) ?: ShellPreferenceDefaults.HOME_START_TAB)
     private val lastTab = MutableStateFlow(prefs.getString(KEY_LAST_HOME_TAB, null) ?: ShellPreferenceDefaults.HOME_START_TAB)
-    private val startFilter = MutableStateFlow(prefs.getString(KEY_HOME_START_FILTER, null) ?: ShellPreferenceDefaults.HOME_START_FILTER)
-    private val intro = MutableStateFlow(prefs.getBoolean(KEY_START_UP_ANIMATION, ShellPreferenceDefaults.START_UP_ANIMATION))
     private val cover = MutableStateFlow(prefs.getBoolean(KEY_LOADING_SCREEN, ShellPreferenceDefaults.LOADING_SCREEN))
 
     override val swapConfirmBack: StateFlow<Boolean> = swap
     override val onboardingDone: StateFlow<Boolean> = onboarding
-    override val homeMode: StateFlow<HomeMode> = mode
-    override var otherHomeMode: HomeMode = HomeMode.fromStorage(prefs.getString(KEY_HOME_OTHER, null))?.takeIf { it != HomeMode.SPOTLIGHT }
-        ?: mode.value.takeIf { it != HomeMode.SPOTLIGHT } ?: HomeMode.SHELF
-        private set
     override val interfaceSounds: StateFlow<Boolean> = sounds
     override val soundVolume: StateFlow<Int> = volume
     override val trailerSound: StateFlow<Boolean> = trailerAudio
@@ -107,20 +92,14 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     override val songsWithoutTrailers: StateFlow<Boolean> = songsAlone
     override val musicVolume: StateFlow<Int> = music
     override val backgroundMusic: StateFlow<Boolean> = ambient
-    override val spotlightOrder: StateFlow<SpotlightOrder> = order
     override val collectionOrder: StateFlow<CollectionOrder> = collection
     override val batterySaver: StateFlow<BatterySaver> = saver
     override val refreshPolicy: StateFlow<RefreshPolicy> = refresh
-    override val cardOrder: StateFlow<List<String>> = cards
-    override val gamePins: StateFlow<List<String>> = pins
     override val offHomeGames: StateFlow<List<String>> = offHome
     override val pinnedApps: StateFlow<List<String>> = pinned
     override val tabOrder: StateFlow<List<String>> = tabs
     override val hiddenTabs: StateFlow<List<String>> = hiddenTabList
-    override val homeStartTab: StateFlow<String> = startTab
     override val lastHomeTab: StateFlow<String> = lastTab
-    override val homeStartFilter: StateFlow<String> = startFilter
-    override val startUpAnimation: StateFlow<Boolean> = intro
     override val loadingScreen: StateFlow<Boolean> = cover
 
     override fun setLoadingScreen(enabled: Boolean) {
@@ -128,25 +107,10 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
         cover.value = enabled
     }
 
-    override fun setHomeStartTab(tab: String) {
-        prefs.edit().putString(KEY_HOME_START_TAB, tab).apply()
-        startTab.value = tab
-    }
-
     override fun setLastHomeTab(tab: String) {
         if (lastTab.value == tab) return
         prefs.edit().putString(KEY_LAST_HOME_TAB, tab).apply()
         lastTab.value = tab
-    }
-
-    override fun setHomeStartFilter(filter: String) {
-        prefs.edit().putString(KEY_HOME_START_FILTER, filter).apply()
-        startFilter.value = filter
-    }
-
-    override fun setStartUpAnimation(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_START_UP_ANIMATION, enabled).apply()
-        intro.value = enabled
     }
 
     override fun setSwapConfirmBack(enabled: Boolean) {
@@ -157,19 +121,6 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     override fun setOnboardingDone() {
         prefs.edit().putBoolean(KEY_ONBOARDING, true).apply()
         onboarding.value = true
-    }
-
-    override fun setHomeMode(requested: HomeMode) {
-        // LumenDo: the Shelf is the only home (user, 2026-12-12)
-        val mode = HomeMode.SHELF
-        // the old key keeps a value older builds read (they stop on one they don't know); the layout key holds the choice
-        val edit = prefs.edit().putString(KEY_HOME_MODE, mode.legacyId).putString(KEY_HOME_LAYOUT, mode.storageId)
-        if (mode != HomeMode.SPOTLIGHT) {
-            otherHomeMode = mode
-            edit.putString(KEY_HOME_OTHER, mode.storageId)
-        }
-        edit.apply()
-        this.mode.value = mode
     }
 
     override fun setInterfaceSounds(enabled: Boolean) {
@@ -224,11 +175,6 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
         this.saver.value = saver
     }
 
-    override fun setSpotlightOrder(order: SpotlightOrder) {
-        prefs.edit().putString(KEY_SPOTLIGHT_ORDER, order.name).apply()
-        this.order.value = order
-    }
-
     override fun setCollectionOrder(order: CollectionOrder) {
         prefs.edit().putString(KEY_COLLECTION_ORDER, order.name).apply()
         collection.value = order
@@ -237,11 +183,6 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     override fun setRefreshPolicy(policy: RefreshPolicy) {
         prefs.edit().putString(KEY_REFRESH_POLICY, policy.name).apply()
         refresh.value = policy
-    }
-
-    override fun setCardOrder(keys: List<String>) {
-        prefs.edit().putString(KEY_CARD_ORDER, keys.joinToString(LIST_SEPARATOR)).apply()
-        cards.value = keys.toList()
     }
 
     override fun setTabOrder(names: List<String>) {
@@ -264,17 +205,9 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
         pinned.value = ids.toList()
     }
 
-    override fun setGamePins(ids: List<String>) {
-        prefs.edit().putString(KEY_GAME_PINS, ids.joinToString(LIST_SEPARATOR)).apply()
-        pins.value = ids.toList()
-    }
-
     /** One id a line (ids never hold a line break); nothing stored is an empty list. */
     private fun readList(key: String): List<String> =
         prefs.getString(key, null)?.split(LIST_SEPARATOR)?.filter { it.isNotEmpty() }.orEmpty()
-
-    /** LumenDo: the Shelf is the only home (user, 2026-12-12); whatever layout was stored, the home opens on it. */
-    private fun readHomeMode(): HomeMode = HomeMode.SHELF
 
     private fun readRefreshPolicy(): RefreshPolicy {
         val stored = prefs.getString(KEY_REFRESH_POLICY, null) ?: return ShellPreferenceDefaults.REFRESH_POLICY
@@ -287,9 +220,6 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
         private const val KEY_SWAP = "swap_confirm_back"
         private const val KEY_LOADING_SCREEN = "loading_screen"
         private const val KEY_ONBOARDING = "onboarding_done"
-        private const val KEY_HOME_MODE = "home_mode"
-        private const val KEY_HOME_LAYOUT = "home_layout"
-        private const val KEY_HOME_OTHER = "home_layout_other"
         private const val KEY_SOUNDS = "interface_sounds"
         private const val KEY_SOUND_VOLUME = "sound_volume"
         private const val KEY_TRAILER_SOUND = "trailer_sound"
@@ -299,20 +229,14 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
         private const val KEY_SONGS_WITHOUT_TRAILERS = "songs_without_trailers"
         private const val KEY_MUSIC_VOLUME = "music_volume"
         private const val KEY_BACKGROUND_MUSIC = "background_music"
-        private const val KEY_SPOTLIGHT_ORDER = "spotlight_order"
         private const val KEY_COLLECTION_ORDER = "collection_order"
         private const val KEY_BATTERY_SAVER = "battery_saver"
         private const val KEY_REFRESH_POLICY = "refresh_policy"
-        private const val KEY_CARD_ORDER = "spotlight_card_order"
-        private const val KEY_GAME_PINS = "spotlight_game_pins"
         private const val KEY_OFF_HOME = "off_home_games"
         private const val KEY_PINNED_APPS = "pinned_apps"
         private const val KEY_TAB_ORDER = "home_tab_order"
         private const val KEY_HIDDEN_TABS = "hidden_tabs"
-        private const val KEY_HOME_START_TAB = "home_start_tab"
         private const val KEY_LAST_HOME_TAB = "last_home_tab"
-        private const val KEY_HOME_START_FILTER = "home_start_filter"
-        private const val KEY_START_UP_ANIMATION = "start_up_animation"
         private const val LIST_SEPARATOR = "\n"
     }
 }

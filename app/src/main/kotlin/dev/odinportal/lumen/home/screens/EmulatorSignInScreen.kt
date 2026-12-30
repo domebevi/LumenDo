@@ -23,6 +23,7 @@ import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Hint
 import dev.odinportal.lumen.home.shell.HintSet
 import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.shell.signInEmulators
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.LText

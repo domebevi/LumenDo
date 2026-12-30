@@ -2,9 +2,6 @@ package dev.odinportal.lumen.home.screens
 
 import android.app.Application
 import android.view.KeyEvent
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import dev.odinportal.lumen.core.steam.SteamAccountState
@@ -23,13 +20,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import dev.odinportal.lumen.home.shell.reloadSteamGames
 
 /** Settings > Users and Accounts' Steam update switch and profile rows, and the Store's Hide games you own (user, 2026-12-07). */
 @RunWith(RobolectricTestRunner::class)
@@ -68,33 +65,25 @@ class AccountAndStoreSettingsTest {
         compose.waitForIdle()
     }
 
-    private fun focused(): String? = compose.onAllNodes(isFocused(), useUnmergedTree = true).fetchSemanticsNodes()
-        .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.TestTag) }
-
-    private fun openAccounts() {
-        repeat(SettingsGroup.entries.size) { if (focused() != SettingsGroup.ACCOUNTS.key) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        assertEquals(SettingsGroup.ACCOUNTS.key, focused())
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-    }
-
-    private fun downTo(key: String) {
-        repeat(12) { if (focused() != key) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        assertEquals(key, focused())
+    @Test
+    fun hideGamesYouOwnLeavesThemOutOfTheStoreLists() {
+        val owned = StoreItem("steam", "STEAM", "1", "Owned game", null, link = "https://example.com/1", owned = true)
+        val other = StoreItem("steam", "STEAM", "2", "Other game", null, link = "https://example.com/2")
+        val state = StoreState(lists = mapOf("steam:sale" to listOf(owned, other)))
+        assertEquals(listOf(other), withoutOwned(state).list("steam:sale"))
+        assertEquals(listOf(owned, other), state.list("steam:sale"))
     }
 
     @Test
-    fun turningOffAutomaticUpdatesStopsTheLibraryRefreshFetchingSteamGames() {
+    fun withAutomaticUpdatesOffTheLibraryRefreshDoesNotFetchSteamGames() {
         start()
-        openAccounts()
-        downTo(SettingsKeys.STEAM_AUTO_SYNC)
         compose.runOnUiThread { controller.refreshLibrary() }
         assertEquals(listOf(false), steam.syncs)
 
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(shell.settings.state.value.steamAutoSync)
+        compose.runOnUiThread { controller.updateSettings { it.copy(steamAutoSync = false) } }
         compose.runOnUiThread { controller.refreshLibrary() }
         assertEquals("no automatic fetch", listOf(false), steam.syncs)
-        assertTrue(SettingsKeys.STEAM_AUTO_SYNC in changedSpotlightAndNotifications(shell.settings.state.value))
+        assertTrue(SettingsKeys.STEAM_AUTO_SYNC in changedShelfAndNotifications(shell.settings.state.value))
 
         // A on the account still reloads them
         compose.runOnUiThread { controller.reloadSteamGames() }
@@ -106,31 +95,24 @@ class AccountAndStoreSettingsTest {
         start()
         compose.runOnUiThread { controller.profiles.ensureFirst() }
         compose.waitForIdle()
-        openAccounts()
-        downTo(SettingsKeys.PROFILES)
+        compose.showSettingsRow(SettingsKeys.PROFILES)
+        compose.focusSettingsRow(SettingsKeys.PROFILES)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Destination.Who(), controller.navigator.current.destination)
         press(KeyEvent.KEYCODE_BUTTON_B)
 
-        downTo(SettingsKeys.PROFILE_EDIT)
+        // back in the Profiles page
+        compose.focusSettingsRow(SettingsKeys.PROFILE_EDIT)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Destination.ProfileEdit(controller.profiles.active?.id), controller.navigator.current.destination)
     }
 
     @Test
-    fun hideGamesYouOwnLeavesThemOutOfTheStoreLists() {
-        val owned = StoreItem("steam", "STEAM", "1", "Owned game", null, link = "https://example.com/1", owned = true)
-        val other = StoreItem("steam", "STEAM", "2", "Other game", null, link = "https://example.com/2")
-        val state = StoreState(lists = mapOf("steam:sale" to listOf(owned, other)))
-        assertEquals(listOf(other), withoutOwned(state).list("steam:sale"))
-        assertEquals(listOf(owned, other), state.list("steam:sale"))
-    }
-
-    @Test
-    fun theStoreRowOnlyShowsWithTheStore() {
+    fun theStorePageOnlyShowsWithTheStore() {
         start()
-        // no Store in the tests: neither the group nor its new row
-        compose.onNodeWithTag(SettingsGroup.STORE.key).assertDoesNotExist()
+        // no Store in the tests: neither its page nor its rows
+        compose.showSettingsRow(SettingsGroup.NOTIFICATIONS.pageKey)
+        compose.onNodeWithTag(SettingsGroup.STORE.pageKey).assertDoesNotExist()
         compose.onNodeWithTag(SettingsKeys.STORE_HIDE_OWNED).assertDoesNotExist()
     }
 }

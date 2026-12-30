@@ -4,7 +4,6 @@ import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
-import android.content.Intent
 import android.os.Process
 import android.provider.Settings
 
@@ -27,8 +26,6 @@ interface UsageAccess {
     companion object {
         fun create(context: Context): UsageAccess = AndroidUsageAccess(context)
 
-        fun settingsIntent(): Intent =
-            Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }
 

@@ -1,5 +1,6 @@
 package dev.odinportal.lumen.home.drive
 
+import android.accounts.Account
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -7,7 +8,9 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.auth.api.identity.RevokeAccessRequest
 import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 import dev.odinportal.lumen.core.drive.DriveAccess
@@ -33,11 +36,25 @@ class GoogleDriveAccess(context: Context) : DriveAccess {
     /** Google's own screen, where the player picks the account and agrees; null when they already did. */
     suspend fun signIn(): PendingIntent? = authorize().takeIf { it.hasResolution() }?.pendingIntent
 
-    /** Whether the player agreed, from what Google's screen gave back. */
-    fun agreed(data: Intent?): Boolean = try {
-        client.getAuthorizationResultFromIntent(data).accessToken != null
-    } catch (_: ApiException) {
-        false
+    /** Whether the player agreed, from what Google's screen gave back (null: they left it). */
+    fun agreed(data: Intent?): Boolean {
+        if (data == null) return false
+        return try {
+            client.getAuthorizationResultFromIntent(data).accessToken != null
+        } catch (e: ApiException) {
+            if (e.statusCode == CommonStatusCodes.CANCELED) false else throw problem(e)
+        }
+    }
+
+    /** Gives the leave back for [email]'s Drive, so the next sign-in asks again; offline, Google keeps it. */
+    suspend fun revoke(email: String) {
+        try {
+            client.revokeAccess(
+                RevokeAccessRequest.builder().setAccount(Account(email, GOOGLE_ACCOUNT)).setScopes(listOf(Scope(DriveSaves.SCOPE))).build(),
+            ).answer()
+        } catch (_: DriveException) {
+            // LumenDo no longer uses it either way
+        }
     }
 
     private suspend fun authorize(): AuthorizationResult =
@@ -45,7 +62,14 @@ class GoogleDriveAccess(context: Context) : DriveAccess {
 
     private suspend fun <T> Task<T>.answer(): T = suspendCancellableCoroutine { waiting ->
         addOnSuccessListener { waiting.resume(it) }
-        addOnFailureListener { waiting.resumeWithException(DriveException("Google sign-in couldn't be used (${(it as? ApiException)?.statusCode ?: it.javaClass.simpleName}).")) }
+        addOnFailureListener { waiting.resumeWithException(problem(it)) }
         addOnCanceledListener { waiting.cancel() }
+    }
+
+    /** Google's own code says what is wrong (10: the app isn't registered in the Google project). */
+    private fun problem(e: Exception) = DriveException("Google sign-in failed (${(e as? ApiException)?.statusCode ?: "no answer"}).")
+
+    private companion object {
+        const val GOOGLE_ACCOUNT = "com.google"
     }
 }

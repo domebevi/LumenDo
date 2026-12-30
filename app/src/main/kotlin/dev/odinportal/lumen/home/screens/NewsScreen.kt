@@ -12,7 +12,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,7 +62,8 @@ import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.LoadingCard
 import dev.odinportal.lumen.home.ui.SeleneTile
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
+import kotlin.math.roundToInt
+
 
 private const val NEWS_TILE_W = 420f
 private const val NEWS_TILE_H = 236f
@@ -82,18 +82,6 @@ private fun laneRowTop(lane: Int): Float = if (lane == 0) ROW_TOP else FIRST_LAN
 
 /** A row of articles: the filtered row on top ([source] null), then one per source. */
 private class NewsLane(val source: String?, val articles: List<NewsArticle>)
-
-/** Selene's age of an article: "Just now", "5 h ago", "2 days ago". */
-fun newsAge(publishedAt: Long, now: Long = System.currentTimeMillis()): String {
-    if (publishedAt <= 0) return "—"
-    val minutes = (now - publishedAt) / 60_000
-    return when {
-        minutes < 60 -> "Just now"
-        minutes < 24 * 60 -> "${minutes / 60} h ago"
-        minutes < 48 * 60 -> "1 day ago"
-        else -> "${minutes / (24 * 60)} days ago"
-    }
-}
 
 /** Selene's News page date (`NewsPage.When`): "just now", "5 h ago", "1 day ago", "3 days ago", then "Mar 4"; null when unknown. */
 fun newsPageWhen(publishedAt: Long, now: Long = System.currentTimeMillis()): String? {
@@ -302,7 +290,7 @@ fun NewsScreen(controller: ShellController, entry: BackStackEntry) {
                 color = colors.ink70,
             )
         }
-        // the shade under the hints, as on Spotlight: bright article art must not show through them (QA 2026-12-05)
+        // the shade under the hints: bright article art must not show through them (QA 2026-12-05)
         Box(
             Modifier
                 .align(Alignment.BottomCenter)

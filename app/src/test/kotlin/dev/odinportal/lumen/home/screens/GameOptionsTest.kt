@@ -26,7 +26,6 @@ import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -124,7 +123,7 @@ class GameOptionsTest {
         start(native.id)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_BUTTON_A) // Favourite on
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 8)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 7)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals("Remove Game 1?", controller.dialog?.title)
         assertEquals("It stays installed, and Hidden games in Settings brings it back.", controller.dialog?.body)
@@ -142,7 +141,7 @@ class GameOptionsTest {
     @Test
     fun keepItLeavesTheGameInTheLibrary() {
         start(native.id)
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 9)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 8)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals("Remove Game 1?", controller.dialog?.title)
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -171,7 +170,7 @@ class GameOptionsTest {
     fun metadataSourceOpensALevelWithCrumbsAndBStepsBackToTheRowThatOpenedIt() {
         start(native.id)
         compose.onNodeWithTag(GAME_OPTIONS_CRUMBS_TAG).assertTextEquals("GAME OPTIONS")
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 7) // Play, Favourite, Add to collection, Move, Rename, Hidden, Show on home, Metadata source
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 6) // Play, Favourite, Add to collection, Rename, Hidden, Show on home, Metadata source
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithTag(GAME_OPTIONS_CRUMBS_TAG).assertTextEquals("GAME 1")
         compose.onNodeWithText("Metadata source").assertExists()
@@ -193,7 +192,7 @@ class GameOptionsTest {
     @Test
     fun refreshScreenshotsFetchesTheGameAgain() {
         start(native.id)
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 7)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 6)
         press(KeyEvent.KEYCODE_BUTTON_A)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(listOf(native.id), shell.metadata.ingestRequests.last())
@@ -328,29 +327,9 @@ class GameOptionsTest {
     }
 
     @Test
-    fun moveTakesTheGameBackToSpotlightPickedUp() {
-        start(native.id)
-        compose.onNodeWithText("Move").assertExists()
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 3)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals(Destination.Home, controller.navigator.current.destination)
-        assertNull("Spotlight took the move", controller.gameToMove)
-        assertTrue("moving", compose.onAllNodesWithText("Drop", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-    }
-
-    @Test
-    fun moveIsOnlyOfferedInTheLastPlayedOrder() {
-        start(native.id)
-        compose.runOnUiThread { shell.preferences.order.value = dev.odinportal.lumen.home.shell.SpotlightOrder.NAME }
-        compose.runOnUiThread { controller.navigator.popToRoot(); controller.navigate(Destination.GameOptions(native.id)) }
-        compose.waitForIdle()
-        compose.onNodeWithText("Move").assertDoesNotExist()
-    }
-
-    @Test
     fun renameGivesTheGameItsOwnNameEverywhereAndEmptyGivesTheFoundNameBack() {
         start(native.id)
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 4)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 3)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Destination.GameName(native.id), controller.navigator.current.destination)
         compose.onNodeWithTag(GAME_NAME_FIELD).performTextClearance()

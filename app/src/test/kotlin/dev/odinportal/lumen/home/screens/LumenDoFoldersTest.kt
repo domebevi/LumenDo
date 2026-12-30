@@ -8,16 +8,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** LumenDo: Settings > Folders (user, 2026-12-13): every folder in one place, DroidDeck's as `steam` in the games folder. */
+/** LumenDo: Settings > Games (user, 2026-12-29): the platforms, Steam among them, and the Roms and Saves folders. */
 @RunWith(RobolectricTestRunner::class)
 class LumenDoFoldersTest {
     private val games = "content://com.android.externalstorage.documents/tree/primary%3AROMs"
     private val steam = "content://com.android.externalstorage.documents/tree/primary%3AROMs/document/primary%3AROMs%2Fsteam"
     private val oldDroidDeck = "content://com.android.externalstorage.documents/tree/primary%3AROMs/document/primary%3AROMs%2Fdroiddeck"
-    private val none = FolderActions({}, {}, {}, {})
-
-    private fun state(steam: String? = null, droidDeck: Boolean = true, gameNative: Boolean = false) =
-        FolderState(games, steam, gameNative = null, droidDeckInstalled = droidDeck, gameNativeInstalled = gameNative, mediaBytes = null)
 
     @Test
     fun aPlatformsFolderIsTheChosenOneElseTheOneNamedForItInTheRomsFolder() {
@@ -50,18 +46,12 @@ class LumenDoFoldersTest {
         assertEquals("SAVE/Dolphin/GC", (gc.first() as SettingsItem.Action).trailingText)
         (gc.last() as SettingsItem.Action).onActivate?.invoke()
         assertTrue(reset)
-
-        val root = savesFolderItems(null, auto, {}, {})
-        assertEquals(listOf(PlatformKeys.SAVES_ROOT, PlatformKeys.SAVES_AUTO), root.map { it.key })
-        assertTrue((root.last() as SettingsItem.Toggle).checked)
-        assertEquals("Folders", settingsSectionOf(PlatformKeys.SAVES_ROOT))
-        assertEquals(SettingsGroup.GAMES, settingsGroupOf(PlatformKeys.SAVES_AUTO))
     }
 
     @Test
     fun aPlatformsSavesSyncWithRomMOnlyWithAServerAndAFolder() {
         // user, 2026-12-20
-        fun keys(on: Boolean, ready: Boolean) = platformSaveSyncItems(on, ready, {}, {}, {}).map { it.key }
+        fun keys(on: Boolean, ready: Boolean) = platformSaveSyncItems(dev.odinportal.lumen.core.saves.SaveServer.ROMM, on, ready, {}, {}, {}).map { it.key }
         assertEquals(emptyList<String>(), keys(on = true, ready = false))
         assertEquals(listOf(PlatformKeys.SAVE_SYNC), keys(on = false, ready = true))
         assertEquals(listOf(PlatformKeys.SAVE_SYNC, PlatformKeys.SAVES_SEND, PlatformKeys.SAVES_GET), keys(on = true, ready = true))
@@ -90,9 +80,9 @@ class LumenDoFoldersTest {
         // in Lumen's order
         assertEquals(listOf("snes", "n64", "gc", "psx"), listed)
         assertEquals(PlatformGames(local = 2, server = 1), platformGames("snes", library))
-        val rows = platformRows(listed, library) {}
+        val rows = platformRows(listed, library, emulatorOf = { "RetroArch".takeIf { _ -> it == "snes" } }) {}
         assertEquals(PlatformKeys.row("snes"), rows.first().key)
-        assertEquals("2 games", (rows.first() as SettingsItem.Action).trailingText)
+        assertEquals("RetroArch, 2 games", (rows.first() as SettingsItem.Action).trailingText)
         assertEquals("No games", (rows[1] as SettingsItem.Action).trailingText)
         assertEquals(SettingsGroup.GAMES, settingsGroupOf(PlatformKeys.row("psx")))
         assertEquals("Platforms", settingsSectionOf(PlatformKeys.row("psx")))
@@ -105,33 +95,52 @@ class LumenDoFoldersTest {
         assertFalse(steamIsInGamesFolder(null, steam))
     }
 
+    private fun folderRows(gameNative: Boolean = false, match: Boolean = true, set: (Boolean) -> Unit = {}) = folderItems(
+        FolderState(games = games, saves = null, gameNative = null, gameNativeInstalled = gameNative, matchByName = match),
+        FolderActions(chooseGames = {}, chooseSaves = {}, setMatchByName = set, chooseGameNative = {}, rescan = {}),
+    )
+
     @Test
-    fun theRowsComeInOrderAndOnlyForAppsThatAreThere() {
-        val keys = folderItems(state(), none) { "" }.map { it.key }
+    fun theFoldersAreRomsAndSavesWithNoPcFolderOfTheirOwn() {
+        // user, 2026-12-29: steam is inside Roms like the others
         assertEquals(
-            listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA),
-            keys,
+            listOf(FolderSettingsKeys.GAMES, PlatformKeys.SAVES_ROOT, PlatformKeys.AUTO, FolderSettingsKeys.RESCAN),
+            folderRows().map { it.key },
         )
-        val withoutDroidDeck = folderItems(state(droidDeck = false, gameNative = true), none) { "" }.map { it.key }
-        assertFalse(FolderSettingsKeys.STEAM in withoutDroidDeck)
-        assertTrue(FolderSettingsKeys.GAMENATIVE in withoutDroidDeck)
+        assertTrue(FolderSettingsKeys.GAMENATIVE in folderRows(gameNative = true).map { it.key })
+        var set: Boolean? = null
+        val match = folderRows(match = false) { set = it }.single { it.key == PlatformKeys.AUTO } as SettingsItem.Toggle
+        assertFalse(match.checked)
+        match.onToggle(true)
+        assertEquals(true, set)
+        for (row in folderRows(gameNative = true)) assertEquals(row.key, "Folders", settingsSectionOf(row.key))
     }
 
     @Test
-    fun theSteamRowSaysWhatToDoNext() {
-        fun about(steam: String?) = (folderItems(state(steam), none) { "" }.first { it.key == FolderSettingsKeys.STEAM } as SettingsItem.Action).about
-        assertEquals(STEAM_FOLDER_READY, about(steam))
-        assertEquals(STEAM_FOLDER_USE, about(oldDroidDeck))
-        assertEquals(STEAM_FOLDER_USE, about(null))
+    fun steamIsAPlatformLikeTheOthersAndTheFirst() {
+        val droidDeck = dev.odinportal.lumen.home.fakes.fakeGame(1, dev.odinportal.lumen.core.library.GameSource.DROIDDECK)
+        var opened: String? = null
+        val row = steamPlatformRow(listOf(droidDeck, dev.odinportal.lumen.home.fakes.fakeGame(2))) { opened = it } as SettingsItem.Action
+        assertEquals("DroidDeck, 1 game", row.trailingText)
+        row.onActivate!!()
+        assertEquals(PlatformKeys.STEAM, opened)
+        assertEquals(row.key, SETTINGS_LAYOUT.getValue(SettingsGroup.GAMES).first().keys.first())
     }
 
+    /** A PC folder chosen before stays, and its page offers the Roms folder's. */
     @Test
-    fun theFolderRowsLiveInPlatforms() {
-        // LumenDo (user, 2026-12-20): Paths went into Platforms
-        for (key in listOf(FolderSettingsKeys.GAMES, FolderSettingsKeys.STEAM, FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA, PlatformKeys.AUTO)) {
-            assertEquals(key, SettingsGroup.GAMES, settingsGroupOf(key))
-        }
-        assertEquals("Folders", settingsSectionOf(FolderSettingsKeys.GAMES))
+    fun theSteamPageShowsItsFolderAndTheWayBackToTheRomsFolders() {
+        var back = false
+        fun page(folder: String?, roms: String? = games) =
+            steamPlatformItems(roms, folder, PlatformGames(3, 0), pick = {}, useRomsFolder = { back = true }, rescan = {})
+        assertEquals(listOf(PlatformKeys.FOLDER, PlatformKeys.GAMES), page(steam).map { it.key })
+        assertEquals("ROMs/steam", (page(steam).first() as SettingsItem.Action).trailingText)
+        val elsewhere = page(oldDroidDeck)
+        assertEquals(listOf(PlatformKeys.FOLDER, PlatformKeys.FOLDER_RESET, PlatformKeys.GAMES), elsewhere.map { it.key })
+        assertEquals("ROMs/droiddeck", (elsewhere.first() as SettingsItem.Action).trailingText)
+        (elsewhere[1] as SettingsItem.Action).onActivate!!()
+        assertTrue(back)
+        assertEquals("nothing to go back to without a Roms folder", listOf(PlatformKeys.FOLDER, PlatformKeys.GAMES), page(null, roms = null).map { it.key })
     }
 }
 
@@ -147,10 +156,9 @@ class LumenDoAutoBackupTest {
     }
 
     @Test
-    fun theBackupsSectionHoldsTheSwitchAndTheManualBackup() {
+    fun theBackupsPageHoldsTheSwitchAndTheManualBackup() {
         for (key in listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore")) {
-            assertEquals(key, SettingsGroup.ADVANCED, settingsGroupOf(key))
-            assertEquals(key, "Backups", settingsSectionOf(key))
+            assertEquals(key, SettingsGroup.BACKUPS, settingsGroupOf(key))
         }
     }
 }

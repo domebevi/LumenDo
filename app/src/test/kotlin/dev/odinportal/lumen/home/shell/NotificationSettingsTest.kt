@@ -3,10 +3,9 @@ package dev.odinportal.lumen.home.shell
 import dev.odinportal.lumen.home.ui.LumenIcon
 import dev.odinportal.lumen.core.metadata.IngestState
 import dev.odinportal.lumen.core.session.EndedSession
-import dev.odinportal.lumen.core.settings.IdleScreenAfter
+import dev.odinportal.lumen.core.settings.LibrarySettings
 import dev.odinportal.lumen.core.settings.NoticeTime
 import dev.odinportal.lumen.core.settings.NotificationSettings
-import dev.odinportal.lumen.core.settings.SpotlightSettings
 import dev.odinportal.lumen.core.settings.TrailerDelay
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.fakes.FakeShell
@@ -23,7 +22,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -59,24 +57,24 @@ class NotificationSettingsTest {
     fun noticesStayForTheChosenNotificationTime() = runTest {
         val (shell, controller) = shell()
         controller.showNotice("Settings backed up", "", NoticeKind.DONE)
-        advance(ShellController.NOTICE_MILLIS - 1)
+        advance(ShellNotices.NOTICE_MILLIS - 1)
         assertNotNull(controller.notice)
         advance(1)
         assertNull(controller.notice)
-        advance(ShellController.NOTICE_GAP_MILLIS)
+        advance(ShellNotices.NOTICE_GAP_MILLIS)
 
         // Short still keeps a notice up at least 3.5 s (user, 2026-12-07: some went too fast)
         shell.notify { it.copy(time = NoticeTime.SHORT) }
         controller.showNotice("Settings backed up", "", NoticeKind.DONE)
-        advance(ShellController.NOTICE_MIN_MILLIS - 1)
+        advance(ShellNotices.NOTICE_MIN_MILLIS - 1)
         assertNotNull("Short never goes under the minimum", controller.notice)
         advance(1)
         assertNull(controller.notice)
-        advance(ShellController.NOTICE_GAP_MILLIS)
+        advance(ShellNotices.NOTICE_GAP_MILLIS)
 
         shell.notify { it.copy(time = NoticeTime.LONG) }
         controller.showNotice("Settings backed up", "", NoticeKind.DONE)
-        advance(ShellController.NOTICE_MILLIS * 2 - 1)
+        advance(ShellNotices.NOTICE_MILLIS * 2 - 1)
         assertNotNull(controller.notice)
         advance(1)
         assertNull(controller.notice)
@@ -96,7 +94,7 @@ class NotificationSettingsTest {
         runCurrent()
         assertEquals("g1", controller.sessionCard?.gameId)
         assertEquals(listOf(UiSound.NOTIFY), shell.takePlayed())
-        advance(ShellController.SESSION_CARD_MILLIS / 2)
+        advance(SESSION_CARD_MILLIS / 2)
         assertNull(controller.sessionCard)
     }
 
@@ -153,32 +151,16 @@ class NotificationSettingsTest {
         val (shell, controller) = shell()
         runCurrent()
         val owner = Any()
-        val request = TrailerRequest(TrailerSlot.SPOTLIGHT_CARD, "g1", TrailerSource("https://example.test/g1.mpd", TrailerFormat.DASH))
-        shell.set { it.copy(spotlight = SpotlightSettings(trailerDelay = TrailerDelay.S1)) }
+        val request = TrailerRequest(TrailerSlot.LIBRARY_BOX, "g1", TrailerSource("https://example.test/g1.mpd", TrailerFormat.DASH))
+        shell.set { it.copy(library = LibrarySettings(trailerDelay = TrailerDelay.S1)) }
         runCurrent()
         controller.trailers.request(owner, request)
         advance(1_000)
         assertTrue(controller.trailers.state is TrailerState.Playing)
 
-        shell.set { it.copy(spotlight = SpotlightSettings(trailerDelay = TrailerDelay.NEVER)) }
+        shell.set { it.copy(library = LibrarySettings(trailerDelay = TrailerDelay.NEVER)) }
         runCurrent()
         assertEquals(TrailerState.Idle, controller.trailers.state)
     }
 
-    @Test
-    fun theIdleScreenSettingReachesTheIdleTimer() = runTest {
-        val idle = IdleController(backgroundScope, clock = { testScheduler.currentTime })
-        val (shell, _) = shell(idle)
-        idle.start()
-        shell.set { it.copy(spotlight = SpotlightSettings(idleScreen = IdleScreenAfter.MIN_5)) }
-        runCurrent()
-        advance(5 * 60_000L)
-        assertTrue(idle.state.value.idleScreen)
-
-        idle.onInput()
-        shell.set { it.copy(spotlight = SpotlightSettings(idleScreen = IdleScreenAfter.NEVER)) }
-        runCurrent()
-        advance(60 * 60_000L)
-        assertFalse(idle.state.value.idleScreen)
-    }
 }

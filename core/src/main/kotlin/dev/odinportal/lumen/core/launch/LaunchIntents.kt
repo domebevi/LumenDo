@@ -33,15 +33,6 @@ object LaunchIntents {
         return intent
     }
 
-    /** The `gamenative://run` deep link, equivalent to GameNative's "Copy launch link". */
-    fun gameNativeDeepLink(appId: Int, gameSource: String): Uri =
-        Uri.Builder()
-            .scheme("gamenative")
-            .authority("run")
-            .appendQueryParameter("appid", appId.toString())
-            .appendQueryParameter("gamesource", gameSource)
-            .build()
-
     private fun nativeIntent(game: GameEntry, packageManager: PackageManager?): Intent {
         game.component?.let {
             return Intent(Intent.ACTION_MAIN)

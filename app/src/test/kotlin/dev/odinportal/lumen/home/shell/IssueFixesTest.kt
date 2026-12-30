@@ -5,16 +5,11 @@ import dev.odinportal.lumen.core.library.InstallState
 import dev.odinportal.lumen.home.fakes.FakeRetroAchievements
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
-import dev.odinportal.lumen.home.screens.HomeFilter
 import dev.odinportal.lumen.home.screens.SourceTab
 import dev.odinportal.lumen.home.screens.homeLibrary
-import dev.odinportal.lumen.home.screens.SettingsGroup
-import dev.odinportal.lumen.home.screens.SettingsKeys
 import dev.odinportal.lumen.home.screens.movedTab
 import dev.odinportal.lumen.home.screens.offHomeWithCopies
 import dev.odinportal.lumen.home.screens.onHome
-import dev.odinportal.lumen.home.screens.settingsGroupOf
-import dev.odinportal.lumen.home.screens.settingsSectionOf
 import dev.odinportal.lumen.home.screens.orderedTabs
 import dev.odinportal.lumen.home.theme.SeleneWallpapers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -109,10 +104,9 @@ class IssueFixesTest {
     // issue 5
 
     @Test
-    fun androidsWallpaperIsAChoiceOfItsOwnThatStaysUnderEveryTheme() {
-        assertTrue(SeleneWallpapers.isSystem(SeleneWallpapers.resolve("nord", SeleneWallpapers.SYSTEM)))
-        assertTrue(SeleneWallpapers.isSystem(SeleneWallpapers.resolve("selene", SeleneWallpapers.SYSTEM)))
-        assertFalse(SeleneWallpapers.isSystem(SeleneWallpapers.resolve("nord", null)))
+    fun androidsWallpaperIsAChoiceOfItsOwnThatStaysChosen() {
+        assertTrue(SeleneWallpapers.isSystem(SeleneWallpapers.resolve(SeleneWallpapers.SYSTEM)))
+        assertFalse(SeleneWallpapers.isSystem(SeleneWallpapers.resolve(null)))
         assertFalse(SeleneWallpapers.isOwn(SeleneWallpapers.SYSTEM))
     }
 
@@ -132,9 +126,9 @@ class IssueFixesTest {
     @Test
     fun aGameLeftOffTheHomeIsOutOfAllButStaysInItsOwnTabAndCollections() {
         val off = setOf("g1")
-        assertFalse(onHome("g1", SourceTab.ALL, HomeFilter.ALL, off))
-        assertTrue(onHome("g1", SourceTab.ANDROID, HomeFilter.ALL, off))
-        assertTrue(onHome("g2", SourceTab.ALL, HomeFilter.ALL, off))
+        assertFalse(onHome("g1", SourceTab.ALL, off))
+        assertTrue(onHome("g1", SourceTab.ANDROID, off))
+        assertTrue(onHome("g2", SourceTab.ALL, off))
     }
 
     /** One tile in All stands for every copy: left off the home, its other copy no longer took its place. */
@@ -142,9 +136,9 @@ class IssueFixesTest {
     fun aGameLeftOffTheHomeTakesItsOtherCopiesWithIt() {
         val off = offHomeWithCopies(listOf("g1"), copies())
         assertEquals(setOf("g1", "g2"), off)
-        assertFalse(onHome("g2", SourceTab.ALL, HomeFilter.ALL, off))
-        assertTrue("still in its own tab", onHome("g2", SourceTab.MOONLIGHT, HomeFilter.ALL, off))
-        assertTrue(onHome("g3", SourceTab.ALL, HomeFilter.ALL, off))
+        assertFalse(onHome("g2", SourceTab.ALL, off))
+        assertTrue("still in its own tab", onHome("g2", SourceTab.MOONLIGHT, off))
+        assertTrue(onHome("g3", SourceTab.ALL, off))
         assertTrue(offHomeWithCopies(emptyList(), copies()).isEmpty())
     }
 
@@ -158,13 +152,6 @@ class IssueFixesTest {
         assertEquals("already off through its copy", listOf("g1"), shell.deps.preferences.offHomeGames.value)
         controller.setShownOnHome(games.first { it.id == "g2" }, shown = true)
         assertTrue(shell.deps.preferences.offHomeGames.value.isEmpty())
-    }
-
-    /** "Why does it show my entire Steam library?": the switch sits on the Home Screen beside the starting filter. */
-    @Test
-    fun hideGamesNotInstalledSitsWithTheHomesStartingFilter() {
-        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.HIDE_NOT_INSTALLED))
-        assertEquals("Games shown", settingsSectionOf(SettingsKeys.HIDE_NOT_INSTALLED))
     }
 
     @Test
@@ -202,26 +189,5 @@ class IssueFixesTest {
         shell.deps.preferences.setTabOrder(listOf("ALL"))
         assertEquals(listOf("ALL"), shell.deps.preferences.tabOrder.value)
         assertNull(null)
-    }
-
-    @Test
-    fun steamFamilyAndAProfilesOwnAccountSitUnderSteamNotAdvanced() {
-        // GitHub #7 and #22: rows missing from the layout went to Advanced > More, where nobody looks
-        for (key in listOf(SettingsKeys.STEAM_FAMILY, SettingsKeys.STEAM_PROFILE_ACCOUNT)) {
-            assertEquals(key, SettingsGroup.ACCOUNTS, settingsGroupOf(key))
-            assertEquals(key, "Steam", settingsSectionOf(key))
-        }
-    }
-
-    @Test
-    fun whatTheHomeShowsIsUnderHomeScreen() {
-        // user, 2026-12-10: settings looked for under Home Screen were elsewhere (Play trailers was under System > More)
-        for (key in listOf(
-            SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.PLATFORMS, SettingsKeys.COLLECTIONS,
-            SettingsKeys.TOP_BAR_CLOCK, SettingsKeys.TOP_BAR_BATTERY, SettingsKeys.TAB_ORDER,
-        )) {
-            assertEquals(key, SettingsGroup.START_UP, settingsGroupOf(key))
-        }
-        assertEquals("Top bar", settingsSectionOf(SettingsKeys.TOP_BAR_CLOCK))
     }
 }

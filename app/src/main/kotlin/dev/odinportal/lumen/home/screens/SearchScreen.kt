@@ -356,7 +356,7 @@ private fun ResultsRow(results: List<GameView>, focused: Int, k: Float, viewSu: 
 }
 
 /**
- * The focused match's name under it, as Spotlight shows its focused tile's (QA 2026-12-05: covers alone left look-alike
+ * The focused match's name under it (QA 2026-12-05: covers alone left look-alike
  * editions apart only by their small print). Gone on a move, back 230 ms later over 200 ms.
  */
 @Composable

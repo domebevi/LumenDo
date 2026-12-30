@@ -58,14 +58,6 @@ class LaunchIntentsTest {
     }
 
     @Test
-    fun gameNativeDeepLinkMatchesCopyLaunchLink() {
-        assertEquals(
-            "gamenative://run?appid=1687950&gamesource=STEAM",
-            LaunchIntents.gameNativeDeepLink(1687950, "STEAM").toString(),
-        )
-    }
-
-    @Test
     fun moonlightUsesShortcutTrampolineWithStringIdsAndBooleanHdr() {
         val discovered = MoonlightSource.entry("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", "Desk PC", "881448767", "Steam", hdr = true)
         val intent = LaunchIntents.build(
@@ -181,8 +173,6 @@ class LaunchIntentsTest {
         assertTrue(result is LaunchResult.Failed)
         assertTrue(tracker.launches.isEmpty())
     }
-
-
 
     @Test
     fun resumingARomBringsTheEmulatorBackWithoutClearingItsTask() {

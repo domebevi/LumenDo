@@ -60,6 +60,4 @@ interface MetadataDao {
     @Query("UPDATE metadata_match SET igdbId = :igdbId WHERE gameId = :gameId")
     suspend fun setIgdbId(gameId: String, igdbId: Long?)
 
-    @Query("DELETE FROM metadata_match WHERE gameId = :gameId")
-    suspend fun deleteMatch(gameId: String)
 }

@@ -1,7 +1,16 @@
 package dev.odinportal.lumen.core.library
 
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.ProviderInfo
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import android.os.Bundle
 import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import dev.odinportal.lumen.core.db.LumenDatabase
 import dev.odinportal.lumen.core.db.SessionEntity
 import dev.odinportal.lumen.core.settings.DataStoreUiSettingsRepository
@@ -22,8 +31,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -284,6 +295,47 @@ class AndroidLibraryRepositoryTest {
         }
     }
 
+    /**
+     * LumenDo (user, 2026-12-29): the PC games are in the Roms folder's `steam`, made if missing, with nothing to choose.
+     * A folder chosen elsewhere before stays.
+     */
+    @Test
+    fun droidDecksFolderIsTheRomsFoldersSteamUnlessAnotherWasChosen() = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        val settings = DataStoreUiSettingsRepository(app)
+        val roms = Robolectric.buildContentProvider(FolderProvider::class.java)
+            .create(ProviderInfo().apply { authority = SafLocation.EXTERNAL_STORAGE_AUTHORITY; exported = true; grantUriPermissions = true }).get()
+        val tree = DocumentsContract.buildTreeDocumentUri(SafLocation.EXTERNAL_STORAGE_AUTHORITY, "primary:ROMs")
+        val steam = SafLocation.folderInside(tree, "primary:ROMs/steam").toString()
+        val elsewhere = "content://com.android.externalstorage.documents/tree/primary%3APC"
+        settings.setHeldGrantsAdopted(true)
+        settings.setDroidDeckTreeUri(null)
+        settings.setRomsTreeUri(tree.toString())
+        app.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            val repo = repository()
+            repo.refresh()
+            assertNull("DroidDeck isn't installed", settings.currentAppPreferences().droidDeckTreeUri)
+            assertTrue(roms.made.isEmpty())
+
+            shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = Integrations.DROIDDECK_PACKAGE })
+            repo.refresh()
+            assertEquals(steam, settings.currentAppPreferences().droidDeckTreeUri)
+            assertEquals(listOf("steam"), roms.made)
+            repo.refresh()
+            assertEquals("made once", listOf("steam"), roms.made)
+
+            settings.setDroidDeckTreeUri(elsewhere)
+            repo.refresh()
+            assertEquals(elsewhere, settings.currentAppPreferences().droidDeckTreeUri)
+        } finally {
+            shadowOf(app.packageManager).removePackage(Integrations.DROIDDECK_PACKAGE)
+            app.contentResolver.releasePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            settings.setDroidDeckTreeUri(null)
+            settings.setRomsTreeUri(null)
+        }
+    }
+
     /** A change in what Lumen knows GameNative installed rescans GameNative only (it may happen with a game in front). */
     @Test
     fun refreshGameNativeTouchesNoOtherSource() = runBlocking {
@@ -313,6 +365,44 @@ class AndroidLibraryRepositoryTest {
 
     private fun discovered(id: String, title: String, source: GameSource = GameSource.ANDROID_NATIVE) =
         DiscoveredGame(id = id, title = title, packageName = "pkg.$id", componentClass = null, source = source)
+
+    /** A folder of folders on storage: lists the ones [made] in it, as Android's own provider does. */
+    class FolderProvider : ContentProvider() {
+        val made = mutableListOf<String>()
+
+        override fun onCreate() = true
+
+        override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor {
+            val columns = projection ?: arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
+            return MatrixCursor(columns).apply {
+                for (name in made) {
+                    addRow(
+                        columns.map {
+                            when (it) {
+                                Document.COLUMN_DOCUMENT_ID -> "primary:ROMs/$name"
+                                Document.COLUMN_DISPLAY_NAME -> name
+                                Document.COLUMN_MIME_TYPE -> Document.MIME_TYPE_DIR
+                                else -> null
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+            if (method != "android:createDocument") return null
+            val name = extras!!.getString(Document.COLUMN_DISPLAY_NAME)!!
+            made += name
+            val tree = DocumentsContract.buildTreeDocumentUri(SafLocation.EXTERNAL_STORAGE_AUTHORITY, "primary:ROMs")
+            return Bundle().apply { putParcelable("uri", DocumentsContract.buildDocumentUriUsingTree(tree, "primary:ROMs/$name")) }
+        }
+
+        override fun getType(uri: Uri): String? = null
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun delete(uri: Uri, selection: String?, args: Array<String>?) = 0
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<String>?) = 0
+    }
 
     private class FakeSource(override val source: GameSource) : LibrarySource {
         @Volatile var providerFailure: Exception? = null

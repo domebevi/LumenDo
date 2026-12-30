@@ -9,7 +9,7 @@ internal object BenchmarkTargets {
     const val LUMEN_ACTIVITY = "dev.odinportal.lumen.home.MainActivity"
     const val LAUNCHER3_PACKAGE = "com.android.launcher3"
     const val ITERATIONS = 10
-    const val SPOTLIGHT_STEPS = 20
+    const val ROW_STEPS = 20
     const val KEY_IDLE_TIMEOUT_MILLIS = 250L
 
     fun launcher3HomeIntent(): Intent = Intent(Intent.ACTION_MAIN)
@@ -18,10 +18,10 @@ internal object BenchmarkTargets {
 }
 
 /**
- * Gets a fresh install to Spotlight: skips the first-run setup (B) and answers the media question with Not now, so the
+ * Gets a fresh install to the home: skips the first-run setup (B) and answers the media question with Not now, so the
  * frames measured are the home's, not the setup screen's.
  */
-internal fun MacrobenchmarkScope.reachSpotlight() {
+internal fun MacrobenchmarkScope.reachHome() {
     repeat(3) {
         when {
             device.hasObject(By.text("Let's get Lumen ready")) -> device.pressBack()
@@ -33,8 +33,8 @@ internal fun MacrobenchmarkScope.reachSpotlight() {
 }
 
 /** Right through the row, then back left, so a small library keeps scrolling instead of resting at its end. */
-internal fun MacrobenchmarkScope.scrollSpotlightRow() {
-    repeat(BenchmarkTargets.SPOTLIGHT_STEPS) { step ->
+internal fun MacrobenchmarkScope.scrollHomeRow() {
+    repeat(BenchmarkTargets.ROW_STEPS) { step ->
         if ((step / 10) % 2 == 0) device.pressDPadRight() else device.pressDPadLeft()
         device.waitForIdle(BenchmarkTargets.KEY_IDLE_TIMEOUT_MILLIS)
     }

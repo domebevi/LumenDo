@@ -84,6 +84,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import dev.odinportal.lumen.home.shell.installInProvider
 
 private const val MORE_W = 380f
 private const val MORE_H = 214f

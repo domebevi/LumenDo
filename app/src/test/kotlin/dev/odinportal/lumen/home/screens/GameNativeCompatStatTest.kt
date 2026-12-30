@@ -14,10 +14,8 @@ import dev.odinportal.lumen.home.fakes.FakeGameNativeCompat
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
-import dev.odinportal.lumen.home.theme.LumenColors
 import dev.odinportal.lumen.home.ui.GameView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,14 +56,13 @@ class GameNativeCompatStatTest {
     )
     private val listed = mapOf("STEAM_2062430" to GameNativeVerdict.WORKS)
 
-    private fun start(game: GameEntry, verdicts: Map<String, GameNativeVerdict>, mode: HomeMode, details: Boolean = false): FakeGameNativeCompat {
+    private fun start(game: GameEntry, verdicts: Map<String, GameNativeVerdict>): FakeGameNativeCompat {
         val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope = it }
         val compat = FakeGameNativeCompat(verdicts)
         val shell = FakeShell(games = listOf(game, fakeGame(2)), scope = testScope, gameNativeCompat = compat)
-        shell.preferences.setHomeMode(mode)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
-        if (details) compose.runOnUiThread { controller.navigate(Destination.Details(game.id)) }
+        compose.runOnUiThread { controller.navigate(Destination.Details(game.id)) }
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(2_000L)
         compose.waitForIdle()
@@ -84,27 +81,14 @@ class GameNativeCompatStatTest {
     }
 
     @Test
-    fun spotlightShowsAKnownGameNativeVerdict() {
-        val compat = start(ballXPit, listed, HomeMode.SPOTLIGHT)
-        assertShown("Plays well")
-        assertTrue("the list is asked for", compat.refreshes > 0)
-    }
-
-    @Test
-    fun collectionShowsAKnownGameNativeVerdict() {
-        start(ballXPit, mapOf("STEAM_2062430" to GameNativeVerdict.BROKEN), HomeMode.SHELF)
-        assertShown("Broken")
-    }
-
-    @Test
     fun aGamesPageShowsAKnownGameNativeVerdict() {
-        start(ballXPit, mapOf("STEAM_2062430" to GameNativeVerdict.FIRST_RUN_FRICTION), HomeMode.SPOTLIGHT, details = true)
+        start(ballXPit, mapOf("STEAM_2062430" to GameNativeVerdict.FIRST_RUN_FRICTION))
         assertShown("Playable")
     }
 
     @Test
     fun aGameNativeGameTheListDoesNotKnowShowsNothing() {
-        val compat = start(ballXPit, mapOf("STEAM_1" to GameNativeVerdict.WORKS), HomeMode.SPOTLIGHT)
+        val compat = start(ballXPit, mapOf("STEAM_1" to GameNativeVerdict.WORKS))
         assertHidden()
         assertTrue(compat.refreshes > 0)
     }
@@ -113,7 +97,7 @@ class GameNativeCompatStatTest {
     fun otherSourcesShowNothingAndNeverAskForTheList() {
         // a DroidDeck copy of the same Steam game: the list is GameNative's
         val droidDeck = ballXPit.copy(id = "droiddeck:STEAM:2062430", source = GameSource.DROIDDECK)
-        val compat = start(droidDeck, listed, HomeMode.SPOTLIGHT)
+        val compat = start(droidDeck, listed)
         assertHidden()
         assertEquals(0, compat.refreshes)
     }
@@ -121,7 +105,7 @@ class GameNativeCompatStatTest {
     @Test
     fun anAndroidGameShowsNothing() {
         val android = ballXPit.copy(id = "android:com.example.ballxpit", source = GameSource.ANDROID_NATIVE)
-        val compat = start(android, listed, HomeMode.SHELF)
+        val compat = start(android, listed)
         assertHidden()
         assertEquals(0, compat.refreshes)
     }
@@ -130,11 +114,6 @@ class GameNativeCompatStatTest {
     fun theStatListsGainTheVerdictOnlyWhenKnown() {
         val view = GameView(ballXPit, null)
         val captions = { stats: List<dev.odinportal.lumen.home.ui.Stat> -> stats.map { it.caption } }
-        assertEquals(listOf("Playtime", "Last played", "Platform"), captions(spotlightStats(view, null, null)))
-        assertEquals(listOf("Playtime", "Last played", "Platform", COMPAT_STAT_CAPTION), captions(spotlightStats(view, null, GameNativeVerdict.WORKS)))
-        assertEquals(listOf("Playtime", "Last played", "Platform", "Released"), captions(libraryStats(view, null)))
-        assertEquals(COMPAT_STAT_CAPTION, libraryStats(view, null, GameNativeVerdict.MIXED).last().caption)
-        assertEquals("Mixed", libraryStats(view, null, GameNativeVerdict.MIXED).last().value)
         assertEquals(listOf("Playtime", "Last played", "Platform"), captions(detailsStats(view, null)))
         assertEquals("Likely broken", detailsStats(view, null, GameNativeVerdict.LIKELY_BROKEN).last().value)
         assertNull(compatibilityStat(null))
@@ -142,7 +121,7 @@ class GameNativeCompatStatTest {
 
     @Test
     fun eachToneHasItsThemeColour() {
-        val colors = LumenColors.Selene
+        val colors = dev.odinportal.lumen.home.theme.lumenColors(dev.odinportal.lumen.core.settings.Look())
         assertEquals(colors.success, compatColor(CompatTone.GOOD, colors))
         assertEquals(colors.fixed.gold, compatColor(CompatTone.FAIR, colors))
         assertEquals(colors.warning, compatColor(CompatTone.BAD, colors))

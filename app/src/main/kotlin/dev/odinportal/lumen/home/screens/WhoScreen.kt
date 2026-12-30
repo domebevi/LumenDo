@@ -40,7 +40,7 @@ import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.sound.UiSound
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.LumenEasing
-import dev.odinportal.lumen.home.theme.SelenePalettes
+import dev.odinportal.lumen.home.theme.accentColour
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.SeleneTile
@@ -48,7 +48,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** A profile's colour: its theme's accent (Selene: "each profile glows in its own theme's accent"). */
-fun profileAccent(profile: Profile): Color = SelenePalettes.byId(profile.themeId).colors.accent
+fun profileAccent(profile: Profile): Color = accentColour(profile.look.accent)
 
 /** Selene's avatar without a picture: the first letter on the profile's accent. */
 @Composable

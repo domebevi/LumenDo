@@ -1,20 +1,20 @@
 package dev.odinportal.lumen.home.ui
 
+import dev.odinportal.lumen.core.settings.Look
 import dev.odinportal.lumen.home.theme.LumenShapes
-import dev.odinportal.lumen.home.theme.SelenePalettes
+import dev.odinportal.lumen.home.theme.lumenColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** User, 2026-12-07: sharp corners everywhere but Spotlight's cards; PS5 buttons (translucent, solid ink when focused). */
 class SharpLookTest {
-    private val colors = SelenePalettes.all.first().colors
+    private val colors = lumenColors(Look())
 
     @Test
     fun tilesGoSharpButCirclesAndSpotlightCardsKeepTheirCorner() {
         assertEquals(LumenShapes.SHARP_SU, LumenShapes.tileRadiusSu(16f, 230f, 150f), 0f)
         assertEquals("an avatar stays round", 48f, LumenShapes.tileRadiusSu(48f, 96f, 96f), 0f)
-        assertEquals("Spotlight's card keeps its corner", 14f, LumenShapes.tileRadiusSu(14f, 300f, 160f, keepRound = true), 0f)
         assertEquals("already sharper stays", 0f, LumenShapes.tileRadiusSu(0f, 100f, 100f), 0f)
         assertTrue(LumenShapes.SHARP_SU <= 2f)
     }

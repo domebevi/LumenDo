@@ -1,0 +1,65 @@
+package dev.odinportal.lumen.home.screens
+
+import dev.odinportal.lumen.core.saves.SaveServer
+import dev.odinportal.lumen.home.drive.DriveState
+import dev.odinportal.lumen.home.ui.SettingsItem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** LumenDo (user, 2026-12-29): Google Drive instead of RomM for the saves, chosen in Settings > Connections. */
+class LumenDoDriveTest {
+    private fun panel(drive: DriveState, connect: () -> Unit = {}, disconnect: () -> Unit = {}) = connections(
+        ConnectionsState(
+            romm = dev.odinportal.lumen.core.romm.RomMState(), artServer = null, artServerDefault = null, steam = null,
+            steamWebApiKey = null, steamAutoSync = true, retro = null, steamGridDb = null,
+            pc = dev.odinportal.lumen.core.pchost.PcHostState(), moonlight = false, drive = drive,
+        ),
+        {}, {}, {}, {}, {}, {}, {}, {}, connectDrive = connect, disconnectDrive = disconnect,
+    ).single { it.item.key == ConnectionKeys.DRIVE }
+
+    @Test
+    fun onlyConnectedPlacesAreOfferedForTheSaves() {
+        assertTrue(savesPlaceRows(savesPlaces(romM = false, drive = false), SaveServer.ROMM) {}.isEmpty())
+        var set: String? = null
+        val both = savesPlaceRows(savesPlaces(romM = true, drive = true), SaveServer.ROMM) { set = it }.single() as SettingsItem.Choice
+        assertEquals(listOf("Off", "RomM", "Google Drive"), both.options)
+        assertEquals("RomM", both.value)
+        both.onSelect(2)
+        assertEquals(SaveServer.DRIVE, set)
+        both.onSelect(0)
+        assertEquals(SaveServer.NOWHERE, set)
+        val drive = savesPlaceRows(savesPlaces(romM = false, drive = true), SaveServer.ROMM) {}.single() as SettingsItem.Choice
+        assertEquals("a place no longer connected syncs nothing", "Off", drive.value)
+        assertEquals("Connections · Saves", settingsPlaceOf(ConnectionKeys.SAVES_PLACE))
+    }
+
+    @Test
+    fun thePanelConnectsSaysWhoseDriveItIsAndWhatIsWrong() {
+        var connects = 0
+        var disconnects = 0
+        val off = panel(DriveState(), connect = { connects++ })
+        assertFalse(off.item.ready)
+        off.buttons.single().run()
+        assertEquals(1, connects)
+        val on = panel(DriveState(connected = true, account = "dome@example.com"), disconnect = { disconnects++ })
+        assertTrue(on.item.ready)
+        assertEquals(listOf("Account" to "dome@example.com"), on.facts)
+        on.buttons.single().run()
+        assertEquals(1, disconnects)
+        val full = panel(DriveState(connected = true, account = "", problem = "Your Google Drive is full."))
+        assertFalse(full.item.ready)
+        assertEquals("Your Google Drive is full.", full.item.about)
+        assertEquals(listOf("Sign in again", "Disconnect"), full.buttons.map { it.label })
+        assertTrue(full.facts.isEmpty())
+    }
+
+    @Test
+    fun aPlatformsRowsNameThePlace() {
+        val rows = platformSaveSyncItems(SaveServer.DRIVE, on = true, ready = true, toggle = {}, send = {}, get = {})
+        assertEquals("Sync saves with Google Drive", (rows.first() as SettingsItem.Toggle).label)
+        assertEquals(3, rows.size)
+        assertTrue(platformSaveSyncItems(SaveServer.ROMM, on = true, ready = false, toggle = {}, send = {}, get = {}).isEmpty())
+    }
+}

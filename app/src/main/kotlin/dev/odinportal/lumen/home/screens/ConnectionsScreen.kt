@@ -9,15 +9,27 @@ import dev.odinportal.lumen.core.pchost.PcHostState
 import dev.odinportal.lumen.core.retro.RaAccountState
 import dev.odinportal.lumen.core.romm.RomMState
 import dev.odinportal.lumen.core.steam.SteamAccountState
+import dev.odinportal.lumen.core.saves.SaveServer
+import dev.odinportal.lumen.home.drive.DriveState
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.shell.sendLoginToEmulators
 import dev.odinportal.lumen.home.ui.SettingsItem
 import kotlinx.coroutines.launch
+import dev.odinportal.lumen.home.shell.connectDrive
+import dev.odinportal.lumen.home.shell.disconnectDrive
+import dev.odinportal.lumen.home.shell.reloadSteamGames
+import dev.odinportal.lumen.home.shell.setArtServer
+import dev.odinportal.lumen.home.shell.setSavesPlace
+import dev.odinportal.lumen.home.shell.setSteamGridDbKey
+import dev.odinportal.lumen.home.shell.signOutOfRetroAchievements
+import dev.odinportal.lumen.home.shell.signOutOfSteam
 
 /** LumenDo: Settings > Connections, each account and server in the Game sources panel (user, 2026-12-17). */
 object ConnectionKeys {
     const val ROMM = GameSourcesKeys.ROMM
+    const val DRIVE = "google_drive"
     const val ART_SERVER = "art_server"
     const val STEAM = "steam"
     const val RETROACHIEVEMENTS = "retroachievements"
@@ -27,7 +39,10 @@ object ConnectionKeys {
     /** The row in Settings > Connections that opens the panel on [key]. */
     fun row(key: String) = "connections:$key"
 
-    val ORDER = listOf(ROMM, ART_SERVER, STEAM, RETROACHIEVEMENTS, STEAMGRIDDB, PC)
+    val ORDER = listOf(ROMM, DRIVE, ART_SERVER, STEAM, RETROACHIEVEMENTS, STEAMGRIDDB, PC)
+
+    /** LumenDo: Settings > Connections > Sync saves with (user, 2026-12-29: his approved design). */
+    const val SAVES_PLACE = "connections:saves_place"
 }
 
 /** What the panel shows, read once by Settings and by the panel itself. */
@@ -43,6 +58,7 @@ internal data class ConnectionsState(
     val pc: PcHostState,
     val moonlight: Boolean,
     val emulatorLogins: dev.odinportal.lumen.core.retro.EmulatorLoginsState = dev.odinportal.lumen.core.retro.EmulatorLoginsState(),
+    val drive: DriveState = DriveState(),
 )
 
 /** One connection: its list item, its facts and its buttons (Disconnect when connected, Connect otherwise). */
@@ -88,6 +104,8 @@ internal fun connections(
     setPcWake: (Boolean) -> Unit = {},
     setSendCovers: (Boolean) -> Unit = {},
     sendLogins: () -> Unit = {},
+    connectDrive: () -> Unit = {},
+    disconnectDrive: () -> Unit = {},
 ): List<Connection> = buildList {
     val romm = state.romm
     val rommOn = romm.address != null
@@ -112,6 +130,29 @@ internal fun connections(
                 )
             } else {
                 listOf(PaneButton("connect", "Connect", { open(Destination.RomMLogin) }))
+            },
+        ),
+    )
+    val drive = state.drive
+    add(
+        connection(
+            ConnectionKeys.DRIVE,
+            "Google Drive",
+            drive.problem?.takeIf { drive.connected } ?: "Your saves in a LumenDo folder on your Drive.",
+            connected = drive.connected && drive.problem == null,
+            status = when {
+                !drive.connected -> "Not connected"
+                drive.problem != null -> "Needs attention"
+                else -> "Connected"
+            },
+            facts = listOfNotNull(drive.account?.takeIf { it.isNotBlank() }?.let { "Account" to it }),
+            buttons = if (drive.connected) {
+                listOfNotNull(
+                    PaneButton("connect", "Sign in again", connectDrive).takeIf { drive.problem != null },
+                    PaneButton("disconnect", "Disconnect", disconnectDrive),
+                )
+            } else {
+                listOf(PaneButton("connect", "Connect", connectDrive))
             },
         ),
     )
@@ -232,6 +273,34 @@ internal fun connections(
     )
 }
 
+/** The places saves can be kept in now: those connected. */
+internal fun savesPlaces(romM: Boolean, drive: Boolean): List<String> =
+    listOfNotNull(SaveServer.ROMM.takeIf { romM }, SaveServer.DRIVE.takeIf { drive })
+
+/** Settings > Connections > Sync saves with: off, or one of the connected [places]; no row with none connected. */
+internal fun savesPlaceRows(places: List<String>, place: String, set: (String) -> Unit): List<SettingsItem> {
+    if (places.isEmpty()) return emptyList()
+    val options = listOf(SaveServer.NOWHERE) + places
+    return listOf(
+        SettingsItem.Choice(
+            key = ConnectionKeys.SAVES_PLACE,
+            label = "Sync saves with",
+            about = "Turn it on for each platform in Games.",
+            options = options.map { if (it == SaveServer.NOWHERE) "Off" else SaveServer.nameOf(it) },
+            selected = options.indexOf(place).coerceAtLeast(0),
+            onSelect = { i -> set(options[i]) },
+        ),
+    )
+}
+
+@Composable
+internal fun savesPlaceItems(controller: ShellController): List<SettingsItem> {
+    val romm by controller.deps.romm.state.collectAsStateWithLifecycle()
+    val drive by controller.deps.drive.state.collectAsStateWithLifecycle()
+    val place by controller.deps.saveSync.place.collectAsStateWithLifecycle()
+    return savesPlaceRows(savesPlaces(romM = romm.address != null, drive = drive.connected), place, controller::setSavesPlace)
+}
+
 /** Settings > Connections: a row per connection with its status, A opens the panel on it. */
 internal fun connectionRows(list: List<Connection>, open: (String) -> Unit): List<SettingsItem> = list.map { c ->
     SettingsItem.Action(
@@ -255,6 +324,7 @@ private fun connectionsState(controller: ShellController): ConnectionsState {
     val pc by deps.pcHosts.state.collectAsStateWithLifecycle()
     val settings by deps.uiSettings.collectAsStateWithLifecycle()
     val emulatorLogins by deps.emulatorLogins.state.collectAsStateWithLifecycle()
+    val drive by deps.drive.state.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(Unit) { deps.emulatorLogins.refresh() }
     return ConnectionsState(
         romm = romm,
@@ -268,6 +338,7 @@ private fun connectionsState(controller: ShellController): ConnectionsState {
         pc = pc,
         moonlight = GameSource.MOONLIGHT in deps.sourceApps.installedSources(),
         emulatorLogins = emulatorLogins,
+        drive = drive,
     )
 }
 
@@ -285,6 +356,8 @@ internal fun rememberConnections(controller: ShellController): List<Connection> 
     setPcWake = { on -> controller.deps.pcHosts.setWake(controller.deps.pcHosts.state.value.host?.wakeMac, on) },
     setSendCovers = controller.deps.romm::setSendCovers,
     sendLogins = controller::sendLoginToEmulators,
+    connectDrive = controller::connectDrive,
+    disconnectDrive = controller::disconnectDrive,
 )
 
 /** What the RomM panel says of the covers chosen in Lumen: sent to RomM, kept on the device, or why they wait. */
@@ -304,7 +377,7 @@ fun ConnectionsScreen(controller: ShellController, entry: BackStackEntry, start:
     val list = rememberConnections(controller)
     val byKey = list.associateBy { it.item.key }
     val groups = listOf(
-        "Servers" to listOf(ConnectionKeys.ROMM, ConnectionKeys.ART_SERVER),
+        "Servers" to listOf(ConnectionKeys.ROMM, ConnectionKeys.DRIVE, ConnectionKeys.ART_SERVER),
         "Accounts" to listOf(ConnectionKeys.STEAM, ConnectionKeys.RETROACHIEVEMENTS, ConnectionKeys.STEAMGRIDDB),
         "Streaming" to listOf(ConnectionKeys.PC),
     ).map { (title, keys) -> title to keys.mapNotNull { byKey[it]?.item } }

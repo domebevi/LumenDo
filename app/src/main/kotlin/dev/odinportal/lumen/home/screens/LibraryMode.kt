@@ -1,9 +1,8 @@
 package dev.odinportal.lumen.home.screens
 
+import dev.odinportal.lumen.core.settings.HomeBackground
 import dev.odinportal.lumen.home.shell.swipeSteps
-import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.home.theme.forLogoFallback
-import dev.odinportal.lumen.core.library.GameSource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -24,19 +23,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,14 +40,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.layout.ContentScale
 import dev.odinportal.lumen.home.shell.ScreenFocus
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.theme.Lumen
@@ -59,7 +49,6 @@ import dev.odinportal.lumen.home.theme.LumenColors
 import dev.odinportal.lumen.home.theme.LumenSpacing
 import dev.odinportal.lumen.home.theme.LumenEasing
 import dev.odinportal.lumen.home.theme.su
-import dev.odinportal.lumen.home.ui.ArtImage
 import dev.odinportal.lumen.home.ui.BackgroundStage
 import dev.odinportal.lumen.home.ui.shadeStrength
 import dev.odinportal.lumen.home.ui.easedScrim
@@ -70,10 +59,7 @@ import dev.odinportal.lumen.home.ui.rememberGlideHighlight
 import dev.odinportal.lumen.home.ui.GameView
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.RunningGameActions
-import dev.odinportal.lumen.home.ui.Stat
-import dev.odinportal.lumen.home.ui.StatRow
 import dev.odinportal.lumen.home.ui.label
-import kotlin.math.roundToInt
 
 /**
  * Selene's Collection grid rows (`Main.xaml:33-107`: 100 / * / Auto / 104, cover row 400, logo slot 250). At the
@@ -125,7 +111,6 @@ internal fun LibraryContent(
     games: List<GameView>,
     focus: ScreenFocus,
     selection: Selection,
-    rowKey: Any? = null,
     rowStart: Int = 0,
     /** A drag or fling along the row (touch): +1 the next game, -1 the previous one, as Right / Left. */
     onRowStep: (Int) -> Unit = {},
@@ -145,14 +130,16 @@ internal fun LibraryContent(
 
     // Settings > Library
     val library = controller.deps.uiSettings.collectAsStateWithLifecycle().value.library
-    // (drawn out of sight for Settings > Layout's preview)
-    val offstage = dev.odinportal.lumen.home.ui.LocalSnapshotRender.current
 
     Box(Modifier.fillMaxSize()) {
-        val backgroundOnly = controller.deps.uiSettings.collectAsStateWithLifecycle().value.homeBackground == dev.odinportal.lumen.core.settings.HomeBackground.BACKGROUND_ONLY
-        val artGame = remember(backgroundOnly) { derivedStateOf { if (backgroundOnly) null else settledGame.value } }
-        LaunchedEffect(artGame) { if (!offstage) androidx.compose.runtime.snapshotFlow { artGame.value != null }.collect { controller.homeArtShown = it } }
-        LibraryBackdrop(artGame, controller)
+        val look = controller.deps.uiSettings.collectAsStateWithLifecycle().value.look
+        val showsArt = look.background == HomeBackground.GAME_ART
+        val artGame = remember(showsArt) { derivedStateOf { if (showsArt) settledGame.value else null } }
+        LaunchedEffect(controller) {
+            androidx.compose.runtime.snapshotFlow { settledGame.value }.collect { game -> if (game != null) controller.gameColour = game.meta?.dominantColor }
+        }
+        // (over a plain colour nothing needs a shade)
+        if (look.background != HomeBackground.COLOUR) LibraryBackdrop(artGame, controller)
 
         Box(
             Modifier
@@ -163,16 +150,12 @@ internal fun LibraryContent(
             LibraryInfo(
                 settledGame,
                 layout.logoSlot,
-                controller.deps.sourceApps::packageName,
                 { controller.isRunning(it.entry) },
                 { controller.launch(it.entry) },
                 { settledGame.value?.let { controller.closeGame(it.entry) } },
-                controller.deps.gameNativeCompat,
                 focus,
                 Modifier.align(Alignment.BottomStart),
                 showGenres = library.genres,
-                // LumenDo: no figures on the home (user, 2026-12-12); they are on the game's page
-                showStats = false,
                 showLogo = library.logos,
                 skipHold = { rowChange.lastWasNew },
             )
@@ -259,10 +242,10 @@ private fun LibraryBackdrop(
         val scrim = Lumen.colors.scrim
         val shadeBottom = Lumen.colors.let { colors -> remember(colors) { shelfShadeBottom(colors) } }
         // Selene's Background shade setting takes the shades down with it (`Contrast.Apply`)
-        val shadePercent = controller.deps.uiSettings.collectAsStateWithLifecycle().value.spotlight.backgroundShade
+        val shadePercent = controller.deps.uiSettings.collectAsStateWithLifecycle().value.library.backgroundShade
         val shade by animateFloatAsState(Lumen.colors.artShadeShare(shadePercent.coerceIn(0, 100) / 100f), motion.fade(motion.shade), label = "libraryShade")
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = shade }.background(shadeBottom))
-        // Spotlight's top vignette (user, 2026-12-05): the top bar sits on the same eased shade in both modes, deeper over
+        // the top vignette (user, 2026-12-05): the top bar sits on an eased shade, deeper over
         // brighter art, and following the Background shade setting like the others
         val topShade by animateFloatAsState(shadeStrength(game?.heroBrightness), motion.fade(motion.shade), label = "libraryTopShade")
         Box(
@@ -294,15 +277,12 @@ private const val SHELF_SHADE_CLEAR_UNTIL = 0.38f
 private fun LibraryInfo(
     game: State<GameView?>,
     logoSlot: Float,
-    sourcePackage: (GameSource) -> String?,
     isRunning: (GameView) -> Boolean,
     onResume: (GameView) -> Unit,
     onClose: () -> Unit,
-    compat: dev.odinportal.lumen.core.library.GameNativeCompatibility,
     focus: ScreenFocus,
     modifier: Modifier,
     showGenres: Boolean = true,
-    showStats: Boolean = true,
     /** Off (Settings > Home Screen > Shelf > Game logos): the name in the logo's place. */
     showLogo: Boolean = true,
     /** LumenDo: true when the game came with a new row, which comes in without the hold. */
@@ -350,7 +330,6 @@ private fun LibraryInfo(
             }
             Spacer(Modifier.height(28.su))
             Column {
-                if (showStats) StatRow(libraryStats(shown, sourcePackage(shown.entry.source), rememberGameNativeVerdict(compat, shown.id)), Modifier.testTag(LIBRARY_STATS_TAG))
                 // while the game runs, the Now Playing chip and Resume / Close pills take the genre row's place, so they
                 // no longer squeeze the logo above (user, 2026-12-08)
                 if (isRunning(shown)) {
@@ -358,7 +337,6 @@ private fun LibraryInfo(
                     RunningGameActions(
                         onResume = { onResume(shown) },
                         onClose = onClose,
-                        horizontal = true,
                         focus = focus,
                         resumeKey = HomeKeys.RUN_RESUME,
                         closeKey = HomeKeys.RUN_CLOSE,
@@ -367,7 +345,7 @@ private fun LibraryInfo(
                     val genres = if (showGenres) shown.meta?.genres.orEmpty() else emptyList()
                     if (genres.isNotEmpty()) {
                         // Selene's genres: quieter, each on its own, wrapping, lined up with the stats
-                        FlowRow(Modifier.padding(top = if (showStats) 16.su else 0.su), horizontalArrangement = Arrangement.spacedBy(20.su)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(20.su)) {
                             genres.forEach { LText(it, type.meta) }
                         }
                     }
@@ -377,19 +355,6 @@ private fun LibraryInfo(
     }
 }
 
-/**
- * PLAYTIME | LAST PLAYED | PLATFORM | RELEASED ("-" with no date), as in Selene's Collection, and GameNative's
- * COMPATIBILITY when its list knows the game.
- */
-internal fun libraryStats(game: GameView, sourcePackage: String?, compat: dev.odinportal.lumen.core.library.GameNativeVerdict? = null): List<Stat> = listOfNotNull(
-    Stat("Playtime", formatPlaytime(game.entry.totalPlayMillis)),
-    Stat("Last played", formatLastPlayed(game.entry.lastPlayedAtMillis)),
-    sourceStat("Platform", game.entry.source, sourcePackage, game.entry.launchExtras[Emulation.EXTRA_SYSTEM], game.entry.id),
-    Stat("Released", game.meta?.releaseDate?.takeIf { it.isNotBlank() }?.let(::releaseYear) ?: "-"),
-    compatibilityStat(compat),
-)
-
-/** Selene shows the release year on the home views: `2025-03-14` becomes `2025`; anything else shows as given. */
 /**
  * A release date as Lumen writes it, day first with no comma: Steam's "23 Oct, 2013" and IGDB's "Oct 23, 2013" both read
  * "23 Oct 2013" (QA 2026-12-05). Anything else is shown as it came.
@@ -404,6 +369,7 @@ internal fun releaseDay(date: String): String {
 private val DAY_FIRST = Regex("""(\d{1,2}) (\p{L}{3,9})\.?,? (\d{4})""")
 private val MONTH_FIRST = Regex("""(\p{L}{3,9})\.? (\d{1,2}),? (\d{4})""")
 
+/** Selene shows the release year on the home views: `2025-03-14` becomes `2025`; anything else shows as given. */
 internal fun releaseYear(date: String): String {
     val year = Regex("\\b(19|20)\\d{2}\\b").find(date)?.value
     return year ?: date
@@ -431,4 +397,3 @@ internal fun shelfLogoDecodePx(): Int =
     with(androidx.compose.ui.platform.LocalDensity.current) { dev.odinportal.lumen.home.ui.logoDecodePx(LIBRARY_LOGO_MAX_WIDTH.su.roundToPx()) }
 
 internal const val LIBRARY_ROW_TAG = "library:row"
-internal const val LIBRARY_STATS_TAG = "library:stats"

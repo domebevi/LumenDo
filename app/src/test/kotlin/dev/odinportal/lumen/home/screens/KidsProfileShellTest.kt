@@ -10,7 +10,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.KidsSettings
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.MemoryPinStore
@@ -61,8 +60,8 @@ class KidsProfileShellTest {
             write(
                 ProfileBook(
                     listOf(
-                        Profile("parent", "Parent", "selene", emptySet(), HomeMode.SPOTLIGHT),
-                        Profile("kid", "Kid", "selene", emptySet(), HomeMode.SPOTLIGHT, kids = kids),
+                        Profile("parent", "Parent"),
+                        Profile("kid", "Kid", kids = kids),
                     ),
                     activeId = if (kidsSignedIn) "kid" else "parent",
                     askAtStart = false,
@@ -156,7 +155,7 @@ class KidsProfileShellTest {
         // the menu has no Edit profile, Apps or Theme
         val keys = ControlCenter(controller).items().map { it.key }
         assertFalse(keys.contains("apps"))
-        assertFalse(keys.contains("theme"))
+        assertFalse(keys.contains("look"))
         assertFalse(keys.contains("editProfile"))
         assertTrue(keys.contains("settings"))
     }

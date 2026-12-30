@@ -52,7 +52,7 @@ abstract class ScreenSweep : FormFactorLayoutTest() {
     private fun assertGroupsClearOfHints() {
         val hint = SemanticsMatcher("a hint") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("hint:") == true }
         val hintTop = compose.onAllNodes(hint, useUnmergedTree = true).fetchSemanticsNodes().minOf { it.boundsInRoot.top }
-        for (group in SettingsGroup.entries) {
+        for (group in SettingsGroup.CATEGORIES) {
             for (node in compose.onAllNodes(hasText(group.label), useUnmergedTree = true).fetchSemanticsNodes()) {
                 val shown = node.boundsInRoot
                 if (shown.height <= 0f) continue
@@ -64,13 +64,13 @@ abstract class ScreenSweep : FormFactorLayoutTest() {
     companion object {
         /** Every screen of the sweep, by [ScreenshotTest] method. */
         val SWEEP = setOf(
-            "spotlight", "home", "details", "store", "settings", "settingsSoundSection", "settingsLibrarySection", "setupCheck",
+            "home", "details", "store", "settings", "settingsSoundSection", "settingsLibrarySection", "setupCheck",
             "onboarding", "profileMenu", "achievements", "achievementsHub", "activity", "search", "gameOptions",
             "dialogRemoveLongTitle", "quickPanel", "quickPanelEnd", "pinPad", "whoIsPlaying", "startMenu", "systemStatus",
         )
 
         /** The screens asserted at every size on every run (about 5 s a render). */
-        val REGRESSION = setOf("home", "homeCompat", "spotlightCompat", "settings", "gameOptions", "pinPad", "quickPanel", "quickPanelEnd")
+        val REGRESSION = setOf("home", "homeCompat", "settings", "gameOptions", "pinPad", "quickPanel", "quickPanelEnd")
     }
 }
 

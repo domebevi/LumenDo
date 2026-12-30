@@ -1,5 +1,9 @@
 package dev.odinportal.lumen.home.shell
 
+import dev.odinportal.lumen.core.settings.Look
+import dev.odinportal.lumen.core.settings.HomeBackground
+import dev.odinportal.lumen.core.settings.BaseTone
+import dev.odinportal.lumen.core.settings.Accent
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import kotlinx.coroutines.test.runTest
@@ -17,9 +21,9 @@ class ProfilesTest {
     fun aSavedAnimatedAvatarKeepsItsPictureNowItShipsAsWebp() {
         val saved = ProfileBook(
             listOf(
-                Profile("a", "Matt", "selene", emptySet(), HomeMode.SPOTLIGHT, avatar = "avatars/gon.gif"),
-                Profile("b", "Ana", "selene", emptySet(), HomeMode.SPOTLIGHT, avatar = "avatars/00000-00001.jpg"),
-                Profile("c", "Kim", "selene", emptySet(), HomeMode.SPOTLIGHT, avatar = "/data/avatars/kept/picture-1.gif"),
+                Profile("a", "Matt", avatar = "avatars/gon.gif"),
+                Profile("b", "Ana", avatar = "avatars/00000-00001.jpg"),
+                Profile("c", "Kim", avatar = "/data/avatars/kept/picture-1.gif"),
             ),
             activeId = "a",
         ).toJson()
@@ -43,8 +47,8 @@ class ProfilesTest {
     fun theBookReadsBackAsItWasWritten() {
         val book = ProfileBook(
             listOf(
-                Profile("a", "Matt", "selene", setOf("g1", "g2"), HomeMode.SHELF),
-                Profile("b", "Ana", "gruvbox", emptySet(), HomeMode.SPOTLIGHT),
+                Profile("a", "Matt", favourites = setOf("g1", "g2")),
+                Profile("b", "Ana", Look(Accent.TEAL, BaseTone.TINTED, HomeBackground.PICTURE, "gruvbox/5-leaves.jpg")),
             ),
             activeId = "b",
             askAtStart = false,
@@ -54,24 +58,22 @@ class ProfilesTest {
     }
 
     @Test
-    fun eachPersonKeepsTheirFavouritesThemeAndView() = runTest {
+    fun eachPersonKeepsTheirFavouritesAndTheme() = runTest {
         val shell = FakeShell(listOf(fakeGame(1), fakeGame(2), fakeGame(3)), backgroundScope)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         val profiles = controller.profiles
         shell.library.setFavourite("g1", true)
-        shell.settings.update { it.copy(themeId = "kanagawa") }
-        shell.preferences.setHomeMode(HomeMode.SHELF)
+        shell.settings.update { it.copy(look = RED) }
 
-        profiles.add("Ana", "gruvbox")
+        profiles.add("Ana", GREEN)
         assertEquals("Ana", profiles.active?.name)
-        assertEquals("gruvbox", shell.settings.state.value.themeId)
+        assertEquals(GREEN, shell.settings.state.value.look)
         assertFalse("a new person starts without favourites", shell.library.games.value.first { it.id == "g1" }.isFavourite)
         shell.library.setFavourite("g3", true)
 
         val first = profiles.book.profiles.first { it.name == "Player 1" }
         profiles.switchTo(first.id)
-        assertEquals("kanagawa", shell.settings.state.value.themeId)
-        assertEquals(HomeMode.SHELF, shell.preferences.homeMode.value)
+        assertEquals(RED, shell.settings.state.value.look)
         assertTrue(shell.library.games.value.first { it.id == "g1" }.isFavourite)
         assertFalse(shell.library.games.value.first { it.id == "g3" }.isFavourite)
 
@@ -84,7 +86,7 @@ class ProfilesTest {
     fun removingTheSignedInPersonSignsTheNextIn() = runTest {
         val shell = FakeShell(listOf(fakeGame(1)), backgroundScope)
         val profiles = ShellController(shell.deps, startWithOnboarding = false).profiles
-        profiles.add("Ana", "gruvbox")
+        profiles.add("Ana", GREEN)
         val ana = profiles.active!!
         profiles.remove(ana.id)
         assertEquals("Player 1", profiles.active?.name)
@@ -93,21 +95,30 @@ class ProfilesTest {
     }
 
     @Test
-    fun someoneNewIsCreatedOnlyAtTheLastStepWithTheirLook() = runTest {
+    fun someoneNewIsCreatedOnlyAtTheLastStepWithTheLookOnScreen() = runTest {
         val shell = FakeShell(listOf(fakeGame(1)), backgroundScope)
         val profiles = ShellController(shell.deps, startWithOnboarding = false).profiles
-        shell.settings.update { it.copy(themeId = "kanagawa") }
+        shell.settings.update { it.copy(look = RED) }
         profiles.startDraft("Ana")
         profiles.setAvatar(ProfileManager.DRAFT_ID, "avatars/cat.png")
         assertTrue("nothing is saved while the steps run", profiles.book.profiles.isEmpty())
-        // the theme step previews the new person's theme in the settings
-        shell.settings.update { it.copy(themeId = "gruvbox") }
-        profiles.createFromDraft("gruvbox", null, dev.odinportal.lumen.core.settings.HomeBackground.GAME_ART, "kanagawa", null, dev.odinportal.lumen.core.settings.HomeBackground.GAME_ART)
+        profiles.createFromDraft()
         assertNull(profiles.draft)
         assertEquals("Ana", profiles.active?.name)
         assertEquals("avatars/cat.png", profiles.active?.avatar)
-        assertEquals("gruvbox", shell.settings.state.value.themeId)
-        assertEquals("the signed-in person keeps their own theme, not the preview", "kanagawa", profiles.book.profiles.first { it.name == "Player 1" }.themeId)
+        assertEquals(RED, profiles.active?.look)
+        assertEquals(RED, profiles.book.profiles.first { it.name == "Player 1" }.look)
+    }
+
+    /** A profile saved with a theme (until 2026-12-29) comes back with the nearest look. */
+    @Test
+    fun aProfileFromTheThemesKeepsItsPicture() {
+        val old = """{"active":"a","profiles":[
+            {"id":"a","name":"Matt","theme":"gruvbox","wallpaper":"","homeBackground":"BACKGROUND_ONLY"},
+            {"id":"b","name":"Ana","theme":"selene","wallpaper":"content://own/1","homeBackground":"GAME_ART"}]}"""
+        val (matt, ana) = ProfileBook.fromJson(old).profiles
+        assertEquals(Look(Accent.TEAL, BaseTone.TINTED, HomeBackground.PICTURE, "gruvbox/1-the-backwater.jpg"), matt.look)
+        assertEquals(Look(picture = "content://own/1"), ana.look)
     }
 
     @Test
@@ -120,3 +131,6 @@ class ProfilesTest {
         assertTrue(profiles.book.profiles.isEmpty())
     }
 }
+
+private val RED = Look(accent = Accent.RED)
+private val GREEN = Look(accent = Accent.GREEN)

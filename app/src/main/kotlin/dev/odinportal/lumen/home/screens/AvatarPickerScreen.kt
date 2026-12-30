@@ -69,7 +69,7 @@ private data class AvatarChoice(val avatar: String?, val kept: Boolean = false, 
 /**
  * Selene's avatar step (`ProfileSteps.AvatarStep`): "+" for your own picture first, then pictures added before, the Steam
  * avatar (the moving one when the account has it), then the built-in ones, ten to a row in a window that glides. A on a
- * picture uses it and goes on to the look; A on "+" opens the picker: a GIF is kept whole (it keeps moving), a still is
+ * picture uses it and saves; A on "+" opens the picker: a GIF is kept whole (it keeps moving), a still is
  * framed first. X removes a picture someone added (asked first; not while a profile uses it).
  */
 @Composable
@@ -77,6 +77,8 @@ fun AvatarPickerScreen(controller: ShellController, entry: BackStackEntry, profi
     val avatars = controller.deps.avatars
     val manager = controller.profiles
     val profile = manager.profile(profileId)
+    val creating = profileId == dev.odinportal.lumen.home.shell.ProfileManager.DRAFT_ID
+    val done = if (creating) "Create profile" else "Save"
     val steamAccount by controller.deps.steam.state.collectAsStateWithLifecycle()
     val steamId = (steamAccount as? SteamAccountState.SignedIn)?.steamId
     val choices = remember { mutableStateListOf<AvatarChoice>() }
@@ -113,8 +115,13 @@ fun AvatarPickerScreen(controller: ShellController, entry: BackStackEntry, profi
 
     fun use(avatar: String) {
         manager.setAvatar(profileId, avatar)
-        // the next step on top: B there comes back here (Selene's steps go back one at a time)
-        controller.navigate(Destination.ThemePicker(profileId))
+        if (creating) {
+            // the last step: saved now and signed in
+            controller.deps.scope.launch { manager.createFromDraft() }
+            controller.navigator.popToRoot()
+        } else {
+            controller.leaveProfileSteps()
+        }
     }
 
     fun addPicture(path: String) {
@@ -234,9 +241,9 @@ fun AvatarPickerScreen(controller: ShellController, entry: BackStackEntry, profi
             )
             choices.getOrNull(index)?.kept == true -> HintSet(
                 left = listOf(Hint(InputAction.BACK, "Back"), Hint(InputAction.INFO, "Remove picture")),
-                right = listOf(Hint(InputAction.CONFIRM, "Next")),
+                right = listOf(Hint(InputAction.CONFIRM, done)),
             )
-            else -> HintSet(left = listOf(Hint(InputAction.BACK, "Back")), right = listOf(Hint(InputAction.CONFIRM, if (choices.getOrNull(index)?.avatar == null) "Choose" else "Next")))
+            else -> HintSet(left = listOf(Hint(InputAction.BACK, "Back")), right = listOf(Hint(InputAction.CONFIRM, if (choices.getOrNull(index)?.avatar == null) "Choose" else done)))
         },
     )
 
@@ -456,3 +463,8 @@ private const val CROP_STEP = 24f
 private const val MAX_ZOOM = 6f
 
 internal const val AVATAR_TAG = "avatar"
+
+@Composable
+private fun StepHeader(title: String, k: Float) {
+    LText(title, Lumen.typography.title.copy(fontSize = Lumen.scale.sp(44f * k)))
+}

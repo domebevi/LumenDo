@@ -30,7 +30,7 @@ class NoticeQueueTest {
     }
 
     /** One notice's whole turn: its time on screen and the gap while it slides out. */
-    private val turn = ShellController.NOTICE_MILLIS + ShellController.NOTICE_GAP_MILLIS
+    private val turn = ShellNotices.NOTICE_MILLIS + ShellNotices.NOTICE_GAP_MILLIS
 
     /** User, 2026-12-07: like the PS5's PS button, View opens what a notice is about while it is up. */
     @Test
@@ -65,9 +65,9 @@ class NoticeQueueTest {
         assertEquals("the first stays up, alone", "Portal 2", controller.notice?.title)
         assertEquals(listOf("Celeste"), controller.queuedNotices.map { it.title })
 
-        advance(ShellController.NOTICE_MILLIS)
+        advance(ShellNotices.NOTICE_MILLIS)
         assertNull("the first leaves before the next comes in", controller.notice)
-        advance(ShellController.NOTICE_GAP_MILLIS)
+        advance(ShellNotices.NOTICE_GAP_MILLIS)
         assertEquals("Celeste", controller.notice?.title)
         assertTrue(controller.queuedNotices.isEmpty())
 
@@ -79,11 +79,11 @@ class NoticeQueueTest {
     fun aNoticePostedWhileOneLeavesWaitsForItToGo() = runTest {
         val (_, controller) = shell()
         controller.showNotice("Portal 2", "Updated", NoticeKind.DONE)
-        advance(ShellController.NOTICE_MILLIS)
+        advance(ShellNotices.NOTICE_MILLIS)
         assertNull(controller.notice)
         controller.showNotice("Celeste", "Updated", NoticeKind.DONE)
         assertNull("not over the one still sliding out", controller.notice)
-        advance(ShellController.NOTICE_GAP_MILLIS)
+        advance(ShellNotices.NOTICE_GAP_MILLIS)
         assertEquals("Celeste", controller.notice?.title)
     }
 
@@ -108,7 +108,7 @@ class NoticeQueueTest {
         (1..5).forEach { controller.showNotice("Game $it", "Updated", NoticeKind.DONE) }
         runCurrent()
 
-        assertEquals(ShellController.NOTICE_QUEUE_MAX, controller.queuedNotices.size)
+        assertEquals(ShellNotices.NOTICE_QUEUE_MAX, controller.queuedNotices.size)
         assertEquals(listOf("Game 3", "Game 4", "Game 5"), controller.queuedNotices.map { it.title })
     }
 
@@ -119,7 +119,7 @@ class NoticeQueueTest {
         controller.showNotice("Celeste", "Updated", NoticeKind.DONE)
         controller.dismissNotice()
         assertNull(controller.notice)
-        advance(ShellController.NOTICE_GAP_MILLIS)
+        advance(ShellNotices.NOTICE_GAP_MILLIS)
         assertEquals("Celeste", controller.notice?.title)
     }
 
@@ -127,9 +127,9 @@ class NoticeQueueTest {
     fun aProblemStaysALittleLonger() = runTest {
         val (_, controller) = shell()
         controller.showNotice("Celeste", "Couldn't start")
-        advance(ShellController.NOTICE_MILLIS)
+        advance(ShellNotices.NOTICE_MILLIS)
         assertEquals("Celeste", controller.notice?.title)
-        advance(ShellController.NOTICE_ALERT_MILLIS - ShellController.NOTICE_MILLIS)
+        advance(ShellNotices.NOTICE_ALERT_MILLIS - ShellNotices.NOTICE_MILLIS)
         assertNull(controller.notice)
     }
 

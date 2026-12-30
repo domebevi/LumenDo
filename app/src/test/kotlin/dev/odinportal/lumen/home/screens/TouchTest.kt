@@ -23,7 +23,6 @@ import dev.odinportal.lumen.core.metadata.GameMetadata
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.InstalledApp
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
@@ -64,12 +63,11 @@ class TouchTest {
     private lateinit var controller: ShellController
     private lateinit var router: InputRouter
 
-    private fun start(mode: HomeMode = HomeMode.SPOTLIGHT, prepare: FakeShell.() -> Unit = {}) {
+    private fun start(prepare: FakeShell.() -> Unit = {}) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val shots = (1..3).map { "/data/shots/$it.jpg" }
         val metadata = FakeMetadataRepository(mapOf("g1" to GameMetadata(gameId = "g1", screenshotUris = shots)))
         shell = FakeShell(games = (1..8).map { fakeGame(it) }, scope = scope, metadata = metadata)
-        shell.preferences.setHomeMode(mode)
         shell.prepare()
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
@@ -127,41 +125,40 @@ class TouchTest {
     }
 
     @Test
-    fun aTapOnTheViewHintOpensSearchAndLeavesTheLayout() {
+    fun aTapOnTheViewHintOpensSearch() {
         start()
         compose.onNodeWithTag(hintTag(InputAction.OPTIONS)).performClick()
         compose.waitForIdle()
         assertEquals(Destination.Search, current)
-        assertEquals(HomeMode.SPOTLIGHT, shell.preferences.homeMode.value)
     }
 
     // ---- home ----
 
     @Test
-    fun aTapFocusesATileAndATapOnTheFocusedOnePlaysIt() {
+    fun aTapFocusesACoverAndATapOnTheFocusedOneOpensItsPage() {
         start()
-        compose.onNodeWithTag("tile:g2").performClick()
+        compose.onNodeWithTag("cover:g2").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("tile:g2").assertIsFocused()
+        compose.onNodeWithTag("cover:g2").assertIsFocused()
         assertTrue("the first tap only focuses", shell.launcher.launched.isEmpty())
-        compose.onNodeWithTag("tile:g2").performClick()
+        compose.onNodeWithTag("cover:g2").performClick()
         compose.waitForIdle()
-        assertEquals(listOf("g2"), shell.launcher.launched.map { it.id })
+        assertEquals(Destination.Details("g2"), current)
     }
 
     @Test
     fun aDragAlongTheRowStepsTheFocusAndBack() {
         start()
-        // Spotlight opens on the first game
-        compose.onNodeWithTag("tile:g1").assertIsFocused()
+        // the home opens on the first game
+        compose.onNodeWithTag("cover:g1").assertIsFocused()
         // slow (no fling): the focus follows the finger a tile at a time, the controller's way
-        compose.onNodeWithTag(SPOTLIGHT_ROW_TAG).performTouchInput {
+        compose.onNodeWithTag(LIBRARY_ROW_TAG).performTouchInput {
             swipe(Offset(width * 0.9f, centerY), Offset(width * 0.1f, centerY), durationMillis = 4_000)
         }
         compose.waitForIdle()
         val after = focusedTile()
         assertTrue("moved right along the row ($after)", after >= 2)
-        compose.onNodeWithTag(SPOTLIGHT_ROW_TAG).performTouchInput {
+        compose.onNodeWithTag(LIBRARY_ROW_TAG).performTouchInput {
             swipe(Offset(width * 0.1f, centerY), Offset(width * 0.9f, centerY), durationMillis = 4_000)
         }
         compose.waitForIdle()
@@ -169,20 +166,8 @@ class TouchTest {
         assertTrue("a drag never plays", shell.launcher.launched.isEmpty())
     }
 
-    @Test
-    fun aDragOnACollectionRowStepsTheCovers() {
-        start(HomeMode.SHELF)
-        compose.onNodeWithTag("cover:g1").assertIsFocused()
-        compose.onNodeWithTag(LIBRARY_ROW_TAG).performTouchInput {
-            swipe(Offset(width * 0.9f, centerY), Offset(width * 0.1f, centerY), durationMillis = 4_000)
-        }
-        compose.waitForIdle()
-        val moved = (2..8).firstOrNull { runCatching { compose.onNodeWithTag("cover:g$it").assertIsFocused() }.isSuccess }
-        assertTrue("a later cover took the focus", moved != null)
-    }
-
     private fun focusedTile(): Int =
-        (1..8).firstOrNull { runCatching { compose.onNodeWithTag("tile:g$it").assertIsFocused() }.isSuccess } ?: -1
+        (1..8).firstOrNull { runCatching { compose.onNodeWithTag("cover:g$it").assertIsFocused() }.isSuccess } ?: -1
 
     // ---- the start menu ----
 
@@ -205,10 +190,15 @@ class TouchTest {
 
     @Test
     fun aTapOnASettingsGroupOpensItsRows() {
-        // the regrouped Settings: a tap only chose the group, its rows' page stayed hidden and took no taps
         start()
         navigate(Destination.Settings)
-        compose.onNodeWithTag(SettingsGroup.ACCESSIBILITY.key).performClick()
+        compose.onNodeWithTag(SettingsGroup.SOUND.key).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("music_volume").assertIsFocused()
+        // and one on a page's row opens the page
+        compose.onNodeWithTag(SettingsGroup.SYSTEM.key).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(SettingsGroup.ACCESSIBILITY.pageKey).performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("text_size").assertIsFocused()
     }

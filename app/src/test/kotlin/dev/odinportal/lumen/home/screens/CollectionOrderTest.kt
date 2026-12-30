@@ -1,17 +1,11 @@
 package dev.odinportal.lumen.home.screens
 
-import dev.odinportal.lumen.core.library.GameSource
-import dev.odinportal.lumen.core.library.InstallState
-import dev.odinportal.lumen.core.library.withSharedSteamHistory
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.display.RefreshPolicy
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.shell.BatterySaver
 import dev.odinportal.lumen.home.shell.CollectionOrder
-import dev.odinportal.lumen.home.shell.GameCollection
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
-import dev.odinportal.lumen.home.shell.SpotlightOrder
 import dev.odinportal.lumen.home.ui.GameView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,45 +51,6 @@ class CollectionOrderTest {
     }
 
     @Test
-    fun theCollectionViewFollowsItsOrderAndSpotlightIgnoresIt() {
-        assertEquals("Name by default", listOf("alpha", "Beta", "Delta", "Gamma"), titles(homeOrder(games, HomeMode.SHELF)))
-        for (order in CollectionOrder.entries) {
-            assertEquals(titles(collectionSorted(games, order)), titles(homeOrder(games, HomeMode.SHELF, collectionOrder = order)))
-            assertEquals(
-                titles(homeOrder(games, HomeMode.SPOTLIGHT, SpotlightOrder.NAME)),
-                titles(homeOrder(games, HomeMode.SPOTLIGHT, SpotlightOrder.NAME, collectionOrder = order)),
-            )
-        }
-    }
-
-    /**
-     * QA 2026-12-05: Spotlight's All, Last played. A Steam game played today from DroidDeck shows as its GameNative copy, whose
-     * own row in the library's order sits with the never-played games; it comes first, by the time the copies share.
-     */
-    @Test
-    fun spotlightLastPlayedGoesByTheSharedTimeWithNeverPlayedLast() {
-        val today = 100_000L
-        val yesterday = 10_000L
-        // the library's order: each copy's own time first, then never played by name
-        val library = listOf(
-            fakeGame(1).copy(id = "droiddeck:STEAM:1", title = "AION 2", source = GameSource.DROIDDECK, installState = InstallState.UNKNOWN, lastPlayedAtMillis = today),
-            fakeGame(2).copy(id = "droiddeck:STEAM:2", title = "Beyond: Two Souls", source = GameSource.DROIDDECK, installState = InstallState.UNKNOWN, lastPlayedAtMillis = today - 1),
-            fakeGame(3).copy(title = "Played yesterday", lastPlayedAtMillis = yesterday),
-            fakeGame(4).copy(id = "gamenative:STEAM:1", title = "AION 2", source = GameSource.GAMENATIVE, installState = InstallState.NOT_INSTALLED),
-            fakeGame(5).copy(title = "Aimlabs"),
-            fakeGame(6).copy(id = "gamenative:STEAM:2", title = "Beyond: Two Souls", source = GameSource.GAMENATIVE, installState = InstallState.NOT_INSTALLED),
-        )
-        val all = oneCopyPerGame(withSharedSteamHistory(library).map { GameView(it, null) })
-        assertEquals(
-            listOf("gamenative:STEAM:1", "gamenative:STEAM:2", "g3", "g5"),
-            homeOrder(all, HomeMode.SPOTLIGHT, SpotlightOrder.LAST_PLAYED).map { it.id },
-        )
-        // a favourite still leads
-        val favourite = all.map { if (it.id == "g5") GameView(it.entry.copy(isFavourite = true), null) else it }
-        assertEquals("g5", homeOrder(favourite, HomeMode.SPOTLIGHT, SpotlightOrder.LAST_PLAYED).first().id)
-    }
-
-    @Test
     fun sortStepsThroughEveryOrderAndBack() {
         assertEquals(CollectionOrder.NAME, ShellPreferenceDefaults.COLLECTION_ORDER)
         val seen = generateSequence(CollectionOrder.NAME) { it.next() }.take(CollectionOrder.entries.size + 1).toList()
@@ -108,7 +63,7 @@ class CollectionOrderTest {
         val d = ShellPreferenceDefaults
         fun changed(order: CollectionOrder) = changedSettings(
             UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, d.STORE_TRAILERS, d.GAME_SONGS,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, BatterySaver.WHEN_LOW, RefreshPolicy.DYNAMIC, d.HOME_MODE,
+            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, BatterySaver.WHEN_LOW, RefreshPolicy.DYNAMIC,
             collectionOrder = order,
         )
         assertFalse(SettingsKeys.COLLECTION_ORDER in changed(CollectionOrder.NAME))
@@ -117,11 +72,10 @@ class CollectionOrderTest {
 
     @Test
     fun theSettingsSitWhereExpected() {
-        // shared by Library, Shelf and Art Book: in Home Screen's own section (user, 2026-12-07)
-        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.COLLECTION_ORDER))
+        assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.COLLECTION_ORDER))
         assertEquals("Home", settingsSectionOf(SettingsKeys.COLLECTION_ORDER))
-        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.COLLECTIONS))
-        assertEquals("Games shown", settingsSectionOf(SettingsKeys.COLLECTIONS))
+        assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.COLLECTIONS))
+        assertEquals("Home", settingsSectionOf(SettingsKeys.COLLECTIONS))
     }
 
 }

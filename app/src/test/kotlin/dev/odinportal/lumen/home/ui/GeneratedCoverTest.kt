@@ -192,7 +192,7 @@ class GeneratedCoverTest {
                 Themed {
                     CompositionLocalProvider(LocalArtPending provides pending) {
                         Column(
-                            Modifier.fillMaxSize().background(Lumen.brushes.backdropBase).background(Lumen.brushes.backdrop).padding(48.su),
+                            Modifier.fillMaxSize().background(Lumen.colors.base).padding(48.su),
                             verticalArrangement = Arrangement.spacedBy(36.su),
                         ) {
                             Row(horizontalArrangement = Arrangement.spacedBy(24.su)) {

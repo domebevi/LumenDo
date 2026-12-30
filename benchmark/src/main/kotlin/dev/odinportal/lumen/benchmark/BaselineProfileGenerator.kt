@@ -18,6 +18,6 @@ class BaselineProfileGenerator {
     ) {
         pressHome()
         startActivityAndWait()
-        scrollSpotlightRow()
+        scrollHomeRow()
     }
 }

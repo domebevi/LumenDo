@@ -7,7 +7,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import dev.odinportal.lumen.core.library.GameArtwork
@@ -16,7 +15,6 @@ import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.KidsSettings
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.MemoryPinStore
@@ -58,22 +56,20 @@ class ProfileMenuTest {
     private lateinit var controller: ShellController
     private lateinit var router: InputRouter
 
-    private val parent = Profile("parent", "Alex", "selene", emptySet(), HomeMode.SPOTLIGHT)
+    private val parent = Profile("parent", "Alex")
     private val kid = Profile(
-        "kid", "Sam", "selene", emptySet(), HomeMode.SPOTLIGHT,
+        "kid", "Sam",
         kids = KidsSettings(allowedGames = (1..6).map { "g$it" }.toSet(), signedIn = listOf(SignedInSpan(1L, null))),
     )
 
     private fun start(
         book: ProfileBook? = ProfileBook(listOf(parent, kid), activeId = "parent", askAtStart = false),
-        mode: HomeMode = HomeMode.SPOTLIGHT,
         reducedMotion: Boolean = true,
     ) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val games = (1..6).map { fakeGame(it).copy(artwork = GameArtwork(coverUri = "file:///missing/g$it.png")) }
         val profiles = MemoryProfileStore().apply { if (book != null) write(book) }
         shell = FakeShell(games = games, scope = scope, profileStore = profiles, parentalPin = MemoryPinStore(ParentalPin.hash("2580")))
-        shell.preferences.setHomeMode(mode)
         if (!reducedMotion) shell.settings.state.value = shell.settings.state.value.copy(reducedMotion = false)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
@@ -145,9 +141,9 @@ class ProfileMenuTest {
     @Test
     fun withNoProfilesUpStaysInTheRow() {
         start(book = null)
-        assertEquals(HomeKeys.tile("g1"), focused())
+        assertEquals(HomeKeys.cover("g1"), focused())
         press(KeyEvent.KEYCODE_DPAD_UP)
-        assertEquals(HomeKeys.tile("g1"), focused())
+        assertEquals(HomeKeys.cover("g1"), focused())
     }
 
     @Test
@@ -170,39 +166,15 @@ class ProfileMenuTest {
         assertTrue("panel on screen", panel.positionInRoot.x + panel.size.width <= barRight + 1f)
     }
 
-    /** Signed in, Up from a game, a card or a cover stays where it is, as with no profile (no avatar to reach). */
+    /** Signed in, Up from a game stays where it is, as with no profile (no avatar to reach). */
     @Test
     fun upFromTheRowStaysInIt() {
         start()
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertEquals(HomeKeys.tile("g3"), focused())
+        assertEquals(HomeKeys.cover("g3"), focused())
         press(KeyEvent.KEYCODE_DPAD_UP)
-        assertEquals(HomeKeys.tile("g3"), focused())
-        repeat(3) { press(KeyEvent.KEYCODE_DPAD_LEFT) }
-        val card = focused()
-        assertTrue("on a card: $card", card?.startsWith("card:") == true)
-        press(KeyEvent.KEYCODE_DPAD_UP)
-        assertEquals(card, focused())
-    }
-
-    @Test
-    fun upFromACoverInTheShelfStaysToo() {
-        start(mode = HomeMode.SHELF)
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        val cover = focused()
-        assertTrue("on a cover: $cover", cover?.startsWith("cover:") == true)
-        press(KeyEvent.KEYCODE_DPAD_UP)
-        assertEquals(cover, focused())
-    }
-
-    @Test
-    fun upFromTheButtonsBelowStillGoesBackToTheRow() {
-        start()
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        assertEquals(HomeKeys.PILL_PLAY, focused())
-        press(KeyEvent.KEYCODE_DPAD_UP)
-        assertEquals(HomeKeys.tile("g1"), focused())
+        assertEquals(HomeKeys.cover("g3"), focused())
     }
 
     @Test
@@ -224,7 +196,7 @@ class ProfileMenuTest {
         assertEquals(listOf(InputAction.BACK), controller.hints[controller.navigator.current.id]?.left?.map { it.action })
         press(KeyEvent.KEYCODE_BUTTON_B)
         assertFalse(shown(PROFILE_MENU_TAG))
-        assertEquals(HomeKeys.tile("g1"), focused())
+        assertEquals(HomeKeys.cover("g1"), focused())
         assertEquals(Destination.Home, controller.navigator.current.destination)
     }
 
@@ -237,7 +209,7 @@ class ProfileMenuTest {
         assertTrue(shown(PROFILE_MENU_TAG))
         press(KeyEvent.KEYCODE_DPAD_UP)
         assertFalse(shown(PROFILE_MENU_TAG))
-        assertEquals(HomeKeys.tile("g1"), focused())
+        assertEquals(HomeKeys.cover("g1"), focused())
     }
 
     @Test

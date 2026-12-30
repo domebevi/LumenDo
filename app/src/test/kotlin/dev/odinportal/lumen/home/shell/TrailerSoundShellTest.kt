@@ -122,13 +122,13 @@ class TrailerSoundShellTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    /** Spotlight's card on game "g", played past the trailer delay; its picture is not up yet. */
-    private fun startCardTrailer() {
+    /** The trailer on game "g" ([slot]: the viewer follows the sound setting, the others start muted), played past the trailer delay; its picture is not up yet. */
+    private fun startCardTrailer(slot: TrailerSlot = TrailerSlot.LIBRARY_BOX) {
         controller.onLumenResumed()
         controller.music.select(SongGame("g", "G"))
         controller.trailers.request(
             owner,
-            TrailerRequest(TrailerSlot.SPOTLIGHT_CARD, "g", TrailerSource("https://example.test/g.mpd", TrailerFormat.DASH)),
+            TrailerRequest(slot, "g", TrailerSource("https://example.test/g.mpd", TrailerFormat.DASH)),
         )
         settle(2_600)
     }
@@ -138,7 +138,7 @@ class TrailerSoundShellTest {
         shell.preferences.setTrailerSound(true)
         shell.preferences.setGameSongs(true)
         searchMillis = 3_000L
-        startCardTrailer()
+        startCardTrailer(TrailerSlot.VIEWER)
         val trailer = shell.trailerPlayers.created.single()
         assertEquals(false, trailer.muted)
         trailer.listener!!.onFirstFrame()
@@ -195,7 +195,7 @@ class TrailerSoundShellTest {
         shell.preferences.setTrailerSound(true)
         shell.preferences.setGameSongs(false)
         shell.preferences.setBackgroundMusic(false)
-        startCardTrailer()
+        startCardTrailer(TrailerSlot.VIEWER)
         val trailer = shell.trailerPlayers.created.single()
         assertTrue(trailer.isPlaying)
 

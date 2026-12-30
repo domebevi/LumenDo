@@ -12,10 +12,8 @@ import dev.odinportal.lumen.home.screens.changedSettings
 import dev.odinportal.lumen.home.screens.settingsGroupOf
 import dev.odinportal.lumen.home.screens.settingsSectionOf
 import dev.odinportal.lumen.home.shell.BatterySaver
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.SettingsBackup
 import dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
-import dev.odinportal.lumen.home.shell.SpotlightOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 
@@ -34,7 +32,7 @@ class HighContrastTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val palette = SelenePalettes.byId("catppuccin-latte").colors
+    private val palette = lumenColors(dev.odinportal.lumen.core.settings.Look(accent = dev.odinportal.lumen.core.settings.Accent.BLUE))
     private val high = palette.withHighContrast()
 
     @Test
@@ -66,7 +64,6 @@ class HighContrastTest {
         assertEquals(0.4f, palette.artShadeShare(0.4f), 0f)
         assertEquals(1f, high.overlay.alpha, 0f)
         // the art shades' brushes are built from the same shades
-        assertTrue(LumenBrushes(high, false).ringSweepColors.all { it == Color.White })
     }
 
     @Test
@@ -124,8 +121,8 @@ class HighContrastTest {
     @Test
     fun theSettingRoundTripsThroughABackupAndCountsAsChanged() {
         val backup = SettingsBackup(
-            swapConfirmBack = false, homeMode = HomeMode.SPOTLIGHT, interfaceSounds = true, soundVolume = 80, trailerSound = false,
-            gameSongs = true, songsWithoutTrailers = false, musicVolume = 50, spotlightOrder = SpotlightOrder.LAST_PLAYED,
+            swapConfirmBack = false, interfaceSounds = true, soundVolume = 80, trailerSound = false,
+            gameSongs = true, songsWithoutTrailers = false, musicVolume = 50,
             batterySaver = BatterySaver.WHEN_LOW, refreshPolicy = RefreshPolicy.DYNAMIC, ui = UiSettings(), downloads = MediaDownloads(),
             favourites = emptySet(), hidden = emptySet(),
         )
@@ -138,11 +135,11 @@ class HighContrastTest {
         val d = ShellPreferenceDefaults
         fun changed(ui: UiSettings) = changedSettings(
             ui, null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, null, d.GAME_SONGS,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
+            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.BATTERY_SAVER, d.REFRESH_POLICY,
         )
         assertEquals(setOf(SettingsKeys.HIGH_CONTRAST), changed(UiSettings(highContrast = true)))
         assertTrue(changed(UiSettings()).isEmpty())
         assertEquals(SettingsGroup.ACCESSIBILITY, settingsGroupOf(SettingsKeys.HIGH_CONTRAST))
-        assertEquals("Display", settingsSectionOf(SettingsKeys.HIGH_CONTRAST))
+        assertEquals(null, settingsSectionOf(SettingsKeys.HIGH_CONTRAST))
     }
 }

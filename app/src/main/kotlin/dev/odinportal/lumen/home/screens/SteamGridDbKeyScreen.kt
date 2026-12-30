@@ -57,6 +57,8 @@ import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.ActionPill
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.rememberTextEntry
+import dev.odinportal.lumen.home.shell.setSteamGridDbKey
+import dev.odinportal.lumen.home.shell.setSteamWebApiKey
 
 object SteamGridDbKeyKeys {
     const val FIELD = "sgdb:field"

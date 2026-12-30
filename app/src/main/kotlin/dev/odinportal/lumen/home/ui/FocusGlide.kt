@@ -22,7 +22,7 @@ package dev.odinportal.lumen.home.ui
  * The item must report from outside any graphicsLayer that moves it (a rise): a layer's move alone doesn't lay out
  * again, so the outline wouldn't follow.
  *
- * Items that grow or move in a layer (Spotlight's tiles, the Shelf's covers, the Apps grid) pass a live [GlideLook]
+ * Items that grow or move in a layer (the Shelf's covers, the Apps grid) pass a live [GlideLook]
  * and report from inside the layer: the host then measures the item while drawing, and the look's `alpha` lambda reads
  * the states that drive the layer (the grow, the push, the scroll), so the host draws again on each of their frames
  * and the outline grows and moves with the item. Its corner grows with it too; `outsetPx` sets the outline off the edge.
@@ -89,7 +89,7 @@ private val GlideCurve = LumenMotion.GlideEasing
 private const val GLIDE_FADE_MILLIS = 120
 
 /**
- * Between items that grow on their own (live looks: Spotlight's tiles, the Shelf's covers) the outline moves on their
+ * Between items that grow on their own (live looks: the Shelf's covers) the outline moves on their
  * focus growth's curve (LumenMotion.focus, CubicOut), so it lands with the tile instead of trailing it (user,
  * 2026-12-07: "it gets left behind").
  */

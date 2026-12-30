@@ -187,15 +187,11 @@ interface QuickControls {
  * Notifications and Power. A null value hides its row (not there on this device, or not allowed).
  */
 interface QuickLumen {
-    fun homeLayout(): dev.odinportal.lumen.home.shell.HomeMode? = null
-    fun setHomeLayout(mode: dev.odinportal.lumen.home.shell.HomeMode) = Unit
     fun homeBackground(): dev.odinportal.lumen.core.settings.HomeBackground? = null
     fun setHomeBackground(background: dev.odinportal.lumen.core.settings.HomeBackground) = Unit
 
-    /** The themes as (id, name), in Settings' order; empty hides Theme. */
-    fun themes(): List<Pair<String, String>> = emptyList()
-    fun themeId(): String? = null
-    fun setTheme(id: String) = Unit
+    fun accent(): dev.odinportal.lumen.core.settings.Accent? = null
+    fun setAccent(accent: dev.odinportal.lumen.core.settings.Accent) = Unit
     fun reducedMotion(): Boolean? = null
     fun setReducedMotion(on: Boolean) = Unit
 
@@ -306,7 +302,7 @@ enum class QuickItem {
     SCREEN_TIMEOUT, HAPTICS, OPEN_PULSE, AIRPLANE_MODE, BATTERY_SAVER, PERF_OVERLAY, GAME_PROFILE,
 
     // Appearance
-    HOME_LAYOUT, HOME_BACKGROUND, THEME, REDUCED_MOTION,
+    HOME_BACKGROUND, ACCENT, REDUCED_MOTION,
 
     // External display, Notifications, Power
     SECOND_SCREEN, NOTIFICATION_ACCESS, CLEAR_NOTIFICATIONS, RESTART, SHUT_DOWN, RETURN_TO_ANDROID, RESTART_LUMEN,
@@ -367,13 +363,9 @@ class QuickPanelState(
         private set
     var batteryMilliwatts: Int? by mutableStateOf(null)
         private set
-    var homeLayout: dev.odinportal.lumen.home.shell.HomeMode? by mutableStateOf(null)
-        private set
     var homeBackground: dev.odinportal.lumen.core.settings.HomeBackground? by mutableStateOf(null)
         private set
-    var themeId: String? by mutableStateOf(null)
-        private set
-    var themes: List<Pair<String, String>> by mutableStateOf(emptyList())
+    var accent: dev.odinportal.lumen.core.settings.Accent? by mutableStateOf(null)
         private set
     var reducedMotion: Boolean? by mutableStateOf(null)
         private set
@@ -540,10 +532,8 @@ class QuickPanelState(
 
     /** Lumen's own values (Appearance, External display, Notifications, Power), read again after each change. */
     private fun readLumen() {
-        homeLayout = lumen.homeLayout()
         homeBackground = lumen.homeBackground()
-        themes = lumen.themes()
-        themeId = lumen.themeId()
+        accent = lumen.accent()
         reducedMotion = lumen.reducedMotion()
         externalDisplay = lumen.externalDisplay()
         secondScreen = lumen.secondScreen()
@@ -618,9 +608,8 @@ class QuickPanelState(
                 if (batterySaver != null) add(QuickItem.BATTERY_SAVER)
             }
             QuickTab.APPEARANCE -> {
-                if (homeLayout != null) add(QuickItem.HOME_LAYOUT)
                 if (homeBackground != null) add(QuickItem.HOME_BACKGROUND)
-                if (themes.isNotEmpty() && themeId != null) add(QuickItem.THEME)
+                if (accent != null) add(QuickItem.ACCENT)
                 if (reducedMotion != null) add(QuickItem.REDUCED_MOTION)
             }
             QuickTab.EXTERNAL_DISPLAY -> {
@@ -785,12 +774,9 @@ class QuickPanelState(
             QuickItem.SCREEN_PWM -> ChoiceRow(SCREEN_PWMS, device?.screenPwm) { controls.setDeviceChoice(DeviceChoice.SCREEN_PWM, it) }
             QuickItem.CHARGING_SPEED -> ChoiceRow(CHARGING_SPEEDS, device?.chargingSpeed) { controls.setDeviceChoice(DeviceChoice.CHARGING_SPEED, it) }
             QuickItem.SCREEN_TIMEOUT -> ChoiceRow(SCREEN_TIMEOUTS, screenTimeoutMs?.let(::nearestTimeout)) { controls.setScreenTimeoutMs(it) }
-            QuickItem.HOME_LAYOUT -> ChoiceRow(HOME_LAYOUTS, homeLayout?.ordinal) { lumen.setHomeLayout(dev.odinportal.lumen.home.shell.HomeMode.entries[it]) }
             QuickItem.HOME_BACKGROUND -> ChoiceRow(HOME_BACKGROUNDS, homeBackground?.ordinal) { lumen.setHomeBackground(dev.odinportal.lumen.core.settings.HomeBackground.entries[it]) }
             QuickItem.PERF_OVERLAY -> ChoiceRow(PERF_OVERLAYS, perfOverlay) { lumen.setPerfOverlay(it) }
-            QuickItem.THEME -> ChoiceRow(themes.mapIndexed { i, (_, name) -> TuningChoice(i, name) }, themes.indexOfFirst { it.first == themeId }.takeIf { it >= 0 }) {
-                themes.getOrNull(it)?.let { (id, _) -> lumen.setTheme(id) }
-            }
+            QuickItem.ACCENT -> ChoiceRow(ACCENTS, accent?.ordinal) { lumen.setAccent(dev.odinportal.lumen.core.settings.Accent.entries[it]) }
             else -> null
         }
     }
@@ -903,7 +889,7 @@ class QuickPanelState(
             }
             QuickItem.BYPASS_CHARGING -> flip(DeviceSwitch.BYPASS_CHARGING, tuning?.bypassCharging)
             QuickItem.CHARGE_LIMIT -> flip(DeviceSwitch.CHARGE_LIMIT, tuning?.chargeLimit)
-            QuickItem.SCREEN_TIMEOUT, QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.THEME,
+            QuickItem.SCREEN_TIMEOUT, QuickItem.HOME_BACKGROUND, QuickItem.ACCENT,
             QuickItem.PERF_OVERLAY,
             -> choiceRow(item)?.let { cycle(it.choices, it.current, it.set) }
             QuickItem.GAME_PROFILE -> {
@@ -1070,7 +1056,7 @@ class QuickPanelState(
             QuickItem.RESUME_GAME, QuickItem.GO_TO_LUMEN, QuickItem.EMULATOR_MENU, QuickItem.CLOSE_GAME -> QuickTab.GAME
             QuickItem.PERFORMANCE_MODE, QuickItem.FAN, QuickItem.OPEN_PULSE, QuickItem.PERF_OVERLAY, QuickItem.GAME_PROFILE -> QuickTab.PERFORMANCE
             QuickItem.BYPASS_CHARGING, QuickItem.CHARGE_LIMIT, QuickItem.CHARGING_SPEED, QuickItem.BATTERY_SAVER -> QuickTab.BATTERY
-            QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.THEME, QuickItem.REDUCED_MOTION,
+            QuickItem.HOME_BACKGROUND, QuickItem.ACCENT, QuickItem.REDUCED_MOTION,
             -> QuickTab.APPEARANCE
             QuickItem.SECOND_SCREEN -> QuickTab.EXTERNAL_DISPLAY
             QuickItem.DO_NOT_DISTURB, QuickItem.NOTIFICATION_ACCESS, QuickItem.CLEAR_NOTIFICATIONS -> QuickTab.NOTIFICATIONS
@@ -1094,8 +1080,8 @@ val SCREEN_TIMEOUTS = listOf(
 /** A timeout set elsewhere (15 s, 3 min) as the nearest of [SCREEN_TIMEOUTS]. */
 internal fun nearestTimeout(ms: Int): Int = SCREEN_TIMEOUTS.minBy { kotlin.math.abs(it.value.toLong() - ms) }.value
 
-val HOME_LAYOUTS = dev.odinportal.lumen.home.shell.HomeMode.entries.map { TuningChoice(it.ordinal, it.label) }
-val HOME_BACKGROUNDS = listOf(TuningChoice(0, "Game art"), TuningChoice(1, "Wallpaper"))
+val HOME_BACKGROUNDS = dev.odinportal.lumen.core.settings.HomeBackground.entries.map { TuningChoice(it.ordinal, it.label) }
+val ACCENTS = dev.odinportal.lumen.core.settings.Accent.entries.map { TuningChoice(it.ordinal, it.label) }
 /** The performance overlay's levels (as Steam's): off, then more figures at each. */
 val PERF_OVERLAYS = listOf(TuningChoice(0, "Off"), TuningChoice(1, "FPS"), TuningChoice(2, "Basic"), TuningChoice(3, "Detailed"), TuningChoice(4, "Full"))
 

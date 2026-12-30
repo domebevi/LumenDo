@@ -6,38 +6,56 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** LumenDo: the settings' categories the user agreed (2026-12-13), each of one or two words, and where rows moved. */
+/** LumenDo: the settings' categories, pages and rows as the user approved them (2026-12-29). */
 class LumenDoSettingsGroupsTest {
     @Test
-    fun theCategoriesComeInTheAgreedOrder() {
-        // user, 2026-12-17
-        val labels = SettingsGroup.entries.filter { it.holdsSettings }.map { it.label }
-        assertEquals(
-            listOf("Home", "Look", "Sound", "Platforms", "Connections", "Media", "Notifications", "Accessibility", "Store", "System"),
-            labels,
-        )
-        for (label in labels) assertTrue(label, label.split(' ').size <= 2)
-    }
-
-    @Test
-    fun theBackgroundRowsAreTogetherWithTheShadeAndTrailersLast() {
-        val background = SETTINGS_LAYOUT.getValue(SettingsGroup.LOOK).single { it.title == "Background" }.keys
-        assertEquals(listOf(SpotlightSettingsKeys.BACKGROUND_SHADE, "play_trailers", SpotlightSettingsKeys.TRAILER_DELAY), background.takeLast(3))
-        for (key in listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS)) {
-            assertEquals(key, "Info", settingsSectionOf(key))
+    fun theCategoriesAndTheirPagesComeInTheAgreedOrder() {
+        // user, 2026-12-29
+        assertEquals(listOf("Look", "Games", "Controllers", "Connections", "Sound", "System"), SettingsGroup.CATEGORIES.map { it.label })
+        assertEquals(listOf("Picture"), pagesOf(SettingsGroup.LOOK))
+        assertEquals(listOf("Profiles", "Accessibility", "Notifications", "Store", "Game media", "Setup", "Backups"), pagesOf(SettingsGroup.SYSTEM))
+        assertEquals("every group has its rows", SettingsGroup.entries.toSet(), SETTINGS_LAYOUT.keys)
+        for (page in SettingsGroup.entries.filter { it.parent != null }) {
+            assertEquals("${page.label}'s row is in its category", page.parent, settingsGroupOf(page.pageKey))
         }
-        // user, 2026-12-20: Theme, then Info, then Background
-        assertEquals(listOf("Theme", "Info", "Background"), SETTINGS_LAYOUT.getValue(SettingsGroup.LOOK).map { it.title })
-        assertEquals(SettingsGroup.SOUND, settingsGroupOf(SettingsKeys.TRAILER_SOUND))
+    }
+
+    /** The pages of [category], in the order of their rows. */
+    private fun pagesOf(category: SettingsGroup): List<String> {
+        val keys = SETTINGS_LAYOUT.getValue(category).flatMap { it.keys }
+        return SettingsGroup.entries.filter { it.pageKey in keys }.sortedBy { keys.indexOf(it.pageKey) }.map { it.label }
     }
 
     @Test
-    fun theBackgroundChoiceComesFirstAndTheWallpaperRowsOnlyWithTheWallpaper() {
-        val background = SETTINGS_LAYOUT.getValue(SettingsGroup.LOOK).single { it.title == "Background" }.keys
-        assertEquals(SettingsKeys.BACKGROUND, background.first())
-        val gameArt = UiSettings().copy(homeBackground = dev.odinportal.lumen.core.settings.HomeBackground.GAME_ART)
-        assertFalse(showsWallpaperRows(gameArt))
-        assertTrue(showsWallpaperRows(gameArt.copy(homeBackground = dev.odinportal.lumen.core.settings.HomeBackground.BACKGROUND_ONLY)))
+    fun eachCategorysSectionsComeInTheAgreedOrder() {
+        fun sections(group: SettingsGroup) = SETTINGS_LAYOUT.getValue(group).map { it.title }
+        assertEquals(listOf("Colour", "Background", "Home", "Game page", "Second screen"), sections(SettingsGroup.LOOK))
+        assertEquals(listOf("Platforms", "Home", "Folders", "Launching"), sections(SettingsGroup.GAMES))
+        assertEquals(listOf("Players", "Buttons", "Stick lights"), sections(SettingsGroup.CONTROLLERS))
+        assertEquals(listOf("Servers", "Accounts", "Artwork"), sections(SettingsGroup.CONNECTIONS))
+        assertEquals(listOf("Volume", "Menus"), sections(SettingsGroup.SOUND))
+        assertEquals(listOf("You", "Device", "LumenDo"), sections(SettingsGroup.SYSTEM))
+    }
+
+    @Test
+    fun eachRowIsWhereItIsLookedFor() {
+        assertEquals("Look · Background", settingsPlaceOf(SettingsKeys.BACKGROUND))
+        assertEquals("Look · Picture", settingsPlaceOf("wallpaper_picture"))
+        assertEquals("Look · Game page", settingsPlaceOf(SettingsKeys.PLAYS))
+        assertEquals("Games · Platforms", settingsPlaceOf(PlatformKeys.row("gc")))
+        assertEquals("Games · Launching", settingsPlaceOf("launch_cover"))
+        assertEquals("Games · Home", settingsPlaceOf(SettingsKeys.COLLECTIONS))
+        assertEquals("Controllers · Buttons", settingsPlaceOf("swap_ab"))
+        assertEquals("Connections · Servers", settingsPlaceOf(ConnectionKeys.row(ConnectionKeys.ROMM)))
+        assertEquals("Connections · Artwork", settingsPlaceOf(ConnectionKeys.row(ConnectionKeys.STEAMGRIDDB)))
+        assertEquals("System · Device", settingsPlaceOf("use_as_home"))
+        assertEquals("System · Backups", settingsPlaceOf("back_up"))
+        assertEquals("System · Profiles", settingsPlaceOf(SettingsKeys.PROFILES))
+        for (key in ConnectionKeys.ORDER) assertEquals(key, SettingsGroup.CONNECTIONS, settingsGroupOf(ConnectionKeys.row(key)))
+        assertEquals("an unlisted row is still reached", "System · More", settingsPlaceOf("something_new"))
+        val listed = SETTINGS_LAYOUT.values.flatten().flatMap { it.keys }
+        for (gone in listOf("ui_size", "refresh_rate", "interface_sounds", "play_trailers")) assertFalse(gone, gone in listed)
+        assertEquals("no row in two places", listed.size, listed.toSet().size)
     }
 
     @Test
@@ -123,47 +141,16 @@ class LumenDoSettingsGroupsTest {
     }
 
     @Test
-    fun eachRowIsWhereItIsLookedFor() {
-        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.PC)))
-        assertEquals(SettingsGroup.GAMES, settingsGroupOf(PlatformKeys.row("gc")))
-        assertEquals(SettingsGroup.GAMES, settingsGroupOf("launch_cover"))
-        assertEquals(SettingsGroup.GAMES, settingsGroupOf("wallpapers_folder"))
-        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionSettingsKeys.ROMM))
-        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.STEAMGRIDDB)))
-        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(ConnectionKeys.row(ConnectionKeys.ART_SERVER)))
-        assertEquals(ConnectionSettingsKeys.ROMM, ConnectionKeys.row(ConnectionKeys.ROMM))
-        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.PROFILES))
-        // user, 2026-12-20
-        assertEquals(SettingsGroup.ADVANCED, settingsGroupOf("use_as_home"))
-        assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.COLLECTIONS))
-        assertEquals("Collections", settingsSectionOf(SettingsKeys.COLLECTIONS))
-        val listed = SETTINGS_LAYOUT.values.flatten().flatMap { it.keys }
-        for (gone in listOf(SettingsKeys.SOURCE_LOGOS, "ui_size", "refresh_rate")) assertFalse(gone, gone in listed)
-        assertEquals(SettingsGroup.ADVANCED, settingsGroupOf("back_up"))
-    }
-
-    @Test
     fun hideGamesNotInstalledIsInsideHiddenGames() {
         // user, 2026-12-20
         val listed = SETTINGS_LAYOUT.values.flatten().flatMap { it.keys }
         assertFalse(SettingsKeys.HIDE_NOT_INSTALLED in listed)
-        assertEquals(listOf(SettingsKeys.HIDDEN_GAMES), SETTINGS_LAYOUT.getValue(SettingsGroup.START_UP).single { it.title == "Games shown" }.keys)
+        assertEquals(listOf(SettingsKeys.HIDDEN_GAMES), SETTINGS_LAYOUT.values.flatten().flatMap { it.keys }.filter { it == SettingsKeys.HIDDEN_GAMES })
         var set: Boolean? = null
         val row = hideNotInstalledItem(false) { set = it } as dev.odinportal.lumen.home.ui.SettingsItem.Toggle
         assertEquals(SettingsKeys.HIDE_NOT_INSTALLED, row.key)
         row.onToggle(true)
         assertEquals(true, set)
-    }
-
-    @Test
-    fun playMusicIsOneSwitchBesidePlayTrailers() {
-        var set: Boolean? = null
-        val row = playMusicItem(true) { set = it } as dev.odinportal.lumen.home.ui.SettingsItem.Toggle
-        assertEquals("Play music", row.label)
-        assertTrue(row.checked)
-        row.onToggle(false)
-        assertEquals(false, set)
-        assertEquals(listOf(SettingsKeys.TRAILER_SOUND, "music_volume", SettingsKeys.BACKGROUND_MUSIC), SETTINGS_LAYOUT.getValue(SettingsGroup.SOUND).first().keys)
     }
 
     @Test

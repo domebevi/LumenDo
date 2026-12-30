@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import dev.odinportal.lumen.home.ui.lerpColor
 import androidx.compose.ui.Alignment
@@ -483,15 +481,6 @@ internal fun perfStats(perf: PerfStats?, vitals: DeviceVitals?): List<Pair<Strin
     vitals?.drawMilliwatts?.takeIf { it > 0 }?.let { add("POWER" to "%.1f W".format(java.util.Locale.ROOT, it / 1000f)) }
 }
 
-/** The readout's figures as (label, value), in order; a figure that didn't read is left out. */
-internal fun vitalsStats(vitals: DeviceVitals?): List<Pair<String, String>> = buildList {
-    vitals ?: return@buildList
-    vitals.cpuTempC?.let { add("CPU" to celsius(it.toFloat())) }
-    vitals.gpuTempC?.let { add("GPU" to celsius(it.toFloat())) }
-    // charging, the battery takes power instead: no draw to show
-    vitals.drawMilliwatts?.takeIf { it > 0 }?.let { add("POWER" to "%.1f W".format(java.util.Locale.ROOT, it / 1000f)) }
-}
-
 private fun celsius(degrees: Float): String = "${degrees.roundToInt()}°C"
 
 /** "3h 57m", or "45m" under an hour. */
@@ -789,7 +778,6 @@ private fun ControlRow(state: QuickPanelState, item: QuickItem, modifier: Modifi
         QuickItem.SCREEN_PWM -> SCREEN_PWMS to state.tuning?.screenPwm
         QuickItem.CHARGING_SPEED -> CHARGING_SPEEDS to state.tuning?.chargingSpeed
         QuickItem.SCREEN_TIMEOUT -> SCREEN_TIMEOUTS to state.screenTimeoutMs?.let(::nearestTimeout)
-        QuickItem.HOME_LAYOUT -> HOME_LAYOUTS to state.homeLayout?.ordinal
         QuickItem.HOME_BACKGROUND -> HOME_BACKGROUNDS to state.homeBackground?.ordinal
         QuickItem.PERF_OVERLAY -> PERF_OVERLAYS to state.perfOverlay
         else -> null
@@ -1058,9 +1046,8 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
     QuickItem.SCREEN_TIMEOUT -> RowLook(LumenIcon.TIMER, "Screen timeout", SCREEN_TIMEOUTS.labelOf(state.screenTimeoutMs?.let(::nearestTimeout)))
     QuickItem.HAPTICS -> RowLook(LumenIcon.VIBRATION, "Touch vibration", switchOn = state.haptics == true)
     QuickItem.OPEN_PULSE -> RowLook(LumenIcon.PERFORMANCE, "CPU and GPU", "PULSE")
-    QuickItem.HOME_LAYOUT -> RowLook(LumenIcon.HOME, "Home layout", state.homeLayout?.label)
     QuickItem.HOME_BACKGROUND -> RowLook(LumenIcon.CAPTURES, "Background", HOME_BACKGROUNDS.labelOf(state.homeBackground?.ordinal))
-    QuickItem.THEME -> RowLook(LumenIcon.THEME, "Theme", state.themes.firstOrNull { it.first == state.themeId }?.second)
+    QuickItem.ACCENT -> RowLook(LumenIcon.THEME, "Accent", state.accent?.label)
     QuickItem.REDUCED_MOTION -> RowLook(LumenIcon.ACCESSIBILITY, "Reduce motion", switchOn = state.reducedMotion == true)
     QuickItem.SECOND_SCREEN -> RowLook(LumenIcon.TV, "Second screen", switchOn = state.secondScreen == true)
     QuickItem.NOTIFICATION_ACCESS -> RowLook(LumenIcon.NOTIFICATIONS, "Notifications", ALLOW, why = "Lets LumenDo show and clear your notifications here.")

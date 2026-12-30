@@ -90,7 +90,6 @@ class CrashGuard(
 
     companion object {
         const val CRASH_LAUNCH_THRESHOLD = 2
-        const val HEALTHY_AFTER_MS = 10_000L
         const val CRASH_LOOP_WINDOW_MS = 2 * 60_000L
         private const val MAX_FRAMES = 12
         private const val MAX_CAUSES = 4

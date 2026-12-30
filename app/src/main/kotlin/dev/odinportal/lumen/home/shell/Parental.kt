@@ -94,7 +94,6 @@ object KidsRules {
             is Destination.Details -> kids.allows(destination.gameId)
             is Destination.Viewer -> kids.allows(destination.gameId)
             is Destination.Achievements -> kids.allows(destination.gameId)
-            is Destination.NotInstalled -> kids.allows(destination.gameId)
             else -> false
         }
     }

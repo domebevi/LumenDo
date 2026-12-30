@@ -1,13 +1,9 @@
 package dev.odinportal.lumen.home.screens
 
-import dev.odinportal.lumen.home.ui.layoutSnapshot
-import dev.odinportal.lumen.home.shell.swipeSteps
 import androidx.compose.ui.platform.testTag
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -18,7 +14,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -28,12 +23,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import dev.odinportal.lumen.home.ui.LumenTabs
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odinportal.lumen.core.library.GameCopies
@@ -46,18 +37,13 @@ import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.core.settings.MediaConsent
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.media.SongGame
-import dev.odinportal.lumen.home.media.TrailerSlot
-import dev.odinportal.lumen.home.media.TrailerState
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.Hint
 import dev.odinportal.lumen.home.shell.HintSet
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.NoticeKind
-import dev.odinportal.lumen.home.shell.HOME_START_LAST_USED
 import dev.odinportal.lumen.home.shell.ScreenFocus
 import dev.odinportal.lumen.home.shell.ShellController
-import dev.odinportal.lumen.home.shell.SpotlightOrder
 import dev.odinportal.lumen.home.shell.GameCollection
 import dev.odinportal.lumen.home.shell.CollectionOrder
 import dev.odinportal.lumen.home.shell.lumenFocusable
@@ -72,15 +58,14 @@ import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.panelBlurSource
 import dev.odinportal.lumen.home.ui.TopBar
 import dev.odinportal.lumen.home.ui.label
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.launch
+import dev.odinportal.lumen.home.shell.askMediaDownloads
+import dev.odinportal.lumen.home.shell.pickDroidDeckFolder
+import dev.odinportal.lumen.home.shell.pickGameNativeFolder
+import dev.odinportal.lumen.home.shell.pickRomsFolder
+import dev.odinportal.lumen.home.shell.refreshMetadata
 
 object HomeKeys {
-    const val PILL_PLAY = "pill:play"
-    const val PILL_DETAILS = "pill:details"
 
     /** The focusable Resume / Close pills shown over the running game in the Shelf and Library grid headers. */
     const val RUN_RESUME = "run:resume"
@@ -88,29 +73,13 @@ object HomeKeys {
     val RUN_PILLS = listOf(RUN_RESUME, RUN_CLOSE)
     const val EMPTY_ACTION = "empty:action"
     const val EMPTY_SECONDARY = "empty:secondary"
-    const val PILL_FAV = "pill:fav"
-    const val SPOTLIGHT_NAME = "spotlight:name"
-    const val PILL_ACH = "pill:achievements"
 
-    /** Holds focus, unseen, while the row is replaced (a new source, filter or mode). */
+    /** Holds focus, unseen, while the row is replaced (a new source). */
     const val HOLD = "home:hold"
-    val PILLS = listOf(PILL_PLAY, PILL_DETAILS, PILL_FAV, PILL_ACH)
-    fun tile(id: String) = "tile:$id"
     fun cover(id: String) = "cover:$id"
 
-    /** [id]'s focus key in [mode]: each layout has its own, so two layouts crossfading never share one. */
-    fun game(mode: HomeMode, id: String): String = when (mode) {
-        HomeMode.SPOTLIGHT -> tile(id)
-        HomeMode.SHELF -> cover(id)
-    }
-
-    /** A game's key in any layout. */
-    fun isGame(key: String?): Boolean = key != null && (key.startsWith("tile:") || key.startsWith("cover:") || key.startsWith("grid:"))
-    fun card(key: String) = "card:$key"
-    fun shot(index: Int) = "shot:$index"
-
-    /** A picture under a Spotlight card (Selene's CardShowcase). */
-    fun pic(card: SpotlightCard, index: Int) = "pic:${card.key}:$index"
+    /** Whether [key] is a game's. */
+    fun isGame(key: String?): Boolean = key != null && key.startsWith("cover:")
     fun tab(tab: HomeTab) = "tab:${tab.name}"
 }
 
@@ -263,68 +232,12 @@ fun visibleSourceTabs(games: List<GameEntry>, installed: Set<GameSource>): List<
     return sources.toMutableList().apply { add(sources.size / 2, SourceTab.ALL) }
 }
 
-/** Spotlight keeps recency with favourites first; Library (Selene's Collection) is alphabetical. */
-/** What the row holds; LumenDo: only [HomeFilter.ALL] since the filters went (user, 2026-12-17). */
-sealed interface RowFilter {
-    /** Kept across recompositions and trips away (rememberSaveable), and the row's identity. */
-    val key: String
-    val label: String
-    fun matches(game: GameView): Boolean
-
-    /** The row's order given the view's; the view's by default. */
-    fun order(games: List<GameView>): List<GameView> = games
-}
-
-
-/** The home row: every game of the tab. */
-enum class HomeFilter(override val label: String) : RowFilter {
-    ALL("All games");
-
-    override val key: String get() = name
-
-    override fun matches(game: GameView): Boolean = true
-}
-
 /** LumenDo: the sources L1 / R1 go to from [tab] (next first), each once and never [tab] itself. */
 internal fun neighbourTabs(tabs: List<HomeTab>, tab: HomeTab): List<HomeTab> {
     val i = tabs.indexOf(tab)
     if (i < 0 || tabs.size < 2) return emptyList()
     return listOf(tabs[(i + 1) % tabs.size], tabs[Math.floorMod(i - 1, tabs.size)]).distinct().filter { it != tab }
 }
-
-/** The source tab the home starts on: [choice] (Settings > Start-up > Opens on), or [last] for Last used. */
-internal fun startTabName(choice: String, last: String): String {
-    val name = if (choice == HOME_START_LAST_USED) last else choice
-    return SourceTab.entries.firstOrNull { it.name == name }?.name ?: name.takeIf { it.startsWith(PlatformTab.PREFIX) } ?: SourceTab.ALL.name
-}
-
-
-fun homeOrder(
-    games: List<GameView>,
-    mode: HomeMode,
-    order: SpotlightOrder = SpotlightOrder.LAST_PLAYED,
-    collectionOrder: CollectionOrder = CollectionOrder.NAME,
-    /** Games the player moved (Selene's pinned games): first, in Spotlight's last-played order only. */
-    pins: List<String> = emptyList(),
-): List<GameView> = when (mode) {
-    HomeMode.SPOTLIGHT -> {
-        val sorted = when (order) {
-            // the time Details shows (a Steam game's copies share it), never played last; ties keep the library's order.
-            // The library's own order is by each copy's time, so a Steam game played from its other source came late.
-            SpotlightOrder.LAST_PLAYED -> games.sortedByDescending { it.entry.lastPlayedAtMillis ?: Long.MIN_VALUE }
-            SpotlightOrder.NAME -> games.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-            SpotlightOrder.MOST_PLAYED -> games.sortedByDescending { it.entry.totalPlayMillis }
-            SpotlightOrder.RECENTLY_ADDED -> games.sortedByDescending { it.entry.addedAtMillis }
-        }
-        val (favourites, rest) = sorted.partition { it.entry.isFavourite }
-        if (order == SpotlightOrder.LAST_PLAYED) pinnedFirst(favourites + rest, pins) { it.id } else favourites + rest
-    }
-    HomeMode.SHELF -> collectionSorted(games, collectionOrder)
-}
-
-/** Where View/Select goes from [mode]: Spotlight from any other layout, else [other] (the last other one chosen). */
-internal fun viewTarget(mode: HomeMode, other: HomeMode): HomeMode =
-    if (mode != HomeMode.SPOTLIGHT) HomeMode.SPOTLIGHT else other.takeIf { it != HomeMode.SPOTLIGHT } ?: HomeMode.SHELF
 
 /** The Collection in [order]; ties (and games never played, or from before Lumen kept the time) go by name. */
 fun collectionSorted(games: List<GameView>, order: CollectionOrder): List<GameView> {
@@ -358,8 +271,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     val deps = controller.deps
     val profileMenu = remember(controller) { ProfileMenu(controller) }
     // the profile lives in the menu (user, 2026-12-07: no avatar in the top bar): its item opens the profile menu
-    val switchLayout = remember { arrayOf<(HomeMode) -> Unit>({}) }
-    val menu = remember(controller) { ControlCenter(controller, openProfileMenu = profileMenu::show, switchLayout = { switchLayout[0](it) }) }
+    val menu = remember(controller) { ControlCenter(controller, openProfileMenu = profileMenu::show) }
     val homePresses = controller.homePresses
     LaunchedEffect(homePresses) {
         if (homePresses > 0) {
@@ -372,10 +284,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     val kids = controller.profiles.activeKids
     val library = androidx.compose.runtime.remember(allGames, kids) { dev.odinportal.lumen.home.shell.KidsRules.visible(allGames, kids) }
     val metadata by deps.metadata.all.collectAsStateWithLifecycle()
-    val chosenMode by deps.preferences.homeMode.collectAsStateWithLifecycle()
-    // the layout this home last showed: a change made elsewhere (Settings) is caught below
-    var seenMode by rememberSaveable { mutableStateOf(chosenMode) }
-    val mode = chosenMode
     val gameNativeFolder by deps.libraryActions.gameNativeFolder.collectAsStateWithLifecycle()
     val droidDeckFolder by deps.libraryActions.droidDeckFolder.collectAsStateWithLifecycle()
     val romsFolder by deps.libraryActions.romsFolder.collectAsStateWithLifecycle()
@@ -420,61 +328,24 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     // (LumenDo: a hidden tab falls back to the first one shown)
     val tab: HomeTab = tabs.firstOrNull { it.name == tabName } ?: tabs.firstOrNull() ?: SourceTab.ALL
     val collections by controller.collections.all.collectAsStateWithLifecycle()
-    // LumenDo: no filters any more, every row is All games (user, 2026-12-17); Hide not installed (R3) stays
-    var filterKey by rememberSaveable { mutableStateOf(HomeFilter.ALL.key) }
-    // a collection removed while it was the filter: All games
-    val filter: RowFilter = HomeFilter.ALL
-
     val inTabCount = remember(views, tab, offHomeIds, pinnedApps) { views.count { tab.shows(it.entry, pinnedApps) && (tab != SourceTab.ALL || it.id !in offHomeIds) } }
-    val spotlightOrder by deps.preferences.spotlightOrder.collectAsStateWithLifecycle()
     val collectionOrder by deps.preferences.collectionOrder.collectAsStateWithLifecycle()
-    val gamePins by deps.preferences.gamePins.collectAsStateWithLifecycle()
-    val cardOrder by deps.preferences.cardOrder.collectAsStateWithLifecycle()
-    // a card or game being moved along Spotlight's row (Selene's Move): the row shows its order until A drops it or B
-    // puts it back. Not saveable: leaving the home mid-move leaves everything where it was.
-    var rowMove by remember { mutableStateOf<RowMove?>(null) }
-    // a dropped move's order, kept until the saved order comes back from the preferences (a frame or two later), so the row
-    // never shows the old order in between
-    var droppedMove by remember { mutableStateOf<RowMove?>(null) }
-    LaunchedEffect(gamePins, cardOrder) { droppedMove = null }
-    // (collections too: a collection's filter stays the same row whatever it holds, but its games change)
-    fun rowFor(t: HomeTab, f: RowFilter) =
-        views.filter { t.shows(it.entry, pinnedApps) && f.matches(it) && onHome(it.id, t, f, offHomeIds) }.let { inTab ->
-            f.order(homeOrder(if (oneCopyIn(t)) oneCopyPerGame(inTab) else inTab, mode, spotlightOrder, collectionOrder, gamePins))
+    // (collections too: a collection stays the same row whatever it holds, but its games change)
+    // LumenDo: no filters any more, every row is all the tab's games (user, 2026-12-17); Hide not installed (R3) stays
+    fun rowFor(t: HomeTab) =
+        views.filter { t.shows(it.entry, pinnedApps) && onHome(it.id, t, offHomeIds) }.let { inTab ->
+            collectionSorted(if (oneCopyIn(t)) oneCopyPerGame(inTab) else inTab, collectionOrder)
         }
-    val rowGames = remember(views, tab, mode, filter, collections, spotlightOrder, collectionOrder, gamePins, offHomeIds, pinnedApps) {
-        rowFor(tab, filter)
-    }
-    val arranging = rowMove ?: droppedMove
-    val games = remember(rowGames, arranging) { arranging?.takeIf { !it.isCard }?.arrange(rowGames) { it.id } ?: rowGames }
-    // the Spotlight cards' figures are for the whole library as All shows it, whatever the filter
-    // (pinned apps aren't games: not in the figures)
-    val everyGame = remember(views, offHomeIds, pinnedApps) { oneCopyPerGame(views.filter { it.id !in offHomeIds && it.id !in pinnedApps }) }
+    val games = remember(views, tab, collections, collectionOrder, offHomeIds, pinnedApps) { rowFor(tab) }
 
-    // Selene's section cards lead Spotlight's row in All, whatever the filter (`HomeNav.cs` PassesRowFilter lets them through),
-    // those Settings > Spotlight leave on.
     val uiSettings by deps.uiSettings.collectAsStateWithLifecycle()
-    // in the order the player moved them to (Selene's card Move)
-    val shownCards = if (mode == HomeMode.SPOTLIGHT && tab == SourceTab.ALL && games.isNotEmpty()) {
-        orderedCards(
-            SpotlightCard.entries.filter {
-                (it != SpotlightCard.STORE || (controller.deps.store != null && kids == null)) &&
-                    (it != SpotlightCard.NEWS || (controller.deps.news != null && kids == null)) && it.shownBy(uiSettings.spotlight)
-            },
-            cardOrder,
-        )
-    } else {
-        emptyList()
-    }
-    val spotlightCards = arranging?.takeIf { it.isCard }?.arrange(shownCards) { it.key } ?: shownCards
     val focus = rememberScreenFocus(entry)
     val focusManager = LocalFocusManager.current
     val selection = rememberSaveable { mutableStateOf<String?>(null) }
-    val focusedTileIndex = remember { mutableIntStateOf(-1) }
     var libraryLoaded by rememberSaveable { mutableStateOf(false) }
     var userNavigated by rememberSaveable { mutableStateOf(false) }
     var contentFocusRequest by remember { mutableIntStateOf(0) }
-    // the row starts again on the selected game (L1 / R1's source and L2 / R2's filter select the first; a game picked in search)
+    // the row starts again on the selected game (L1 / R1's source selects the first; a game picked in search)
     var rowStart by remember { mutableIntStateOf(0) }
     // moves made before a new row's first game has focus, played from it once it has
     val heldMoves = remember { ArrayList<InputAction>() }
@@ -499,18 +370,15 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     LaunchedEffect(shownGame) { controller.homeGame = shownGame }
     // LumenDo: on the Shelf the logos are warmed with the art, and the sources either side of this one are warmed once it
     // has rested, so L1 / R1 find their covers, background and logo ready (user 2026-12-13)
-    val shelfLogoPx = if (mode == HomeMode.SHELF && uiSettings.library.logos) shelfLogoDecodePx() else null
-    dev.odinportal.lumen.home.ui.ArtPrefetch(games, selection.value, mode, logoPx = shelfLogoPx)
-    if (mode == HomeMode.SHELF) {
-        dev.odinportal.lumen.home.ui.RowPrefetch(
-            key = Triple(tab.name, filterKey, tabs.size),
-            mode = mode,
-            rows = { neighbourTabs(tabs, tab).map { t -> rowFor(t, HomeFilter.ALL) } },
-            logoPx = shelfLogoPx,
-        )
-    }
+    val shelfLogoPx = if (uiSettings.library.logos) shelfLogoDecodePx() else null
+    dev.odinportal.lumen.home.ui.ArtPrefetch(games, selection.value, logoPx = shelfLogoPx)
+    dev.odinportal.lumen.home.ui.RowPrefetch(
+        key = tab.name to tabs.size,
+        rows = { neighbourTabs(tabs, tab).map { t -> rowFor(t) } },
+        logoPx = shelfLogoPx,
+    )
 
-    fun contentKey(game: GameView): String = HomeKeys.game(mode, game.id)
+    fun contentKey(game: GameView): String = HomeKeys.cover(game.id)
 
     fun contentCandidates(): List<String> =
         listOfNotNull(selectedGame()?.let(::contentKey)) + games.take(3).map(::contentKey) +
@@ -522,7 +390,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     // read here, not in the effect: an older run resuming in the frame before the recomposition that restarts it must not
     // take a newer request with the old row's candidates
     val focusRequest = contentFocusRequest
-    LaunchedEffect(focus, hasGames, mode, tab, focusRequest) {
+    LaunchedEffect(focus, hasGames, tab, focusRequest) {
         withFrameNanos { }
         withFrameNanos { }
         if (focusRequest > 0 && contentFocusPending) {
@@ -542,18 +410,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
             moves.forEach { if (!menu.open && controller.dialog == null && controller.navigator.current === entry) controller.onAction(it, isRepeat = false) }
             return@LaunchedEffect
         }
-        // back on a card's picture: its card first (the pictures show only while the card or one of them has focus), then it
-        val savedPicture = entry.focusKey?.takeIf { !focus.hasFocus }
-        val pictureCard = SpotlightCard.ofPictureKey(savedPicture)
-        if (savedPicture != null && pictureCard != null && focus.focus(HomeKeys.card(pictureCard.key))) {
-            repeat(CONTENT_FOCUS_FRAMES) {
-                withFrameNanos { }
-                if (focus.focus(savedPicture)) return@LaunchedEffect
-            }
-            return@LaunchedEffect
-        }
         if (hasGames && !libraryLoaded) {
-            // Spotlight opens on the first game (or the saved/selected one); there is no Collection card any more (user, 2026-12-05)
             libraryLoaded = true
             if (!userNavigated && focus.focusFirst(contentCandidates())) return@LaunchedEffect
         }
@@ -604,7 +461,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
 
     // A new sort (the menu's Sort): the focused game moves along the row; the row scrolls to its new place and it keeps the
     // focus. Left behind off screen, the row stayed put with nothing focused (QA 2026-12-05).
-    val rowOrder = collectionOrder to spotlightOrder
+    val rowOrder = collectionOrder
     var sortedOrder by remember { mutableStateOf(rowOrder) }
     LaunchedEffect(rowOrder) {
         if (rowOrder == sortedOrder) return@LaunchedEffect
@@ -616,16 +473,15 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         focusNewRow(contentKey(game))
     }
 
-    // A game picked in search: shown in the row, in All with no filter if this tab or filter hides it.
+    // A game picked in search: shown in the row, in All if this tab doesn't hold it.
     val wanted = controller.gameToShow
     LaunchedEffect(wanted, games) {
         val id = wanted ?: return@LaunchedEffect
         val game = games.firstOrNull { it.id == id }
         if (game == null) {
             // (with All hidden, the tab shown is not All but tabName already asks for it: nothing more to try)
-            if ((tab != SourceTab.ALL && tabName != SourceTab.ALL.name) || filter != HomeFilter.ALL) {
+            if (tab != SourceTab.ALL && tabName != SourceTab.ALL.name) {
                 tabName = SourceTab.ALL.name
-                filterKey = HomeFilter.ALL.key
             } else {
                 controller.gameShown()
             }
@@ -633,7 +489,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         }
         // the row scrolls to it (it may be far along, not composed yet) and focus lands on it
         selection.value = game.id
-        focusedTileIndex.intValue = -1
         rowStart++
         focusNewRow(contentKey(game))
         controller.gameShown()
@@ -646,7 +501,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         tabName = target.name
         deps.preferences.setLastHomeTab(target.name)
         selection.value = null
-        focusedTileIndex.intValue = -1
         rowStart++
         if (keepTopFocus) {
             focus.focus(HomeKeys.tab(target))
@@ -661,25 +515,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         switchTab(tabs[Math.floorMod(index + step, tabs.size)], keepTopFocus)
     }
 
-    /**
-     * [next] layout, on the same game: focus waits on the hold while the old layout fades out from under it, then lands
-     * on the game in the new one (View, and the menu's Layout).
-     */
-    fun switchMode(next: HomeMode = viewTarget(mode, deps.preferences.otherHomeMode)) {
-        if (next == chosenMode) return
-        seenMode = next
-        val selected = selectedGame()
-        val onTop = focus.focusedKey?.startsWith("tab:") == true
-        focusedTileIndex.intValue = -1
-        if (!onTop) focusNewRow(selected?.let { HomeKeys.game(next, it.id) })
-        controller.setHomeMode(next)
-    }
-
-    switchLayout[0] = { switchMode(it) }
-
-    // a layout picked in Settings (the only place now, user 2026-12-07): back home, land on the same game in the new one,
-    // scrolled to it, as switchMode does; the focus saved for the old layout's keys would miss it (QA 2026-12-07). Not
-    // while Settings is on top: the home sliding out recomposes with the new layout, and focus asked for there is lost.
     val homeShown = controller.navigator.current === entry
     // back before the screen on top had covered the home (Details opened and left fast): the home was never rebuilt, so
     // nothing restores its focus, and when the leaving screen's focused element goes Android hands focus to the first
@@ -694,119 +529,24 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         coveredWhileShown[0] = false
         if (!focus.hasFocus && !contentFocusPending) entry.focusKey?.let { focus.focus(it) }
     }
-    LaunchedEffect(chosenMode, homeShown) {
-        if (!homeShown || chosenMode == seenMode) return@LaunchedEffect
-        seenMode = chosenMode
-        focusedTileIndex.intValue = -1
-        // left on the tabs: the saved tab is focused again as usual
-        if ((focus.focusedKey ?: entry.focusKey)?.startsWith("tab:") == true) return@LaunchedEffect
-        rowStart++
-        focusNewRow(selectedGame()?.let { HomeKeys.game(chosenMode, it.id) })
-    }
-
     val songSource = selectedGame()
     val songGame = songSource?.let { SongGame(it.id, it.title, listOfNotNull(it.meta?.developer, it.meta?.publisher)) }
     LaunchedEffect(songGame) { controller.music.select(songGame) }
-    /** [key]'s place in the row as it is without a move (cards first, then games); -1 when it isn't in the row. */
-    fun restingIndexOf(key: String?): Int {
-        val card = shownCards.indexOfFirst { HomeKeys.card(it.key) == key }
-        if (card >= 0) return card
-        val game = rowGames.indexOfFirst { HomeKeys.tile(it.id) == key }
-        return if (game >= 0) shownCards.size + game else -1
-    }
-
-    /** Selene's Move: [move]'s card or game is picked up (it lowers a little); Left / Right carry it, A drops it, B puts it back. */
-    fun startMove(move: RowMove) {
-        droppedMove = null
-        rowMove = move
-        controller.sounds.play(UiSound.MOVE)
-    }
-
-    fun stepMove(step: Int) {
-        val next = rowMove?.step(step) ?: return
-        rowMove = next
-        // the focused item didn't change, only its place: the row glides to keep it in the anchor slot
-        focusedTileIndex.intValue = if (next.isCard) next.index else shownCards.size + next.index
-        controller.sounds.play(UiSound.MOVE)
-    }
-
-    /** A drop keeps the new order (saved as Selene does: the cards' order, or the games pinned up to the move); else as it was. */
-    fun endMove(drop: Boolean) {
-        val move = rowMove ?: return
-        rowMove = null
-        if (drop && move.order != move.startOrder) {
-            if (move.isCard) {
-                val saved = savedCardOrder(move.order, cardOrderNow(deps))
-                if (saved != cardOrderNow(deps)) droppedMove = move
-                deps.preferences.setCardOrder(saved)
-            } else {
-                val saved = movedPins(move, gamePinsNow(deps))
-                if (saved != gamePinsNow(deps)) droppedMove = move
-                deps.preferences.setGamePins(saved)
-            }
-        } else {
-            restingIndexOf(focus.focusedKey).takeIf { it >= 0 }?.let { focusedTileIndex.intValue = it }
-        }
-        controller.sounds.play(if (drop) UiSound.CONFIRM else UiSound.BACK)
-    }
-
-    // the moving item lost the focus (a tap elsewhere) or Home was pressed: the move is called off
-    LaunchedEffect(rowMove != null) {
-        if (rowMove == null) return@LaunchedEffect
-        snapshotFlow { focus.focusedKey }.collect { key -> if (rowMove != null && key != rowMove?.focusKey) endMove(drop = false) }
-    }
-    LaunchedEffect(homePresses) { if (homePresses > 0) endMove(drop = false) }
-
-    // Game options > Move: Spotlight's All row with no filter, the game focused, then picked up
-    val toMove = controller.gameToMove
-    LaunchedEffect(toMove, rowGames, mode) {
-        val id = toMove ?: return@LaunchedEffect
-        if (mode != HomeMode.SPOTLIGHT) return@LaunchedEffect
-        if (tab != SourceTab.ALL || filter != HomeFilter.ALL) {
-            tabName = SourceTab.ALL.name
-            filterKey = HomeFilter.ALL.key
-            return@LaunchedEffect
-        }
-        if (rowGames.none { it.id == id }) return@LaunchedEffect controller.gameMoveTaken()
-        selection.value = id
-        if (focus.focusedKey != HomeKeys.tile(id)) {
-            focusedTileIndex.intValue = -1
-            rowStart++
-            focusNewRow(HomeKeys.tile(id))
-            val landed = withTimeoutOrNull(MOVE_FOCUS_WAIT_MILLIS) { snapshotFlow { focus.focusedKey }.first { it == HomeKeys.tile(id) } }
-            if (landed == null) return@LaunchedEffect controller.gameMoveTaken()
-        }
-        controller.gameMoveTaken()
-        RowMove.game(id, rowGames.map { it.id })?.let(::startMove)
-    }
-
     /** A drag along the row (touch): Left / Right from the row's game, taking the focus back to the row first. */
     fun rowStep(step: Int) {
         val move = if (step > 0) InputAction.RIGHT else InputAction.LEFT
         val key = focus.focusedKey
-        if (key != null && (key.startsWith("tile:") || key.startsWith("cover:") || key.startsWith("card:"))) {
+        if (HomeKeys.isGame(key)) {
             controller.onAction(move, isRepeat = false)
         } else {
             bringRowToFocus(move)
         }
     }
 
-    /** A drag across the top bar (touch): the next or previous filter, as R2 / L2. */
-
     ScreenInput(controller, entry) { action, isRepeat ->
         if (menu.open) return@ScreenInput menu.handle(action)
         if (profileMenu.open) return@ScreenInput profileMenu.handle(action)
         userNavigated = true
-        // moving a card or game: only Left / Right, the drop and the cancel mean anything (Selene: no filters, no menu)
-        if (rowMove != null) {
-            when (action) {
-                InputAction.LEFT, InputAction.RIGHT -> stepMove(if (action == InputAction.RIGHT) 1 else -1)
-                InputAction.CONFIRM, InputAction.ALT -> if (!isRepeat) endMove(drop = true)
-                InputAction.BACK -> if (!isRepeat) endMove(drop = false)
-                else -> Unit
-            }
-            return@ScreenInput true
-        }
         if (contentFocusPending && action.isMove) {
             heldMoves += action
             return@ScreenInput true
@@ -815,8 +555,8 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         when {
             // LumenDo (user 2026-12-13): on the Shelf R3 shows or hides the games not installed. X opened the filters, which
             // are gone (user 2026-12-17): it does nothing (A opens the game's page)
-            mode == HomeMode.SHELF && action == InputAction.INFO -> true
-            mode == HomeMode.SHELF && action == InputAction.STICK_PRESS -> {
+            action == InputAction.INFO -> true
+            action == InputAction.STICK_PRESS -> {
                 if (!isRepeat) {
                     val hide = !hideNotInstalled
                     controller.updateSettings { it.copy(hideNotInstalled = hide) }
@@ -859,63 +599,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
                 InputAction.BACK -> true
                 else -> action.isMove
             }
-            key.startsWith("card:") -> {
-                val at = spotlightCards.indexOfFirst { HomeKeys.card(it.key) == key }
-                when (action) {
-                    InputAction.LEFT -> spotlightCards.getOrNull(at - 1)?.let { focus.focus(HomeKeys.card(it.key)) }
-                    InputAction.RIGHT -> {
-                        val next = spotlightCards.getOrNull(at + 1)
-                        if (next != null) focus.focus(HomeKeys.card(next.key)) else games.firstOrNull()?.let { focus.focus(HomeKeys.tile(it.id)) }
-                    }
-                    InputAction.CONFIRM -> focus.activateFocused()
-                    // Selene: Y on a card is Move
-                    InputAction.ALT -> if (!isRepeat) {
-                        spotlightCards.getOrNull(at)?.let { RowMove.card(it.key, spotlightCards.map(SpotlightCard::key)) }?.let(::startMove)
-                    }
-                    InputAction.UP -> Unit
-                    // Selene's CardShowcase: Down goes into the card's pictures
-                    InputAction.DOWN -> spotlightCards.getOrNull(at)?.let { focus.focus(HomeKeys.pic(it, 0)) }
-                    else -> Unit
-                }
-                true
-            }
-            key.startsWith("pic:") -> {
-                val card = SpotlightCard.ofPictureKey(key)
-                val index = key.substringAfterLast(':').toIntOrNull() ?: 0
-                when (action) {
-                    InputAction.LEFT, InputAction.RIGHT -> {
-                        val next = index + if (action == InputAction.RIGHT) 1 else -1
-                        if (card != null && next >= 0) focus.focus(HomeKeys.pic(card, next))
-                        true
-                    }
-                    InputAction.UP, InputAction.BACK -> {
-                        card?.let { focus.focus(HomeKeys.card(it.key)) }
-                        true
-                    }
-                    InputAction.DOWN -> true
-                    InputAction.CONFIRM -> focus.activateFocused()
-                    else -> false
-                }
-            }
-            key.startsWith("tile:") -> handleRowAction(
-                action,
-                key,
-                games,
-                HomeKeys::tile,
-                focus,
-                focusManager,
-                controller,
-                beforeFirst = spotlightCards.lastOrNull()?.let { card -> { focus.focus(HomeKeys.card(card.key)) } },
-            ) {
-                when (action) {
-                    // the sources on top change with L1 / R1 only; Up stays
-                    InputAction.UP -> true
-                    InputAction.DOWN -> focus.focus(HomeKeys.PILL_PLAY)
-                    InputAction.BACK -> true
-                    else -> false
-                }
-            }
-            key.startsWith("cover:") -> handleRowAction(action, key, games, HomeKeys::cover, focus, focusManager, controller) {
+            key.startsWith("cover:") -> handleRowAction(action, key, games, focus, focusManager, controller) {
                 when (action) {
                     // Up lands on the running game's Resume / Close pills above; otherwise the sources change with L1 / R1 only, Up stays
                     InputAction.UP -> {
@@ -938,103 +622,16 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
                 InputAction.ALT -> { selectedGame()?.let { controller.navigate(Destination.GameOptions(it.id)) }; true }
                 else -> action.isMove
             }
-            key.startsWith("pill:") -> when (action) {
-                InputAction.LEFT, InputAction.RIGHT -> {
-                    val index = HomeKeys.PILLS.indexOf(key) + if (action == InputAction.RIGHT) 1 else -1
-                    HomeKeys.PILLS.getOrNull(index)?.let(focus::focus)
-                    true
-                }
-                InputAction.UP, InputAction.BACK -> focus.focusFirst(contentCandidates())
-                InputAction.DOWN -> { focus.focus(HomeKeys.shot(0)); true }
-                InputAction.CONFIRM -> focus.activateFocused()
-                InputAction.INFO -> { selectedGame()?.let { controller.navigate(Destination.Details(it.id)) }; true }
-                else -> action.isMove
-            }
-            key.startsWith("shot:") -> when (action) {
-                InputAction.LEFT, InputAction.RIGHT -> {
-                    val index = key.removePrefix("shot:").toInt() + if (action == InputAction.RIGHT) 1 else -1
-                    if (index >= 0) focus.focus(HomeKeys.shot(index))
-                    true
-                }
-                InputAction.UP, InputAction.BACK -> focus.focusFirst(contentCandidates())
-                InputAction.CONFIRM -> focus.activateFocused()
-                InputAction.INFO -> { selectedGame()?.let { controller.navigate(Destination.Details(it.id)) }; true }
-                else -> action.isMove
-            }
             else -> false
         }
     }
 
-    HomeHints(controller, entry, focus, viewTarget(mode, deps.preferences.otherHomeMode), hasGames, emptyAction, menu, profileMenu, library, moving = rowMove != null, hideNotInstalled = hideNotInstalled, shelf = mode == HomeMode.SHELF)
+    HomeHints(controller, entry, focus, hasGames, emptyAction, menu, profileMenu, hideNotInstalled)
 
     Box(Modifier.fillMaxSize()) {
-        val motion = Lumen.motion
-        // Selene's live crossfade between Spotlight and Collection (SeleneShell.cs:271-297): the view being left stays live
-        // and fades out over 200 ms while the new one fades in, never a cut to the bare background
-        val modeAlpha = remember { mutableStateMapOf(mode to Animatable(1f)) }
-        var shownMode by remember { mutableStateOf(mode) }
-        var leavingMode by remember { mutableStateOf<HomeMode?>(null) }
-        LaunchedEffect(mode) {
-            if (shownMode == mode) return@LaunchedEffect
-            val leaving = shownMode
-            shownMode = mode
-            leavingMode = leaving
-            val incoming = modeAlpha.getOrPut(mode) { Animatable(0f) }
-            val outgoing = modeAlpha.getOrPut(leaving) { Animatable(1f) }
-            incoming.snapTo(0f)
-            coroutineScope {
-                launch { outgoing.animateTo(0f, motion.fade(MODE_FADE_OUT_MILLIS)) }
-                incoming.animateTo(1f, motion.fade(motion.exit))
-            }
-            leavingMode = null
-        }
-        // one layout's view (the shown one, the one fading out, or one drawn out of sight for its preview)
-        val modeContent: @Composable (HomeMode) -> Unit = { m ->
-        when (m) {
-            HomeMode.SPOTLIGHT -> SpotlightContent(controller, games, focus, selection, focusedTileIndex, spotlightCards, cardGames = everyGame, rowKey = filter.key, rowStep = 0, rowStart = rowStart, onRowStep = ::rowStep, movingKey = rowMove?.focusKey, onDrop = { endMove(drop = true) }) { card ->
-                when (card) {
-                    SpotlightCard.ACTIVITY -> controller.navigate(Destination.Activity)
-                    SpotlightCard.SURPRISE -> controller.navigate(Destination.Surprise)
-                    // Selene: the first time, the currency is asked before the Store opens
-                    SpotlightCard.STORE -> {
-                        val store = controller.deps.store
-                        controller.navigate(if (store != null && store.chosenCountry == null) Destination.StoreCurrency else Destination.Store)
-                    }
-                    SpotlightCard.NEWS -> controller.navigate(Destination.News)
-                }
-            }
-            HomeMode.SHELF -> LibraryContent(controller, games, focus, selection, rowKey = filter.key, rowStart = rowStart, onRowStep = ::rowStep)
-        }
-        }
-        // the views are what the profile menu and the control center frost over
+        // the view is what the profile menu and the control center frost over
         Box(Modifier.fillMaxSize().panelBlurSource(dev.odinportal.lumen.home.ui.PANEL_SOURCE_SCREEN)) {
-            // each view keeps its own composition (key), so the one being left fades out as it was, not rebuilt
-            for (m in HomeMode.entries) {
-                if (m != mode && m != leavingMode) continue
-                key(m) {
-                    val alpha = modeAlpha[m]
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { this.alpha = alpha?.value ?: 1f }
-                            // Settings > Layout's preview of this layout, from the screen itself
-                            // (only with the home in front and still: no move under way, user 2026-12-07: one was taken mid-glide)
-                            .layoutSnapshot(
-                                m,
-                                // nothing over it: no menu, panel, dialog or notice in the picture (one caught the quick menu)
-                                inFront = {
-                                    m == mode && leavingMode == null && (modeAlpha[m]?.value ?: 1f) >= 1f &&
-                                        controller.navigator.current.destination == Destination.Home &&
-                                        !menu.open && !profileMenu.open && controller.dialog == null && controller.notice == null
-                                },
-                                still = { controller.deps.idle.quietMillis >= SNAPSHOT_QUIET_MILLIS },
-                                showGuide = { controller.deps.idle.onInput() },
-                            ),
-                    ) {
-                        modeContent(m)
-                    }
-                }
-            }
+            LibraryContent(controller, games, focus, selection, rowStart = rowStart, onRowStep = ::rowStep)
             if (!hasGames) {
                 EmptySourceHero(
                     tab as? SourceTab ?: SourceTab.ALL,
@@ -1080,46 +677,26 @@ private fun HomeHints(
     controller: ShellController,
     entry: BackStackEntry,
     focus: ScreenFocus,
-    /** Where View goes from here, named in its hint. */
-    viewTo: HomeMode,
     hasGames: Boolean,
     emptyAction: EmptyAction?,
     menu: ControlCenter,
     profileMenu: ProfileMenu,
-    library: List<GameEntry>,
-    moving: Boolean = false,
-    hideNotInstalled: Boolean = false,
-    shelf: Boolean = false,
+    hideNotInstalled: Boolean,
 ) {
     val key = focus.focusedKey
 
-    // Selene's R3 hint (`HomeHints`, `LibraryStage`): shown while a trailer plays, naming what R3 does next.
-    val trailer = (controller.trailers.state as? TrailerState.Playing)?.takeIf { it.showingFrames }
-    // (LumenDo: the Shelf plays no trailer, R3 is its not-installed switch)
-    val soundHint = trailer?.takeUnless { shelf }?.let { listOf(Hint(InputAction.STICK_PRESS, if (controller.trailers.soundOn) "Trailer sound off" else "Trailer sound")) }.orEmpty()
     val right = when {
         key == null || key == HomeKeys.HOLD || HomeKeys.isGame(key) ->
             if (hasGames) {
                 val focusedId = key?.substringAfter(':')
                 val running = focusedId != null && (focusedId == controller.runningGameId || controller.suspendedGames.any { it.gameId == focusedId })
-                val install = !running && library.firstOrNull { it.id == focusedId }?.installState == InstallState.NOT_INSTALLED
-                // LumenDo: on the Shelf A opens the game's page (user, 2026-12-12), so X's Details hint goes
-                val opensDetails = key?.startsWith("cover:") == true
-                soundHint + listOfNotNull(
-                    // While running, Resume and Close game live on the focusable pills (press Up), so their hints are
-                    // dropped here (user, 2026-12-08); Game options stays.
-                    if (running || opensDetails) null else Hint(InputAction.INFO, "Details"),
-                    Hint(InputAction.ALT, "Game options"),
-                    if (running) null else if (opensDetails) Hint(InputAction.CONFIRM, "Details") else Hint(InputAction.CONFIRM, if (library.firstOrNull { it.id == focusedId }?.hostOffline == true) PC_OFFLINE else if (install) "Install" else "Play"),
-                )
+                // While running, Resume and Close game live on the focusable pills (press Up), so A's hint is dropped here
+                // (user, 2026-12-08); Game options stays. LumenDo: A opens the game's page (user, 2026-12-12)
+                listOfNotNull(Hint(InputAction.ALT, "Game options"), if (running) null else Hint(InputAction.CONFIRM, "Details"))
             } else {
                 emptyList()
             }
-        key.startsWith("run:") -> soundHint + listOf(Hint(InputAction.ALT, "Game options"))
-        key.startsWith("shot:") -> listOf(Hint(InputAction.CONFIRM, "View"))
-        key.startsWith("pic:") -> listOf(Hint(InputAction.CONFIRM, "Open"))
-        // Selene's card hints: "Y Move · A Open"
-        key.startsWith("card:") -> listOf(Hint(InputAction.ALT, "Move"), Hint(InputAction.CONFIRM, "Open"))
+        key.startsWith("run:") -> listOf(Hint(InputAction.ALT, "Game options"))
         key.startsWith("tab:") -> listOf(Hint(InputAction.CONFIRM, "Browse"))
         key == HomeKeys.EMPTY_ACTION && emptyAction?.label != null -> listOf(Hint(InputAction.CONFIRM, emptyAction.label))
         key == HomeKeys.EMPTY_SECONDARY && emptyAction?.secondaryLabel != null ->
@@ -1132,13 +709,11 @@ private fun HomeHints(
         when {
             menu.open -> menu.hints()
             profileMenu.open -> profileMenu.hints()
-            // Selene's move hints: "A Drop · B Cancel"
-            moving -> HintSet(left = emptyList(), right = listOf(Hint(InputAction.BACK, "Cancel"), Hint(InputAction.CONFIRM, "Drop")))
             else -> HintSet(
-                left = listOfNotNull(
+                left = listOf(
                     Hint(InputAction.OPTIONS, "Search", hold = "Hold: Surprise me"),
                     Hint(InputAction.MENU, "Menu", hold = "Hold: Settings"),
-                    if (shelf) Hint(InputAction.STICK_PRESS, if (hideNotInstalled) "Show not installed" else "Hide not installed", hold = "Hold: Refresh metadata") else null,
+                    Hint(InputAction.STICK_PRESS, if (hideNotInstalled) "Show not installed" else "Hide not installed", hold = "Hold: Refresh metadata"),
                 ),
                 right = right,
             )
@@ -1146,40 +721,28 @@ private fun HomeHints(
     )
 }
 
-/** Left/Right along a row of games; other actions go to [other]. A plays (resumes), X opens details (closes a running game), Y the game options. */
+/** Left/Right along a row of games; other actions go to [other]. A opens the game's page, Y the game options. */
 private fun handleRowAction(
     action: InputAction,
     key: String,
     games: List<GameView>,
-    keyOf: (String) -> String,
     focus: ScreenFocus,
     focusManager: FocusManager,
     controller: ShellController,
-    beforeFirst: (() -> Unit)? = null,
     other: () -> Boolean,
 ): Boolean {
-    val index = games.indexOfFirst { keyOf(it.id) == key }
+    val index = games.indexOfFirst { HomeKeys.cover(it.id) == key }
     val game = games.getOrNull(index)
     return when (action) {
         InputAction.LEFT, InputAction.RIGHT -> {
             val step = if (action == InputAction.RIGHT) 1 else -1
             val target = games.getOrNull(index + step)
-            if (target == null && step < 0 && beforeFirst != null) {
-                beforeFirst()
-            } else if (target != null && !focus.focus(keyOf(target.id))) {
+            if (target != null && !focus.focus(HomeKeys.cover(target.id))) {
                 focusManager.moveFocus(if (step > 0) FocusDirection.Right else FocusDirection.Left)
             }
             true
         }
         InputAction.CONFIRM -> focus.activateFocused()
-        InputAction.INFO -> {
-            when {
-                game == null -> Unit
-                controller.isRunning(game.entry) -> controller.closeGame(game.entry)
-                else -> controller.navigate(Destination.Details(game.id))
-            }
-            true
-        }
         InputAction.ALT -> {
             if (game != null) controller.navigate(Destination.GameOptions(game.id))
             true
@@ -1209,8 +772,6 @@ class EmptyAction(
 private class SourceFolders(val gameNative: String?, val droidDeck: String?, val roms: String?, val romsFound: String?)
 
 /** What the system folder picker asks, said before it opens (it is the one step outside Lumen). */
-private const val MODE_FADE_OUT_MILLIS = 200
-
 internal const val PICKER_STEPS = "choose Use this folder, then Allow."
 
 internal fun gameNativeExportStep(folder: String) =
@@ -1423,7 +984,7 @@ private fun emptySourceAction(
     }
 }
 
-/** The selected game id, shared by both modes so it survives mode switches and trips to details. */
+/** The selected game id, kept across trips to details. */
 typealias Selection = MutableState<String?>
 
 /** What an empty filter says (the tab has games, none of them this filter's). */
@@ -1436,16 +997,6 @@ internal const val HOME_TOP_BAR_TAG = "home:topBar"
  * at 120 Hz. Ten frames was too short on the device for Collection's covers (focus fell back to the hidden sources).
  */
 private const val CONTENT_FOCUS_FRAMES = 60
-
-/** How long Game options' Move waits for the game to be focused in the All row before it gives up. */
-private const val MOVE_FOCUS_WAIT_MILLIS = 2_000L
-
-private fun gamePinsNow(deps: dev.odinportal.lumen.home.shell.ShellDependencies): List<String> = deps.preferences.gamePins.value
-
-private fun cardOrderNow(deps: dev.odinportal.lumen.home.shell.ShellDependencies): List<String> = deps.preferences.cardOrder.value
-
-/** A layout's preview picture is taken only after this long without input (no glide or move under way). */
-private const val SNAPSHOT_QUIET_MILLIS = 1_200L
 
 /** [games] for the home: without those not installed when [hideNotInstalled] (Settings > Games). */
 internal fun homeLibrary(games: List<GameEntry>, hideNotInstalled: Boolean): List<GameEntry> =
@@ -1469,7 +1020,7 @@ internal fun offHomeWithCopies(offHome: Collection<String>, games: List<GameEntr
  * Whether [id] is in the home's row: a game left off the home (Game options > Show on home) is out of the All tab, but stays
  * in its own source tab and platform, in collections, and in Search.
  */
-internal fun onHome(id: String, tab: HomeTab, filter: RowFilter, offHome: Set<String>): Boolean =
+internal fun onHome(id: String, tab: HomeTab, offHome: Set<String>): Boolean =
     tab != SourceTab.ALL || id !in offHome
 
 /**

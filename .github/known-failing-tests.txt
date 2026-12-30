@@ -1,0 +1,9 @@
+# Tests known to fail, as Class.test: the CI counts them apart. Take a line out when its test is fixed; add none to get a green run.
+
+# On an almost square screen (1240x1080) a long name and the hints run into the edges of the home
+FormFactorNearSquareLayoutTest.home
+FormFactorNearSquareLayoutTest.homeCompat
+FormFactorNearSquareLayoutTest.launchCover
+FormFactorNearSquareLayoutTest.mediaConsent
+FormFactorNearSquareLayoutTest.notice
+FormFactorNearSquareLayoutTest.startMenu

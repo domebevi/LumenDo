@@ -363,8 +363,8 @@ class MediaDownloadsTest {
         val d = dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
         fun changed(downloads: MediaDownloads) = changedSettings(
             dev.odinportal.lumen.core.settings.UiSettings(), downloads, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME,
-            d.TRAILER_SOUND, d.STORE_TRAILERS, d.GAME_SONGS, d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER,
-            dev.odinportal.lumen.home.shell.BatterySaver.WHEN_LOW, dev.odinportal.lumen.home.display.RefreshPolicy.DYNAMIC, d.HOME_MODE,
+            d.TRAILER_SOUND, d.STORE_TRAILERS, d.GAME_SONGS, d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME,
+            dev.odinportal.lumen.home.shell.BatterySaver.WHEN_LOW, dev.odinportal.lumen.home.display.RefreshPolicy.DYNAMIC,
         )
         assertFalse(DownloadSettingsKeys.PAUSE in changed(MediaDownloads()))
         assertTrue(DownloadSettingsKeys.PAUSE in changed(MediaDownloads(paused = true)))
@@ -374,12 +374,12 @@ class MediaDownloadsTest {
 
     /** Every Downloads row is listed under Downloads (an unlisted one fell to Advanced > More, user 2026-12-07). */
     @Test
-    fun everyDownloadsRowSitsUnderDownloads() {
+    fun everyDownloadsRowSitsUnderGameMedia() {
         val keys = DownloadSettingsKeys::class.java.declaredFields
             .filter { java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == String::class.java }
             .map { it.get(null) as String }
         assertTrue(DownloadSettingsKeys.INSTALLED_ONLY in keys)
-        keys.forEach { assertEquals(it, "Downloads", settingsSectionOf(it)) }
+        keys.forEach { assertEquals(it, SettingsGroup.MEDIA, settingsGroupOf(it)) }
     }
 
     /** The Status row's bar: how far the pass is while it runs or is held, nothing when up to date. */

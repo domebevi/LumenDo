@@ -7,7 +7,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import dev.odinportal.lumen.core.settings.ButtonGuide
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -71,10 +70,8 @@ class ButtonGuideChoiceTest {
         .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.TestTag) }
 
     private fun goToTheRow() {
-        repeat(SettingsGroup.entries.size) { if (focused() != SettingsGroup.LOOK.key) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        assertEquals(SettingsGroup.LOOK.key, focused())
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        repeat(40) { if (focused() != SettingsKeys.HINTS_AUTO_HIDE) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        compose.showSettingsRow(SettingsKeys.HINTS_AUTO_HIDE)
+        compose.focusSettingsRow(SettingsKeys.HINTS_AUTO_HIDE)
         assertEquals(SettingsKeys.HINTS_AUTO_HIDE, focused())
     }
 
@@ -87,8 +84,8 @@ class ButtonGuideChoiceTest {
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithTag(ChoiceListKeys.LIST).assertExists()
         compose.onNodeWithTag(ChoiceListKeys.option(0)).assertExists()
-        compose.onNodeWithText("Always on").assertExists()
-        compose.onNodeWithText("Off").assertExists()
+        compose.onNodeWithTag(ChoiceListKeys.option(1)).assertExists()
+        compose.onNodeWithTag(ChoiceListKeys.option(2)).assertExists()
         compose.onNodeWithTag(ChoiceListKeys.option(3)).assertDoesNotExist()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -104,5 +101,19 @@ class ButtonGuideChoiceTest {
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(ButtonGuide.AUTO_HIDE, shell.settings.state.value.buttonGuide)
+    }
+
+    /** Left / Right change a choice's value without opening its list, and stop at its ends (user, 2026-12-29). */
+    @Test
+    fun leftAndRightStepThroughTheChoices() {
+        goToTheRow()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals(ButtonGuide.OFF, shell.settings.state.value.buttonGuide)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals(ButtonGuide.OFF, shell.settings.state.value.buttonGuide)
+        repeat(3) { press(KeyEvent.KEYCODE_DPAD_LEFT) }
+        assertEquals(ButtonGuide.ALWAYS, shell.settings.state.value.buttonGuide)
+        compose.onNodeWithTag(ChoiceListKeys.LIST).assertDoesNotExist()
+        assertEquals("the focus stays on the row", SettingsKeys.HINTS_AUTO_HIDE, focused())
     }
 }

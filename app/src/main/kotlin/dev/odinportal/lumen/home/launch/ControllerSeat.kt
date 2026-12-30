@@ -3,6 +3,8 @@ package dev.odinportal.lumen.home.launch
 import android.content.SharedPreferences
 import dev.odinportal.lumen.privileged.PrivilegedGateway
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -176,11 +178,28 @@ class ControllerSeat(
 
     companion object {
         const val PREFS = "controller_seat"
-        private const val KEY = "enabled"
+        internal const val KEY = "enabled"
         private const val KEY_BUILT_IN_ALONE = "built_in_alone"
         private const val KEY_SWAPS = "swap_ab:"
 
         /** The program looks for a move four times a second. */
         private const val MOVE_MS = 700L
+    }
+}
+
+/** LumenDo: Settings' switch for [ControllerSeat]; the games opened from then on follow it. */
+class ControllerPlayers(private val prefs: SharedPreferences) {
+    private val state = MutableStateFlow(false)
+
+    /** Read again each time Settings shows: the menu in a game has the same switch. */
+    val enabled: StateFlow<Boolean> = state
+
+    fun refresh() {
+        state.value = prefs.getBoolean(ControllerSeat.KEY, false)
+    }
+
+    fun setEnabled(on: Boolean) {
+        prefs.edit().putBoolean(ControllerSeat.KEY, on).apply()
+        state.value = on
     }
 }

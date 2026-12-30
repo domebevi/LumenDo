@@ -5,25 +5,20 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import dev.odinportal.lumen.core.settings.HomeBackground
+import dev.odinportal.lumen.core.settings.Look
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
 /**
- * One person on this device (Selene's Profile): a name, a theme (its accent is their colour), their favourites and the home
+ * One person on this device (Selene's Profile): a name, a look (its accent is their colour), their favourites and the home
  * view they like. Play time stays the device's.
  */
 data class Profile(
     val id: String,
     val name: String,
-    val themeId: String,
-    val favourites: Set<String>,
-    val homeMode: HomeMode,
-    /** Their background (`<theme>/<file>`, or one of their own as a `content://` URI), or null for their theme's own. */
-    val wallpaper: String? = null,
-    /** Selene's per-profile Look: the home shows game art, or the background only. */
-    val homeBackground: HomeBackground = HomeBackground.GAME_ART,
+    val look: Look = Look(),
+    val favourites: Set<String> = emptySet(),
     /** Their picture: `avatars/<file>` (built in) or a kept copy's path; null shows their initial. */
     val avatar: String? = null,
     /** Their own collections (kept here while someone else is signed in; the signed-in player's are live). */
@@ -43,10 +38,7 @@ data class ProfileBook(val profiles: List<Profile>, val activeId: String?, val a
             JSONObject()
                 .put("id", p.id)
                 .put("name", p.name)
-                .put("theme", p.themeId)
-                .put("home", p.homeMode.storageId)
-                .put("wallpaper", p.wallpaper.orEmpty())
-                .put("homeBackground", p.homeBackground.name)
+                .putLook(p.look)
                 .put("avatar", p.avatar.orEmpty())
                 .put("favourites", JSONArray(p.favourites.sorted()))
                 .put("collections", GameCollection.toJson(p.collections))
@@ -66,11 +58,8 @@ data class ProfileBook(val profiles: List<Profile>, val activeId: String?, val a
                 Profile(
                     id = o.optString("id").ifEmpty { return@mapNotNull null },
                     name = o.optString("name").ifEmpty { "Player" },
-                    themeId = o.optString("theme").ifEmpty { "selene" },
+                    look = o.look(themeKey = "theme", current = Look()),
                     favourites = if (favourites == null) emptySet() else (0 until favourites.length()).map { favourites.optString(it) }.filter { it.isNotEmpty() }.toSet(),
-                    homeMode = HomeMode.fromStorage(o.optString("home")) ?: HomeMode.SHELF,
-                    wallpaper = o.optString("wallpaper").takeIf { it.isNotEmpty() },
-                    homeBackground = HomeBackground.entries.firstOrNull { it.name == o.optString("homeBackground") } ?: HomeBackground.GAME_ART,
                     avatar = o.optString("avatar").takeIf { it.isNotEmpty() }?.let(::currentBuiltInAvatar),
                     collections = GameCollection.fromJson(o.optJSONArray("collections")),
                     kids = o.optJSONObject("kids")?.let(KidsSettings::fromJson),
@@ -128,7 +117,7 @@ class SharedPrefsProfileStore(context: Context) : ProfileStore {
 }
 
 /**
- * Selene's Profiles, as Lumen keeps them: switching saves the signed-in person's theme, favourites and home view and puts
+ * Selene's Profiles, as Lumen keeps them: switching saves the signed-in person's look, favourites and home view and puts
  * the next person's in place. With no profiles Lumen works as before; the first one is the device's current setup.
  */
 @androidx.compose.runtime.Stable
@@ -145,10 +134,6 @@ class ProfileManager(
 
     /** The signed-in person's kids' profile settings, or null when they aren't a kids' profile. */
     val activeKids: KidsSettings? get() = book.active?.kids
-
-    /** The games the signed-in person sees ([KidsRules.visible]). */
-    fun visibleGames(games: List<dev.odinportal.lumen.core.library.GameEntry>): List<dev.odinportal.lumen.core.library.GameEntry> =
-        KidsRules.visible(games, activeKids)
 
     /**
      * Makes [id] a kids' profile with [kids] (null: an ordinary profile again). The signed-in person becoming one starts
@@ -168,7 +153,7 @@ class ProfileManager(
     }
 
     /**
-     * Someone new being set up (Selene's ProfileSteps): kept here through the name, avatar and look steps and created
+     * Someone new being set up (Selene's ProfileSteps): kept here through the name and avatar steps and created
      * only at the last one ([createFromDraft]); B out of the name step drops it ([dropDraft]).
      */
     var draft by mutableStateOf<Profile?>(null)
@@ -180,48 +165,30 @@ class ProfileManager(
     /** Starts (or renames) the new person being set up; nothing is saved yet. */
     fun startDraft(name: String) {
         val named = name.trim().ifEmpty { "Player ${maxOf(1, book.profiles.size) + 1}" }
-        draft = draft?.copy(name = named) ?: Profile(DRAFT_ID, named, DEFAULT_THEME, emptySet(), deps.preferences.homeMode.value)
+        draft = draft?.copy(name = named) ?: Profile(DRAFT_ID, named)
     }
 
     fun dropDraft() {
         draft = null
     }
 
-    /**
-     * The last step: the new person is saved with their look and signed in. [signedInTheme], [signedInWallpaper] and
-     * [signedInShow] are the signed-in person's own (the settings may still show the new person's preview).
-     */
-    suspend fun createFromDraft(
-        themeId: String,
-        wallpaper: String?,
-        homeBackground: HomeBackground,
-        signedInTheme: String,
-        signedInWallpaper: String?,
-        signedInShow: HomeBackground,
-    ) {
+    /** The last step: the new person is saved with the look on screen (theirs to change in Settings) and signed in. */
+    suspend fun createFromDraft() {
         val pending = draft ?: return
         draft = null
-        val keptLook = pending.copy(themeId = signedInTheme, wallpaper = signedInWallpaper, homeBackground = signedInShow)
-        if (book.profiles.isEmpty()) {
-            val first = snapshot(Profile(ProfileBook.newId(), "Player 1", "selene", emptySet(), HomeMode.SPOTLIGHT))
-                .copy(themeId = signedInTheme, wallpaper = signedInWallpaper, homeBackground = signedInShow)
-            save(ProfileBook(listOf(first), first.id, book.askAtStart))
-        }
-        val profile = pending.copy(id = ProfileBook.newId(), themeId = themeId, wallpaper = wallpaper, homeBackground = homeBackground)
+        ensureFirst()
+        val profile = pending.copy(id = ProfileBook.newId(), look = deps.uiSettings.value.look)
         save(book.copy(profiles = book.profiles + profile))
-        switchTo(profile.id, keptLook)
+        switchTo(profile.id)
     }
 
     /** Who's playing? at start: when more than one person uses this device and asking is on. */
     val askAtStart: Boolean get() = book.profiles.size > 1 && book.askAtStart
 
-    /** The current setup as a profile (its theme, favourites and home view right now). */
+    /** The current setup as a profile (its look, favourites and collections right now). */
     private fun snapshot(base: Profile): Profile = base.copy(
-        themeId = deps.uiSettings.value.themeId,
-        wallpaper = deps.uiSettings.value.wallpaper,
-        homeBackground = deps.uiSettings.value.homeBackground,
+        look = deps.uiSettings.value.look,
         favourites = deps.library.games.value.filter { it.isFavourite }.map { it.id }.toSet(),
-        homeMode = deps.preferences.homeMode.value,
         collections = collections(),
     )
 
@@ -233,25 +200,18 @@ class ProfileManager(
     /** With no profiles yet, the setup as it is becomes the first one ("Player 1"), signed in. */
     fun ensureFirst() {
         if (book.profiles.isNotEmpty()) return
-        val first = snapshot(Profile(ProfileBook.newId(), "Player 1", "selene", emptySet(), HomeMode.SPOTLIGHT))
+        val first = snapshot(Profile(ProfileBook.newId(), "Player 1"))
         save(ProfileBook(listOf(first), first.id, book.askAtStart))
     }
 
     /** Signs [id] in: the signed-in person's setup is kept, the next person's put in place. */
-    suspend fun switchTo(id: String) = switchTo(id, keptLook = null)
-
-    /** [keptLook]: the signed-in person's theme, background and Show when the settings still show a preview. */
-    private suspend fun switchTo(id: String, keptLook: Profile?) {
+    suspend fun switchTo(id: String) {
         val target = book.profiles.firstOrNull { it.id == id } ?: return
         val current = book.active
         val at = deps.processes.now()
         val keepFrom = PlayTime.keepFrom(at, java.time.ZoneId.systemDefault())
         val kept = book.profiles.map {
-            if (current != null && it.id == current.id) {
-                snapshot(it).let { now -> if (keptLook == null) now else now.copy(themeId = keptLook.themeId, wallpaper = keptLook.wallpaper, homeBackground = keptLook.homeBackground) }
-            } else {
-                it
-            }
+            if (it.id == current?.id) snapshot(it) else it
         }.map {
             // a kids' profile's play time counts the sessions started while it is signed in
             when {
@@ -266,9 +226,9 @@ class ProfileManager(
     }
 
     /** A new person (Selene's Add); they sign in at once, starting from no favourites. */
-    suspend fun add(name: String, themeId: String) {
+    suspend fun add(name: String, look: Look = Look()) {
         ensureFirst()
-        val profile = Profile(ProfileBook.newId(), name.trim().ifEmpty { "Player ${book.profiles.size + 1}" }, themeId, emptySet(), deps.preferences.homeMode.value)
+        val profile = Profile(ProfileBook.newId(), name.trim().ifEmpty { "Player ${book.profiles.size + 1}" }, look)
         save(book.copy(profiles = book.profiles + profile))
         switchTo(profile.id)
     }
@@ -292,12 +252,6 @@ class ProfileManager(
     /** Whether any profile shows [avatar] (an added picture stays while someone uses it). */
     fun usesAvatar(avatar: String): Boolean = book.profiles.any { it.avatar == avatar }
 
-    /** Another person's theme and background (the signed-in person's are the current settings, kept at the next switch). */
-    fun setLook(id: String, themeId: String, wallpaper: String?, homeBackground: HomeBackground) {
-        val profile = book.profiles.firstOrNull { it.id == id } ?: return
-        save(book.copy(profiles = book.profiles.map { if (it.id == id) profile.copy(themeId = themeId, wallpaper = wallpaper, homeBackground = homeBackground) else it }))
-    }
-
     /** Removes a person; removing the signed-in one signs the first other person in. */
     suspend fun remove(id: String) {
         val rest = book.profiles.filter { it.id != id }
@@ -312,6 +266,5 @@ class ProfileManager(
     companion object {
         /** The id the profile steps use for someone not created yet. */
         const val DRAFT_ID = "draft"
-        private const val DEFAULT_THEME = "selene"
     }
 }

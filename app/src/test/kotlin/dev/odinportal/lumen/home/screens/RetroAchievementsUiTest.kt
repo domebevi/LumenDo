@@ -284,10 +284,10 @@ class RetroAchievementsUiTest {
     }
 
     @Test
-    fun theAccountRowIsInConnectionsNextToSteam() {
-        // LumenDo: one row per account since 2026-12-17
+    fun theAccountSitsInConnectionsNextToSteam() {
         val row = ConnectionKeys.row(ConnectionKeys.RETROACHIEVEMENTS)
-        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(row))
-        assertEquals(settingsSectionOf(ConnectionKeys.row(ConnectionKeys.STEAM)), settingsSectionOf(row))
+        assertEquals(SettingsGroup.CONNECTIONS, settingsGroupOf(row))
+        assertEquals("Accounts", settingsSectionOf(row))
+        assertEquals("Accounts", settingsSectionOf(ConnectionKeys.row(ConnectionKeys.STEAM)))
     }
 }

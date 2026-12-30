@@ -34,7 +34,6 @@ import dev.odinportal.lumen.home.shell.ArtworkKeys
 import dev.odinportal.lumen.home.shell.FolderPicker
 import dev.odinportal.lumen.home.shell.HomeAliasControl
 import dev.odinportal.lumen.home.display.RefreshPolicy
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.IdleController
 import dev.odinportal.lumen.home.shell.LibraryActions
 import dev.odinportal.lumen.home.shell.MediaStorage
@@ -305,7 +304,6 @@ class FakePrivilegedGateway : PrivilegedGateway {
 class FakeShellPreferences(swap: Boolean = false, onboardingDone: Boolean = true) : ShellPreferences {
     private val swapState = MutableStateFlow(swap)
     private val onboardingState = MutableStateFlow(onboardingDone)
-    val mode = MutableStateFlow(HomeMode.SHELF)
     val sounds = MutableStateFlow(true)
     val volume = MutableStateFlow(100)
     val trailerAudio = MutableStateFlow(false)
@@ -313,7 +311,6 @@ class FakeShellPreferences(swap: Boolean = false, onboardingDone: Boolean = true
     val songsAlone = MutableStateFlow(false)
     val music = MutableStateFlow(50)
     val ambient = MutableStateFlow(true)
-    val order = MutableStateFlow(dev.odinportal.lumen.home.shell.SpotlightOrder.LAST_PLAYED)
     val saver = MutableStateFlow(dev.odinportal.lumen.home.shell.BatterySaver.OFF)
     val collection = MutableStateFlow(dev.odinportal.lumen.home.shell.CollectionOrder.NAME)
     override val collectionOrder: StateFlow<dev.odinportal.lumen.home.shell.CollectionOrder> = collection
@@ -323,7 +320,6 @@ class FakeShellPreferences(swap: Boolean = false, onboardingDone: Boolean = true
     val refresh = MutableStateFlow(RefreshPolicy.DYNAMIC)
     override val swapConfirmBack: StateFlow<Boolean> = swapState
     override val onboardingDone: StateFlow<Boolean> = onboardingState
-    override val homeMode: StateFlow<HomeMode> = mode
     override val interfaceSounds: StateFlow<Boolean> = sounds
     override val soundVolume: StateFlow<Int> = volume
     override val trailerSound: StateFlow<Boolean> = trailerAudio
@@ -335,13 +331,8 @@ class FakeShellPreferences(swap: Boolean = false, onboardingDone: Boolean = true
     override val songsWithoutTrailers: StateFlow<Boolean> = songsAlone
     override val musicVolume: StateFlow<Int> = music
     override val backgroundMusic: StateFlow<Boolean> = ambient
-    override val spotlightOrder: StateFlow<dev.odinportal.lumen.home.shell.SpotlightOrder> = order
     override val batterySaver: StateFlow<dev.odinportal.lumen.home.shell.BatterySaver> = saver
     override val refreshPolicy: StateFlow<RefreshPolicy> = refresh
-    val cards = MutableStateFlow<List<String>>(emptyList())
-    val pins = MutableStateFlow<List<String>>(emptyList())
-    override val cardOrder: StateFlow<List<String>> = cards
-    override val gamePins: StateFlow<List<String>> = pins
     val offHome = MutableStateFlow<List<String>>(emptyList())
     override val offHomeGames: StateFlow<List<String>> = offHome
     val tabs = MutableStateFlow<List<String>>(emptyList())
@@ -357,22 +348,11 @@ class FakeShellPreferences(swap: Boolean = false, onboardingDone: Boolean = true
     override fun setPinnedApps(ids: List<String>) {
         pinned.value = ids.toList()
     }
-    override fun setCardOrder(keys: List<String>) {
-        cards.value = keys.toList()
-    }
-    override fun setGamePins(ids: List<String>) {
-        pins.value = ids.toList()
-    }
     override fun setSwapConfirmBack(enabled: Boolean) {
         swapState.value = enabled
     }
     override fun setOnboardingDone() {
         onboardingState.value = true
-    }
-    override var otherHomeMode: HomeMode = HomeMode.SHELF
-    override fun setHomeMode(mode: HomeMode) {
-        this.mode.value = mode
-        if (mode != HomeMode.SPOTLIGHT) otherHomeMode = mode
     }
     override fun setInterfaceSounds(enabled: Boolean) {
         sounds.value = enabled
@@ -401,39 +381,21 @@ class FakeShellPreferences(swap: Boolean = false, onboardingDone: Boolean = true
     override fun setBackgroundMusic(enabled: Boolean) {
         ambient.value = enabled
     }
-    override fun setSpotlightOrder(order: dev.odinportal.lumen.home.shell.SpotlightOrder) {
-        this.order.value = order
-    }
     override fun setBatterySaver(saver: dev.odinportal.lumen.home.shell.BatterySaver) {
         this.saver.value = saver
     }
     override fun setRefreshPolicy(policy: RefreshPolicy) {
         refresh.value = policy
     }
-    val startTab = MutableStateFlow(dev.odinportal.lumen.home.shell.ShellPreferenceDefaults.HOME_START_TAB)
     val lastTab = MutableStateFlow(dev.odinportal.lumen.home.shell.ShellPreferenceDefaults.HOME_START_TAB)
-    val startFilter = MutableStateFlow(dev.odinportal.lumen.home.shell.ShellPreferenceDefaults.HOME_START_FILTER)
-    val intro = MutableStateFlow(dev.odinportal.lumen.home.shell.ShellPreferenceDefaults.START_UP_ANIMATION)
-    override val homeStartTab: StateFlow<String> = startTab
     override val lastHomeTab: StateFlow<String> = lastTab
-    override val homeStartFilter: StateFlow<String> = startFilter
-    override val startUpAnimation: StateFlow<Boolean> = intro
     val cover = MutableStateFlow(true)
     override val loadingScreen: StateFlow<Boolean> = cover
     override fun setLoadingScreen(enabled: Boolean) {
         cover.value = enabled
     }
-    override fun setHomeStartTab(tab: String) {
-        startTab.value = tab
-    }
     override fun setLastHomeTab(tab: String) {
         lastTab.value = tab
-    }
-    override fun setHomeStartFilter(filter: String) {
-        startFilter.value = filter
-    }
-    override fun setStartUpAnimation(enabled: Boolean) {
-        intro.value = enabled
     }
 }
 

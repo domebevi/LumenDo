@@ -26,6 +26,7 @@ downloads altogether, in Settings > Art and Downloads.
 | Your Steam Family's shared games (only with a Steam sign-in) | Steam (`api.steampowered.com`) | Your Steam sign-in, to list the games your Steam Family shares with you, so one you installed in GameNative shows in Lumen; kept in memory only |
 | ROM achievements (only if you sign in) | RetroAchievements (`retroachievements.org`, badges from `media.retroachievements.org`) | Your RetroAchievements username and Web API key, and the RetroAchievements ids of the games you open. Your ROM files never leave the device: Lumen hashes them on the device |
 | RetroAchievements login for your emulators (LumenDo, only if you type your password in Settings > Connections > RetroAchievements) | RetroAchievements (`retroachievements.org`) | Your username and password, once, in exchange for the token emulators sign in with. The password is not kept |
+| Your saves (LumenDo, only with Google Drive connected and chosen in Settings > Connections > Sync saves with, for the platforms you turn it on for) | Your own Google Drive (`www.googleapis.com`), signed in through Google Play services | One zip per game, named after it, in a `LumenDo` folder you can see. LumenDo can only reach the files it made itself, and asks Google for your account's address to show it |
 | Update check (can be turned off in Settings > Notifications) | GitHub (`api.github.com`, LumenDo's own releases) | Nothing about you |
 
 ## On your device only
@@ -52,9 +53,11 @@ downloads altogether, in Settings > Art and Downloads.
   is kept as its package name, on the device and in your backups.
 - **Folders you pick** (LumenDo: the Roms and Saves folders, and a games or saves folder chosen for a platform) are
   kept as Android folder permissions on the device.
-- **Saves with RomM** (LumenDo, off until you turn it on for a platform in Settings > Platforms): when a game of that
-  platform closes, the files in its saves folder that changed while it ran go to your own RomM server as one zip
-  (`lumendo-saves.zip`); before it starts, newer ones from the server come back. What a download would replace is
+- **Your Google account's address** (LumenDo), with Google Drive connected: kept to show whose Drive it is. The sign-in
+  itself is held by Google Play services, not LumenDo. Disconnect removes both; the saves on your Drive stay.
+- **Saves with RomM or Google Drive** (LumenDo, off until you turn it on for a platform in Settings > Platforms): when a game of that
+  platform closes, the files in its saves folder that changed while it ran go to your own RomM server or Google Drive as one zip
+  (`lumendo-saves.zip` on RomM); before it starts, newer ones from the server come back. What a download would replace is
   zipped first into LumenDo's own storage (`save_backups`, the last 10 per game). Which files belong to which game is
   kept on the device (`save-sync.json`).
 - **Platform logos** (LumenDo, Settings > Platforms): a picture you pick, or the logo your RomM server lists for the
@@ -65,7 +68,7 @@ downloads altogether, in Settings > Art and Downloads.
   your play history (each session's game, app, start and end time). Restoring adds the sessions the device doesn't
   have and never removes any. Lumen is left out of Android's cloud backup; a device-to-device transfer can copy its data, but never your keys or sign-ins.
 - **Report a problem** (Settings > System) builds a short text report only when you choose it and puts it on the
-  clipboard; nothing is sent. It holds Lumen's version, the device model, Android version and screen, the theme and
+  clipboard; nothing is sent. It holds Lumen's version, the device model, Android version and screen, the colours and
   changed settings, how many games each source has, which sign-ins and permissions are on (yes/no), and Lumen's recent
   warnings and last crash. No names, accounts, keys, IDs, addresses, file paths or game titles.
 

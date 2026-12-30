@@ -22,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import dev.odinportal.lumen.home.shell.reportProblem
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
@@ -48,8 +49,8 @@ class ProblemReportTest {
     )
 
     private fun state() = ProblemReportState(
-        settings = UiSettings(themeId = "midnight", oledBlack = true, wallpaper = "content://com.android.externalstorage.documents/tree/primary%3Amatth"),
-        changedSettings = setOf("oled_black", "swap_ab"),
+        settings = UiSettings(look = dev.odinportal.lumen.core.settings.Look(picture = "content://com.android.externalstorage.documents/tree/primary%3Amatth")),
+        changedSettings = setOf("high_contrast", "swap_ab"),
         games = listOf(
             game("a", "Hollow Knight Silksong", GameSource.GAMENATIVE),
             game("b", "Elden Ring", GameSource.GAMENATIVE),
@@ -106,16 +107,16 @@ class ProblemReportTest {
     fun `the report says what helps`() {
         val report = ProblemReport.build(env, state(), log, crash)
         listOf(
-            "Lumen: 1.2.0-dev (12), debug, dev.odinportal.lumen.home.dev",
+            "LumenDo: 1.2.0-dev (12), debug, dev.odinportal.lumen.home.dev",
             "Device: AYN Odin3",
             "Android: 15 (SDK 35), Odin3Portal_V1.0.0.256",
             "Fingerprint: AYN/odin3/odin3:15/AQ3A/256:user/release-keys",
             "Screen: 1920x1080, 320 dpi",
-            "Theme: midnight, background: own",
-            "Changed settings: oled_black, swap_ab",
+            "Look: accent ICE, base BLACK, background GAME_ART, picture own",
+            "Changed settings: high_contrast, swap_ab",
             "Games: Android 0, GameNative 2, Moonlight 0, DroidDeck 0, ROMs 1; hidden 1",
             "Steam yes", "RetroAchievements yes", "Steam Web API key yes", "SteamGridDB key yes", "own art server yes", "GameNative alerts no",
-            "Shizuku failed", "loading screen service yes", "usage access no", "Lumen is home yes",
+            "Shizuku failed", "loading screen service yes", "usage access no", "LumenDo is home yes",
             "time=2024-12-05T12:00:00Z thread=main",
             "java.lang.IllegalStateException",
             "E LumenCover: launch cover: the game did not start",
@@ -137,10 +138,10 @@ class ProblemReportTest {
         try {
             val shell = FakeShell(games = listOf(fakeGame(1), fakeGame(2, GameSource.MOONLIGHT)), scope = scope)
             val controller = ShellController(shell.deps, startWithOnboarding = false)
-            controller.reportProblem(setOf("oled_black"))
+            controller.reportProblem(setOf("high_contrast"))
             val copied = shell.systemActions.clipboard.single()
             assertTrue(copied.startsWith("LumenDo problem report"))
-            assertTrue(copied.contains("Changed settings: oled_black"))
+            assertTrue(copied.contains("Changed settings: high_contrast"))
             assertTrue(copied.contains("Android 1, GameNative 0, Moonlight 1"))
             assertFalse(copied.contains("Game 1"))
             val dialog = controller.dialog!!

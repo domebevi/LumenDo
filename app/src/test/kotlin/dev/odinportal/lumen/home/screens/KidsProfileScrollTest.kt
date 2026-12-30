@@ -1,14 +1,5 @@
 package dev.odinportal.lumen.home.screens
 
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.onRoot
-import dev.odinportal.lumen.home.shell.NoticeKind
-import dev.odinportal.lumen.home.ui.NOTICE_TAG
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import android.app.Application
 import android.view.KeyEvent
 import androidx.compose.ui.test.assertIsFocused
@@ -18,7 +9,6 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.KidsSettings
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.MemoryPinStore
@@ -59,8 +49,8 @@ class KidsProfileScrollTest {
             write(
                 ProfileBook(
                     listOf(
-                        Profile("parent", "Parent", "selene", emptySet(), HomeMode.SPOTLIGHT),
-                        Profile("kid", "Kid", "selene", emptySet(), HomeMode.SPOTLIGHT, kids = KidsSettings()),
+                        Profile("parent", "Parent"),
+                        Profile("kid", "Kid", kids = KidsSettings()),
                     ),
                     activeId = "parent",
                     askAtStart = false,

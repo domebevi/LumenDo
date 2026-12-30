@@ -33,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import dev.odinportal.lumen.home.shell.signOutOfSteam
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w832dp-h468dp-land-xhdpi")
@@ -87,21 +88,11 @@ class SteamAccountUiTest {
         compose.waitForIdle()
     }
 
-    private fun openSettingsRow(key: String) {
+    @Test
+    fun signingInOpensTheQrScreen() {
+        start()
         compose.runOnUiThread { controller.navigate(Destination.Settings) }
         compose.waitForIdle()
-        compose.showSettingsRow(key)
-        compose.onNodeWithTag(key).assertExists()
-    }
-
-    @Test
-    fun signedOutSettingsOfferSignInAndOpenTheQrScreen() {
-        start()
-        openSettingsRow(SettingsKeys.STEAM_ACCOUNT)
-        compose.onNodeWithText("Sign in with Steam").assertExists()
-        compose.onNodeWithText("Not signed in").assertExists()
-        compose.onNodeWithTag(SettingsKeys.STEAM_SIGN_OUT).assertDoesNotExist()
-
         compose.runOnUiThread { controller.navigate(Destination.SteamSignIn) }
         compose.waitForIdle()
 
@@ -134,28 +125,26 @@ class SteamAccountUiTest {
     }
 
     @Test
-    fun signedInSettingsNameTheAccountAndSignOut() {
+    fun connectionsNamesTheAccountAndSigningOutForgetsIt() {
         start(steam = FakeSteamAccount(SteamAccountState.SignedIn("gaben", "76561198000000001", gameCount = 523)))
-        openSettingsRow(SettingsKeys.STEAM_SIGN_OUT)
-        // a row's caption shows while it is focused
-        compose.focusSettingsRow(SettingsKeys.STEAM_ACCOUNT)
+        compose.runOnUiThread { controller.navigate(Destination.Settings) }
+        compose.waitForIdle()
+        compose.showSettingsRow(ConnectionKeys.row(ConnectionKeys.STEAM))
         compose.onNodeWithText("gaben").assertExists()
-        compose.onNodeWithText("523 games. A reloads them.").assertExists()
 
         compose.runOnUiThread { controller.signOutOfSteam() }
         compose.waitForIdle()
 
         assertEquals(1, shell.steam.signOuts)
-        compose.onNodeWithText("Sign in with Steam").assertExists()
+        compose.onNodeWithText("gaben").assertDoesNotExist()
     }
 
     private fun twoProfiles() = dev.odinportal.lumen.home.shell.MemoryProfileStore().apply {
-        val mode = dev.odinportal.lumen.home.shell.HomeMode.SPOTLIGHT
         write(
             dev.odinportal.lumen.home.shell.ProfileBook(
                 listOf(
-                    dev.odinportal.lumen.home.shell.Profile("p1", "Ana", "selene", emptySet(), mode),
-                    dev.odinportal.lumen.home.shell.Profile("p2", "Ben", "selene", emptySet(), mode),
+                    dev.odinportal.lumen.home.shell.Profile("p1", "Ana"),
+                    dev.odinportal.lumen.home.shell.Profile("p2", "Ben"),
                 ),
                 activeId = "p1",
             ),
@@ -167,9 +156,6 @@ class SteamAccountUiTest {
     fun aProfileOnTheSharedAccountCanSignInToItsOwn() {
         start(steam = FakeSteamAccount(SteamAccountState.SignedIn("family", "1", 3)), profiles = twoProfiles())
         assertEquals("p1", shell.steam.profilesUsed.last())
-        openSettingsRow(SettingsKeys.STEAM_PROFILE_ACCOUNT)
-        compose.onNodeWithText("Steam account for Ana").assertExists()
-
         compose.runOnUiThread { controller.navigate(Destination.SteamProfileSignIn) }
         compose.waitForIdle()
         assertEquals(1, shell.steam.profileQrStarts)
@@ -182,15 +168,6 @@ class SteamAccountUiTest {
         compose.runOnUiThread { scope.launch { controller.profiles.remove("p1") } }
         compose.waitForIdle()
         assertEquals(listOf("p1"), shell.steam.profilesForgotten)
-    }
-
-    @Test
-    fun aProfilesOwnAccountHasNoSecondSignInAndSignsOutToTheSharedOne() {
-        start(steam = FakeSteamAccount(SteamAccountState.SignedIn("kid", "2", 1, ownProfile = true)), profiles = twoProfiles())
-        openSettingsRow(SettingsKeys.STEAM_SIGN_OUT)
-        compose.onNodeWithTag(SettingsKeys.STEAM_PROFILE_ACCOUNT).assertDoesNotExist()
-        compose.focusSettingsRow(SettingsKeys.STEAM_SIGN_OUT)
-        compose.onNodeWithText(STEAM_PROFILE_SIGN_OUT_ABOUT).assertExists()
     }
 
     @Test
@@ -239,9 +216,7 @@ class SteamAccountUiTest {
     fun emptyGameNativeTabShowsTheSteamCodeAndOffersTheSyncFolder() {
         start(games = listOf(fakeGame(1)))
         shell.folderPicker.result = "content://tree/gamenative"
-        // tabs: GameNative, All, Android
-        press(InputAction.PREV_TAB)
-
+        // tabs: GameNative (the home opens on it), All, Android
         compose.onNodeWithText("Add your Steam games").assertExists()
         assertEquals(1, shell.steam.qrStarts)
         compose.onNodeWithTag(HomeKeys.EMPTY_ACTION).assertIsFocused()
@@ -258,34 +233,6 @@ class SteamAccountUiTest {
         compose.waitForIdle()
 
         assertEquals(listOf(false), shell.steam.syncs)
-    }
-
-    @Test
-    fun steamAboutTextNamesTheStateAndErrors() {
-        assertEquals(STEAM_ABOUT, steamAccountAbout(SteamAccountState.SignedOut()))
-        assertEquals("Sign in again.", steamAccountAbout(SteamAccountState.SignedOut("Sign in again.")))
-        assertEquals(
-            "Steam didn't send your games: HTTP 401 (eresult 8) A tries again.",
-            steamAccountAbout(SteamAccountState.SignedIn(null, "1", 3, syncError = "Steam didn't send your games: HTTP 401 (eresult 8)")),
-        )
-        assertEquals("Loading your games…", steamAccountAbout(SteamAccountState.SignedIn(null, "1", null, syncing = true)))
-    }
-
-    /** GitHub #7: family games come only with the QR sign-in, and only once installed; Settings says which. */
-    @Test
-    fun theSteamFamilyRowSaysWhyFamilyGamesAreMissing() {
-        val shared = SteamAccountState.SignedIn("gaben", "1", 3, familyGames = 12)
-        val failed = SteamAccountState.SignedIn("gaben", "1", 3, familyError = dev.odinportal.lumen.core.steam.SteamAccountManager.FAMILY_SIGN_IN_AGAIN)
-        assertTrue(showsSteamFamily(shared))
-        assertTrue(showsSteamFamily(failed))
-        assertEquals("no family, no row", false, showsSteamFamily(SteamAccountState.SignedIn("gaben", "1", 3)))
-        assertEquals(false, showsSteamFamily(null))
-        assertEquals(STEAM_FAMILY_ABOUT, steamFamilyAbout(shared))
-        assertEquals(dev.odinportal.lumen.core.steam.SteamAccountManager.FAMILY_SIGN_IN_AGAIN, steamFamilyAbout(failed))
-
-        start(steam = FakeSteamAccount(shared))
-        openSettingsRow(SettingsKeys.STEAM_FAMILY)
-        compose.onNodeWithText("12 games").assertExists()
     }
 
     @Test

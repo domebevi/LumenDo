@@ -73,6 +73,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import dev.odinportal.lumen.home.theme.LumenShapes
+import dev.odinportal.lumen.home.shell.addAppAsGame
+import dev.odinportal.lumen.home.shell.pinAppToHome
+import dev.odinportal.lumen.home.shell.unpinAppFromHome
 
 /**
  * Every app on the device, from the menu's Apps, as a console's All apps page (user, 2026-12-05), with no header (user, 2026-12-07):
@@ -427,7 +430,6 @@ private const val SEARCH_WIDTH = 520f
 private const val HEADER_TOP = 46f
 /** Between rows: room for the focused tile's name under it. */
 private const val ROW_GAP = 18f // the same as GAP
-private const val NAME_GAP = 12f
 /** Room inside the clipped window for the focused tile's growth, ring and glow. */
 private const val GRID_PAD = 36f
 private const val TILE = 290f

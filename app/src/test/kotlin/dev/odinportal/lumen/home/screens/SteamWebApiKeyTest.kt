@@ -4,14 +4,7 @@ import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.view.KeyEvent
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -27,6 +20,7 @@ import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.shell.setSteamWebApiKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,12 +29,12 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import dev.odinportal.lumen.home.shell.currentBackup
 
 /** The Steam Web API key: its row under the Steam account in Settings > Games, and its entry page, by controller and touch. */
 @RunWith(RobolectricTestRunner::class)
@@ -80,67 +74,6 @@ class SteamWebApiKeyTest {
         compose.waitForIdle()
     }
 
-    private fun focusedTag(): String? = compose.onAllNodes(isFocused()).fetchSemanticsNodes()
-        .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.TestTag) }
-
-    @Test
-    fun theRowSitsUnderTheSteamAccountAndTheDpadOpensIt() {
-        start()
-        repeat(12) { if (focusedTag() != SettingsGroup.ACCOUNTS.key) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        assertEquals(SettingsGroup.ACCOUNTS.key, focusedTag())
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertEquals(SettingsKeys.STEAM_ACCOUNT, focusedTag())
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        assertEquals(SettingsKeys.STEAM_WEB_API_KEY, focusedTag())
-        compose.onNodeWithText("Steam Web API key").assertExists()
-        compose.onNode(hasText("Not set") and hasAnyAncestor(hasTestTag(SettingsKeys.STEAM_WEB_API_KEY))).assertExists()
-        compose.onNodeWithTag(SettingsKeys.STEAM_WEB_API_KEY_REMOVE).assertDoesNotExist()
-
-        press(KeyEvent.KEYCODE_BUTTON_A)
-
-        assertEquals(Destination.SteamWebApiKey, controller.navigator.current.destination)
-        compose.onNodeWithTag(SteamWebApiKeyKeys.OPEN).assertIsFocused()
-        press(KeyEvent.KEYCODE_BUTTON_B)
-        assertEquals(Destination.Settings, controller.navigator.current.destination)
-        assertEquals("back on the key row, not the account row", SettingsKeys.STEAM_WEB_API_KEY, focusedTag())
-    }
-
-    @Test
-    fun aSignInSteamNoLongerRenewsAsksToSignInAgainAndAOpensTheQrCode() {
-        start(FakeSteamAccount(SteamAccountState.SignedIn("gaben", "76561198000000001", gameCount = 3, signInAgain = true)))
-        repeat(12) { if (focusedTag() != SettingsGroup.ACCOUNTS.key) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertEquals(SettingsKeys.STEAM_ACCOUNT, focusedTag())
-        compose.onNode(hasText("Sign in again") and hasAnyAncestor(hasTestTag(SettingsKeys.STEAM_ACCOUNT))).assertExists()
-        compose.onNodeWithText(dev.odinportal.lumen.core.steam.SteamPlayerErrors.SIGN_IN_AGAIN).assertExists()
-
-        press(KeyEvent.KEYCODE_BUTTON_A)
-
-        assertEquals(Destination.SteamSignIn, controller.navigator.current.destination)
-        assertTrue("not a reload of the games", shell.steam.syncs.isEmpty())
-    }
-
-    @Test
-    fun aSignInRunningOutSaysByWhen() {
-        val at = java.time.LocalDate.of(2027, 6, 3).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        start(FakeSteamAccount(SteamAccountState.SignedIn("gaben", "76561198000000001", gameCount = 3, signInByMillis = at)))
-        compose.showSettingsRow(SettingsKeys.STEAM_ACCOUNT)
-        // a row's caption shows while it is focused
-        compose.focusSettingsRow(SettingsKeys.STEAM_ACCOUNT)
-
-        val text = "Sign in to Steam again by 3 June 2027 to keep achievements up to date."
-        compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(SettingsKeys.STEAM_ACCOUNT))).assertExists()
-        assertEquals("said once as a notice too, briefly", "Sign in by 3 Jun", controller.notice?.body)
-        compose.onNode(hasText("gaben") and hasAnyAncestor(hasTestTag(SettingsKeys.STEAM_ACCOUNT))).assertExists()
-    }
-
-    @Test
-    fun withoutASteamSignInThereIsNoKeyRow() {
-        start(FakeSteamAccount())
-        compose.showSettingsRow(SettingsKeys.STEAM_ACCOUNT)
-        compose.onNodeWithTag(SettingsKeys.STEAM_WEB_API_KEY).assertDoesNotExist()
-    }
-
     @Test
     fun theEntryPageOpensSteamsKeyPageAndPasteSavesTheKey() {
         start()
@@ -164,16 +97,12 @@ class SteamWebApiKeyTest {
 
         assertEquals(key, shell.steam.storedWebApiKey)
         assertEquals(Destination.Settings, controller.navigator.current.destination)
-        compose.showSettingsRow(SettingsKeys.STEAM_WEB_API_KEY)
-        compose.onNode(hasText("Set") and hasAnyAncestor(hasTestTag(SettingsKeys.STEAM_WEB_API_KEY))).assertExists()
-        compose.onNodeWithTag(SettingsKeys.STEAM_WEB_API_KEY_REMOVE).assertExists()
     }
 
     @Test
     fun aMalformedKeyIsRefusedByTouch() {
         start()
-        compose.showSettingsRow(SettingsKeys.STEAM_WEB_API_KEY)
-        compose.onNodeWithTag(SettingsKeys.STEAM_WEB_API_KEY).performClick()
+        compose.runOnUiThread { controller.navigate(Destination.SteamWebApiKey) }
         compose.waitForIdle()
         assertEquals(Destination.SteamWebApiKey, controller.navigator.current.destination)
 
@@ -201,14 +130,11 @@ class SteamWebApiKeyTest {
         val steam = FakeSteamAccount(SteamAccountState.SignedIn("gaben", "76561198000000001", gameCount = 3))
         start(steam)
         compose.runOnUiThread { kotlinx.coroutines.runBlocking { steam.setWebApiKey(key) } }
-        compose.waitForIdle()
-        compose.showSettingsRow(SettingsKeys.STEAM_WEB_API_KEY_REMOVE)
-        compose.onNodeWithTag(SettingsKeys.STEAM_WEB_API_KEY_REMOVE).performClick()
+        compose.runOnUiThread { controller.setSteamWebApiKey(null) }
         compose.waitForIdle()
 
         assertNull(steam.storedWebApiKey)
         assertEquals(CredentialState.ABSENT, steam.webApiKey.value)
-        compose.onNodeWithTag(SettingsKeys.STEAM_WEB_API_KEY_REMOVE).assertDoesNotExist()
     }
 
     @Test

@@ -135,9 +135,13 @@ class DriveSavesTest {
         drive.refusal = DriveHttp.Response(403, """{"error":{"code":403,"errors":[{"reason":"accessNotConfigured"}]}}""".toByteArray())
         val off = assertThrows(DriveException::class.java) { runBlocking { saves.latest("ps2/A") } }
         assertTrue(off.message!!.contains("API is off"))
+        assertEquals(off.message, saves.problem.value)
         drive.refusal = DriveHttp.Response(500, "oops".toByteArray())
         val down = assertThrows(DriveException::class.java) { runBlocking { saves.send("ps2/A", byteArrayOf(1)) } }
         assertTrue(down.message!!.contains("500"))
+        drive.refusal = null
+        runBlocking { saves.latest("ps2/A") }
+        assertNull(saves.problem.value)
     }
 
     @Test

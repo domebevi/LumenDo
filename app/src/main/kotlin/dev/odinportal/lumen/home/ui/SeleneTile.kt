@@ -41,11 +41,9 @@ fun SeleneTile(
     shiftSu: () -> Float = { 0f },
     /** A fixed ring colour instead of the theme's focus colour (each profile glows in its own theme's accent). */
     ringColor: androidx.compose.ui.graphics.Color? = null,
-    /** Keep [radiusSu] as given (Spotlight's cards); every other tile goes sharp unless it is a circle. */
-    keepRound: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val cornerSu = LumenShapes.tileRadiusSu(radiusSu, widthSu, heightSu, keepRound)
+    val cornerSu = LumenShapes.tileRadiusSu(radiusSu, widthSu, heightSu)
     val sharp = cornerSu < radiusSu
     val colors = Lumen.colors
     val scale = Lumen.scale

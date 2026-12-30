@@ -4,12 +4,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.animateFloatAsState
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -29,8 +25,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -64,7 +60,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -72,8 +67,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -89,13 +82,6 @@ import dev.odinportal.lumen.home.theme.su
 /** A category on the settings' first page, with its icon. */
 @Immutable
 data class SettingsPaneGroup(val key: String, val label: String, val icon: LumenIcon)
-
-/**
- * The shade over the theme's wallpaper behind every settings page (Settings, its search, About, Hidden games...). Selene
- * draws its settings over a 0.98 shade (`OverlayShade`), a black page; the user decided Settings shows the wallpaper
- * (DECISIONS.md D-3), so this is light: the backdrop's own veil (0.45 to 0.72) and the rows' glass keep the words clear.
- */
-const val SETTINGS_SCRIM = 0.55f
 
 /** Selene's `Ui.Rise(row, 40 + i * 40, 12, 260)` for the groups as the screen opens. */
 private const val GROUP_RISE_DELAY = 40
@@ -132,17 +118,15 @@ private fun Modifier.rise(clock: Animatable<Float, AnimationVector1D>, endMs: Fl
  * The group column's height: what stays (the title's and the group names' lines) and what shrinks on a short screen (the
  * top margin, the rows' padding and the gaps), so the last group stays clear of the hints. The column scrolls past that.
  */
-private const val SIDE_SU = 120f
-private const val SIDE_NARROW_SU = 48f
-private const val GROUP_COLUMN_SU = 400f
-private const val GROUP_COLUMN_NARROW_SU = 300f
+private const val SIDE_SU = 72f
+private const val SIDE_NARROW_SU = 28f
 private const val GROUP_COLUMN_FIXED_SU = 422f
 private const val GROUP_COLUMN_GAPS_SU = 440f
 
 /**
- * Selene's settings (`SettingsScreen`): a 400-wide column of groups on the left, the chosen group's rows on the right under
- * its name. [inRows] says where the focus is: the chosen group is filled while the focus is on the groups, and dimmed to a
- * soft ink while it is in the rows. [rightContent], when given, takes the right pane's place (an empty group's look).
+ * Settings (user, 2026-12-29): the groups always on the left, the chosen one's rows on the right under its name, or under
+ * [rowsParent] and the page's name. [inRows] says where the focus is: the chosen group is outlined while the focus is on
+ * the groups, and keeps a soft fill while it is in the rows.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -158,7 +142,7 @@ fun SettingsPanes(
     items: List<SettingsItem>,
     listState: LazyListState,
     modifier: Modifier = Modifier,
-    rightContent: (@Composable () -> Unit)? = null,
+    rowsParent: String? = null,
     /** Bumped each time a group is chosen by moving to it: its rows rise in, one after another. */
     rowsGeneration: Int = 0,
     /** A choice's list, open over its value. */
@@ -182,140 +166,110 @@ fun SettingsPanes(
     }
     val rowsEnd = (minOf(items.size, ROW_RISE_MAX_INDEX) * ROW_RISE_STEP + ROW_RISE_MILLIS).toFloat()
     val rowsClock = remember { Animatable(Float.MAX_VALUE) }
-    LaunchedEffect(rowsGeneration, inRows) {
-        if (rowsGeneration == 0 || reduced || !inRows) return@LaunchedEffect
+    LaunchedEffect(rowsGeneration) {
+        if (rowsGeneration == 0 || reduced) return@LaunchedEffect
         rowsClock.snapTo(0f)
         rowsClock.animateTo(rowsEnd, tween(rowsEnd.toInt(), easing = LinearEasing))
     }
     val groupRisePx = scale.px(GROUP_RISE_SU)
     val rowRisePx = scale.px(ROW_RISE_SU)
     var origin by remember { mutableStateOf(Offset.Zero) }
-    // 0: the categories' page, 1: the chosen category's page; both stay composed (the focus moves between them)
-    val page by animateFloatAsState(
-        if (inRows) 1f else 0f,
-        if (reduced) snap() else tween(PAGE_MILLIS, easing = LumenEasing.CubicOut),
-        label = "settingsPage",
-    )
-    val pageShiftPx = scale.px(PAGE_SHIFT_SU)
     Box(
         modifier
             .fillMaxSize()
-            .background(colors.scrimAt(SETTINGS_SCRIM))
             .onGloballyPositioned { origin = it.positionInRoot() },
     ) {
-        // the margins give way on a narrow panel (4:3, near-square), so the rows keep room for their labels
+        // the margins and the groups' column give way on a narrow panel (4:3, near-square), so the rows keep room
         val side = scale.byWidth(SIDE_NARROW_SU, SIDE_SU)
-        val listStart = scale.byWidth(SIDE_NARROW_SU, LIST_START_SU)
         val top = (PAGE_TOP_SU * k).su
-        // the categories (the PS5's Settings list): the title, then one row per category under it
-        Column(
-            Modifier
-                .fillMaxSize()
-                .hiddenPage(inRows)
-                .graphicsLayer {
-                    alpha = 1f - page
-                    translationX = -page * pageShiftPx
+        Row(Modifier.fillMaxSize().padding(start = side.su, end = side.su, top = top)) {
+            Column(Modifier.width(scale.byWidth(GROUPS_NARROW_SU, GROUPS_SU).su).fillMaxHeight()) {
+                LText(title, type.screenTitle, Modifier.padding(start = GROUP_PAD_SU.su, bottom = (26f * k).su))
+                val groupsScroll = rememberScrollState()
+                val groupsFadePx = scale.px(LumenSpacing.S40)
+                val lastKey = groups.lastOrNull()?.key
+                val firstKey = groups.firstOrNull()?.key
+                val groupsGlide = rememberGlideHighlight()
+                val groupsFades = rememberEdgeFades(groupsGlide, groupsFadePx) { groupsScroll.value }
+                LaunchedEffect(chosenKey, groupsScroll.maxValue) {
+                    when (chosenKey) {
+                        lastKey -> groupsScroll.animateScrollTo(groupsScroll.maxValue)
+                        firstKey -> groupsScroll.animateScrollTo(0)
+                    }
                 }
-                .padding(top = top),
-        ) {
-            LText(title, type.screenTitle, Modifier.padding(start = side.su, bottom = (26f * k).su))
-            val groupsScroll = rememberScrollState()
-            val groupsFadePx = scale.px(LumenSpacing.S40)
-            val lastKey = groups.lastOrNull()?.key
-            val firstKey = groups.firstOrNull()?.key
-            val groupsGlide = rememberGlideHighlight()
-            val groupsFades = rememberEdgeFades(groupsGlide, groupsFadePx) { groupsScroll.value }
-            LaunchedEffect(chosenKey, groupsScroll.maxValue) {
-                when (chosenKey) {
-                    lastKey -> groupsScroll.animateScrollTo(groupsScroll.maxValue)
-                    firstKey -> groupsScroll.animateScrollTo(0)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(bottom = LumenSpacing.HINT_BAR_HEIGHT.su)
+                        // the column scrolls by touch too: the outline stays inside it, never over the title
+                        .glideHost(groupsGlide, SETTINGS_OUTLINE_RADIUS_SU, clipToBounds = true)
+                        .thinScrollbar {
+                            val max = groupsScroll.maxValue
+                            if (max <= 0 || max == Int.MAX_VALUE) {
+                                null
+                            } else {
+                                val view = groupsScroll.viewportSize.toFloat()
+                                val share = view / (view + max)
+                                share to groupsScroll.value.toFloat() / max
+                            }
+                        }
+                        .fillMaxWidth()
+                        .onSizeChanged { groupsFades.heightPx = it.height.toFloat() }
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            // (each fade starts past the focused category where that reaches into it: it never dims the focused row)
+                            val bottomStart = size.height - groupsFadePx + groupsFades.bottom.value
+                            if (groupsScroll.canScrollForward && bottomStart < size.height) {
+                                drawRect(
+                                    brush = Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = bottomStart, endY = size.height),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            }
+                            val topEnd = groupsFadePx - groupsFades.top.value
+                            if (groupsScroll.canScrollBackward && topEnd > 0f) {
+                                drawRect(
+                                    brush = Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = topEnd),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            }
+                        }
+                        .verticalScroll(groupsScroll),
+                ) {
+                    // room for the focused row's outline at either end
+                    Spacer(Modifier.height(GROUP_EDGE_ROOM_SU.su))
+                    groups.forEachIndexed { index, group ->
+                        SettingsGroupRow(
+                            group = group,
+                            chosen = group.key == chosenKey,
+                            inRows = inRows,
+                            focus = focus,
+                            k = k,
+                            glide = groupsGlide,
+                            onFocused = { onGroupFocused(group.key) },
+                            onActivate = { onGroupActivated(group.key) },
+                            modifier = Modifier.rise(groupsClock, groupsEnd, GROUP_RISE_DELAY + index * GROUP_RISE_STEP, GROUP_RISE_MILLIS, groupRisePx),
+                            appear = { riseProgress(groupsClock.value, GROUP_RISE_DELAY + index * GROUP_RISE_STEP, GROUP_RISE_MILLIS, groupsEnd) },
+                        )
+                    }
+                    Spacer(Modifier.height(GROUP_EDGE_ROOM_SU.su))
                 }
             }
-            Column(
-                Modifier
-                    .weight(1f)
-                    // the list sits centred, the same margin each side (the title keeps to the page's left margin)
-                    .padding(start = listStart.su, end = listStart.su, bottom = LumenSpacing.HINT_BAR_HEIGHT.su)
-                    // the column scrolls by touch too: the outline stays inside it, never over the title
-                    .glideHost(groupsGlide, SETTINGS_OUTLINE_RADIUS_SU, clipToBounds = true)
-                    .thinScrollbar {
-                        val max = groupsScroll.maxValue
-                        if (max <= 0 || max == Int.MAX_VALUE) {
-                            null
-                        } else {
-                            val view = groupsScroll.viewportSize.toFloat()
-                            val share = view / (view + max)
-                            share to groupsScroll.value.toFloat() / max
-                        }
-                    }
-                    .fillMaxWidth()
-                    .onSizeChanged { groupsFades.heightPx = it.height.toFloat() }
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        // (each fade starts past the focused category where that reaches into it: it never dims the focused row)
-                        val bottomStart = size.height - groupsFadePx + groupsFades.bottom.value
-                        if (groupsScroll.canScrollForward && bottomStart < size.height) {
-                            drawRect(
-                                brush = Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = bottomStart, endY = size.height),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        }
-                        val topEnd = groupsFadePx - groupsFades.top.value
-                        if (groupsScroll.canScrollBackward && topEnd > 0f) {
-                            drawRect(
-                                brush = Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = topEnd),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        }
-                    }
-                    .verticalScroll(groupsScroll),
-            ) {
-                // room for the focused row's outline at either end
-                Spacer(Modifier.height(GROUP_EDGE_ROOM_SU.su))
-                groups.forEachIndexed { index, group ->
-                    SettingsGroupRow(
-                        group = group,
-                        chosen = group.key == chosenKey,
-                        inRows = inRows,
-                        focus = focus,
-                        k = k,
-                        divider = index < groups.lastIndex,
-                        glide = groupsGlide,
-                        onFocused = { onGroupFocused(group.key) },
-                        onActivate = { onGroupActivated(group.key) },
-                        modifier = Modifier.rise(groupsClock, groupsEnd, GROUP_RISE_DELAY + index * GROUP_RISE_STEP, GROUP_RISE_MILLIS, groupRisePx),
-                        appear = { riseProgress(groupsClock.value, GROUP_RISE_DELAY + index * GROUP_RISE_STEP, GROUP_RISE_MILLIS, groupsEnd) },
-                    )
+            Spacer(Modifier.width(scale.byWidth(PANE_GAP_NARROW_SU, PANE_GAP_SU).su))
+            // the chosen group's rows, under its name
+            Column(Modifier.weight(1f).fillMaxHeight().panelBlurSource(PANEL_SOURCE_SCREEN)) {
+                Row(Modifier.padding(start = LumenSpacing.S26.su, bottom = (26f * k).su)) {
+                    if (rowsParent != null) LText("$rowsParent › ", type.screenTitle, color = colors.ink60)
+                    LText(rowsTitle, type.screenTitle)
                 }
-                Spacer(Modifier.height(GROUP_EDGE_ROOM_SU.su))
-            }
-        }
-        // the chosen category's page: its name as the title, its rows under it
-        Column(
-            Modifier
-                .fillMaxSize()
-                .hiddenPage(!inRows)
-                .graphicsLayer {
-                    alpha = page
-                    translationX = (1f - page) * pageShiftPx
-                }
-                .panelBlurSource(PANEL_SOURCE_SCREEN)
-                .padding(top = top),
-        ) {
-            LText(rowsTitle, type.screenTitle, Modifier.padding(start = side.su, bottom = (26f * k).su))
-            val rowsGlide = rememberGlideHighlight()
-            Box(
-                Modifier
-                    .weight(1f)
-                    .padding(start = listStart.su, end = listStart.su)
-                    // the outline stays inside the list, never over the title (user, 2026-12-07)
-                    .glideHost(rowsGlide, SETTINGS_OUTLINE_RADIUS_SU, clipToBounds = true)
-                    .then(if (rightContent == null) Modifier.thinScrollbar(footSu = LumenSpacing.HINT_BAR_HEIGHT + LumenSpacing.S40) { lazyScrollShare(listState) } else Modifier),
-            ) {
-                if (rightContent != null) {
-                    Box(Modifier.rise(rowsClock, rowsEnd, 0, ROW_RISE_MILLIS, rowRisePx)) { rightContent() }
-                } else {
+                val rowsGlide = rememberGlideHighlight()
+                Box(
+                    Modifier
+                        .weight(1f)
+                        // the outline stays inside the list, never over the title (user, 2026-12-07)
+                        .glideHost(rowsGlide, SETTINGS_OUTLINE_RADIUS_SU, clipToBounds = true)
+                        .thinScrollbar(footSu = LumenSpacing.HINT_BAR_HEIGHT + LumenSpacing.S40) { lazyScrollShare(listState) },
+                ) {
                     SettingsRows(
                         items,
                         focus,
@@ -334,25 +288,13 @@ fun SettingsPanes(
     }
 }
 
-/** The page off screen keeps its focus targets but takes no taps: they would land on rows nobody can see. */
-private fun Modifier.hiddenPage(hidden: Boolean): Modifier =
-    if (!hidden) {
-        this
-    } else {
-        // (nor is it read out: it is see-through)
-        zIndex(-1f).semantics { hideFromAccessibility() }.pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-            }
-        }
-    }
-
-private const val PAGE_MILLIS = 240
-private const val PAGE_SHIFT_SU = 60f
 private const val PAGE_TOP_SU = 64f
 
-/** Where the lists start, under the title (the PS5's indented list). */
-private const val LIST_START_SU = 300f
+/** The groups' column, and the space between it and the rows. */
+private const val GROUPS_SU = 420f
+private const val GROUPS_NARROW_SU = 300f
+private const val PANE_GAP_SU = 48f
+private const val PANE_GAP_NARROW_SU = 20f
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -431,8 +373,6 @@ class ChoicePickerState(
     val key: String,
     val options: List<String>,
     val current: Int,
-    /** A picture of the highlighted option beside the list (Settings > Layout's sketch of each layout). */
-    val preview: (@Composable (Int) -> Unit)? = null,
 ) {
     var index by mutableIntStateOf(current.coerceIn(0, (options.size - 1).coerceAtLeast(0)))
 
@@ -473,68 +413,8 @@ private fun ChoiceListHost(picker: ChoicePickerState?, origin: Offset, onPick: (
     val shown = (if (open) picker else last.value) ?: return
     val anchor = shown.anchor ?: return
     // (read when tapped: a list fading out takes no taps)
-    if (shown.preview != null) {
-        PreviewPicker(shown, modal, onPick = { if (modal.entering) onPick(it) })
-    } else {
-        ChoiceList(shown, anchor.translate(-origin), modal, onPick = { if (modal.entering) onPick(it) }, onClose = { if (modal.entering) onClose() })
-    }
+    ChoiceList(shown, anchor.translate(-origin), modal, onPick = { if (modal.entering) onPick(it) }, onClose = { if (modal.entering) onClose() })
 }
-
-/**
- * A choice shown as itself (Settings > Layout, user 2026-12-07: "lets not even make it a dropdown since this is a
- * fullscreen"): the highlighted option's preview fills the screen, the options in a row of pills along the bottom,
- * Left / Right move, A picks, B closes. A tap on a pill picks it.
- */
-@Composable
-private fun PreviewPicker(state: ChoicePickerState, modal: ModalState, onPick: (Int) -> Unit) {
-    val colors = Lumen.colors
-    val glide = rememberGlideHighlight()
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = modal.shown }) {
-        state.preview?.invoke(state.index)
-        // a shade at the foot so the row reads over any screenshot
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(PREVIEW_SHADE_SU.su)
-                .background(Brush.verticalGradient(0f to Color.Transparent, 1f to colors.scrimAt(0.85f))),
-        )
-        Row(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = (LumenSpacing.HINT_BAR_HEIGHT + PREVIEW_ROW_LIFT_SU).su)
-                .background(colors.panelGlassOverControls, RoundedCornerShape(PREVIEW_ROW_RADIUS_SU.su))
-                .border(1.dp, colors.inkAt(0.12f), RoundedCornerShape(PREVIEW_ROW_RADIUS_SU.su))
-                .glideHost(glide, SETTINGS_OUTLINE_RADIUS_SU)
-                .padding(CHOICE_PAD_SU.su)
-                .testTag(ChoiceListKeys.LIST),
-            horizontalArrangement = Arrangement.spacedBy(6.su),
-        ) {
-            state.options.forEachIndexed { i, name ->
-                val on = i == state.index
-                Row(
-                    Modifier
-                        .height(CHOICE_ROW_SU.su)
-                        .glideTarget(glide, i, on)
-                        .pointerInput(i) { detectTapGestures { onPick(i) } }
-                        .testTag(ChoiceListKeys.option(i))
-                        .padding(horizontal = 22.su),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (i == state.current) {
-                        TickGlyph(colors.ink, Modifier.testTag(ChoiceListKeys.CHECK))
-                        Spacer(Modifier.width(8.su))
-                    }
-                    LText(name, Lumen.typography.label, color = if (on) colors.ink else colors.inkAt(0.75f))
-                }
-            }
-        }
-    }
-}
-
-private const val PREVIEW_SHADE_SU = 320f
-private const val PREVIEW_ROW_LIFT_SU = 24f
-private const val PREVIEW_ROW_RADIUS_SU = 14f
 
 @Composable
 private fun ChoiceList(state: ChoicePickerState, anchor: Rect, modal: ModalState, onPick: (Int) -> Unit, onClose: () -> Unit) {
@@ -595,9 +475,6 @@ private fun ChoiceList(state: ChoicePickerState, anchor: Rect, modal: ModalState
     }
 }
 
-/** Between a dropdown and its preview. */
-private const val PREVIEW_GAP_SU = 28f
-
 /** How dark everything but an open dropdown goes. */
 private const val CHOICE_DIM = 0.6f
 
@@ -609,7 +486,7 @@ object ChoiceListKeys {
 }
 
 @Composable
-private fun TickGlyph(color: Color, modifier: Modifier = Modifier) {
+internal fun TickGlyph(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(20.su)) {
         val w = size.width
         val h = size.height
@@ -633,10 +510,7 @@ private fun SettingsSectionHeading(title: String, first: Boolean, modifier: Modi
     )
 }
 
-/**
- * A category (the PS5's Settings list): its icon and name on a plain row with a thin line under it; the focused one is
- * outlined.
- */
+/** A category: its icon and name; outlined while focused, softly filled while the focus is in its rows. */
 @Composable
 private fun SettingsGroupRow(
     group: SettingsPaneGroup,
@@ -644,7 +518,6 @@ private fun SettingsGroupRow(
     inRows: Boolean,
     focus: ScreenFocus,
     k: Float,
-    divider: Boolean,
     glide: GlideHighlight,
     onFocused: () -> Unit,
     onActivate: () -> Unit,
@@ -655,9 +528,6 @@ private fun SettingsGroupRow(
     val colors = Lumen.colors
     val focused = chosen && !inRows
     val look = remember(appear) { GlideLook(live = true, alpha = appear) }
-    val line = colors.inkAt(0.12f)
-    val labelStartPx = Lumen.scale.px(GROUP_PAD_SU + GROUP_ICON_SU + GROUP_ICON_GAP_SU)
-    val dividerEndPx = Lumen.scale.px(GROUP_DIVIDER_END_SU)
     Row(
         // inside the rise, live (measured while drawing, its alpha reading the rise): the outline rises and fades in with
         // the row instead of waiting at its place before the row is there (user, 2026-12-07)
@@ -665,24 +535,20 @@ private fun SettingsGroupRow(
             .then(modifier)
             .glideTarget(glide, group.key, focused, look)
             .fillMaxWidth()
-            .drawBehind {
-                // from the label on, as on the PS5 (not under the icon)
-                if (divider && !focused) drawLine(line, Offset(labelStartPx, size.height), Offset(size.width - dividerEndPx, size.height), strokeWidth = 1.dp.toPx())
-            }
+            .then(if (chosen && inRows) Modifier.background(colors.inkAt(0.1f), RoundedCornerShape(SETTINGS_OUTLINE_RADIUS_SU.su)) else Modifier)
             .lumenFocusable(focus, group.key, onActivate, onFocusChanged = { if (it) onFocused() })
             .padding(horizontal = GROUP_PAD_SU.su, vertical = (19f * k).su),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LumenIconImage(group.icon, if (focused) colors.ink else colors.ink85, Modifier.size(GROUP_ICON_SU.su))
+        LumenIconImage(group.icon, if (chosen) colors.ink else colors.ink70, Modifier.size(GROUP_ICON_SU.su))
         Spacer(Modifier.width(GROUP_ICON_GAP_SU.su))
-        LText(group.label, Lumen.typography.bodyLarge, color = if (focused) colors.ink else colors.ink85)
+        LText(group.label, Lumen.typography.bodyLarge, color = if (chosen) colors.ink else colors.ink70)
     }
 }
 
 private const val GROUP_PAD_SU = 22f
 private const val GROUP_ICON_SU = 30f
 private const val GROUP_ICON_GAP_SU = 22f
-private const val GROUP_DIVIDER_END_SU = 14f
 
 /** The PS5's scrollbar: a thin light line just right of the list, its thumb brighter. */
 private const val SCROLLBAR_WIDTH_SU = 3f
@@ -722,26 +588,6 @@ internal fun scrollShare(state: androidx.compose.foundation.ScrollState): Pair<F
     if (max <= 0 || max == Int.MAX_VALUE) return null
     val view = state.viewportSize.toFloat()
     return view / (view + max) to state.value.toFloat() / max
-}
-
-/** A grid's thumb from its laid-out tiles, a row being [columns] tiles (as [lazyScrollShare]). */
-internal fun lazyGridScrollShare(state: androidx.compose.foundation.lazy.grid.LazyGridState, columns: Int): Pair<Float, Float>? {
-    if (!state.canScrollForward && !state.canScrollBackward) return null
-    val info = state.layoutInfo
-    val visible = info.visibleItemsInfo
-    if (visible.isEmpty() || info.totalItemsCount == 0 || columns < 1) return null
-    val pitch = visible.first().size.height + info.mainAxisItemSpacing
-    val rows = (info.totalItemsCount + columns - 1) / columns
-    val content = (pitch * rows - info.mainAxisItemSpacing + info.beforeContentPadding + info.afterContentPadding).toFloat()
-    val view = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
-    if (content <= view || pitch <= 0) return null
-    val scrolled = (state.firstVisibleItemIndex / columns) * pitch + state.firstVisibleItemScrollOffset
-    val at = when {
-        !state.canScrollForward -> 1f
-        !state.canScrollBackward -> 0f
-        else -> (scrolled / (content - view)).coerceIn(0f, 0.98f)
-    }
-    return (view / content) to at
 }
 
 /** A lazy list's thumb from its laid-out rows (their average height stands in for the rows not laid out). */

@@ -40,6 +40,11 @@ interface SaveServer {
     companion object {
         const val ROMM = "romm"
         const val DRIVE = "drive"
+
+        /** Settings > Connections > Sync saves with: Off. */
+        const val NOWHERE = "off"
+
+        fun nameOf(place: String): String = if (place == DRIVE) "Google Drive" else "RomM"
     }
 }
 

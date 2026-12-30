@@ -27,7 +27,6 @@ import dev.odinportal.lumen.home.fakes.FakeMetadataRepository
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import java.io.File
@@ -112,14 +111,13 @@ class LibraryHeaderScrimTest {
 
     /** User, 2026-12-06: no shade behind Collection's stats and achievements (it flashed blocky while moving). */
     @Test
-    fun theAchievementsAndTheStatsHaveNoShadeOfTheirOwn() {
+    fun theAchievementsHaveNoShadeOfTheirOwn() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val game = fakeGame(1, GameSource.GAMENATIVE).copy(id = "gamenative:STEAM:620", title = "Bright")
         val steam = FakeSteamAccount(SteamAccountState.SignedIn("p", "1", 1))
         steam.achievementsFor = { GameAchievements(listOf(achievement("a", true), achievement("b", false)), playerKnown = true, playerError = null) }
         val metadata = mapOf(game.id to GameMetadata(game.id, heroUri = whiteHero(), releaseDate = "2019-11-08", genres = listOf("Survival", "Simulation")))
         val shell = FakeShell(games = listOf(game, fakeGame(2)), scope = scope, steam = steam, metadata = FakeMetadataRepository(metadata))
-        shell.preferences.setHomeMode(HomeMode.SHELF)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         compose.setContent {
             val density = LocalDensity.current
@@ -136,9 +134,6 @@ class LibraryHeaderScrimTest {
         // the art itself shows white well away from the words (the hero did load)
         assertTrue("the hero is white at the top right", android.graphics.Color.red(screen.getPixel(screen.width - 400, 300)) > 200)
         val achievements = darkShare(screen, compose.onNodeWithTag(LIBRARY_ACHIEVEMENTS_TAG, useUnmergedTree = true).fetchSemanticsNode())
-        // the last stat, furthest from the left shade
-        val year = darkShare(screen, compose.onNodeWithText("2019", useUnmergedTree = true).fetchSemanticsNode())
         assertTrue("no shade behind the achievements ($achievements dark)", achievements < 0.3f)
-        assertTrue("no shade behind the release year ($year dark)", year < 0.3f)
     }
 }
