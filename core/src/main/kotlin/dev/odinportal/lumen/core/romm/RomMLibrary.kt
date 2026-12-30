@@ -351,21 +351,27 @@ class RomMLibrary(
         val cfg = current() ?: return null
         val client = clientFor(cfg)
         return object : dev.odinportal.lumen.core.saves.SaveServer {
-            override suspend fun romId(game: dev.odinportal.lumen.core.library.GameEntry): Int? = withContext(Dispatchers.IO) { romIdOf(cfg, game.launchExtras) }
+            override val place = dev.odinportal.lumen.core.saves.SaveServer.ROMM
 
-            override suspend fun latest(romId: Int): RomMSave? = withContext(Dispatchers.IO) {
-                client.saves(romId)
+            override suspend fun keyOf(game: dev.odinportal.lumen.core.library.GameEntry): String? =
+                withContext(Dispatchers.IO) { romIdOf(cfg, game.launchExtras)?.toString() }
+
+            override suspend fun latest(key: String): dev.odinportal.lumen.core.saves.RemoteSave? = withContext(Dispatchers.IO) {
+                client.saves(key.toInt())
                     .filter { it.emulator == dev.odinportal.lumen.core.saves.SaveBundle.EMULATOR && it.fileName == dev.odinportal.lumen.core.saves.SaveBundle.FILE_NAME }
                     .maxByOrNull { it.updatedAt }
+                    ?.let(::remote)
             }
 
-            override suspend fun send(romId: Int, bundle: ByteArray): RomMSave = withContext(Dispatchers.IO) {
-                client.uploadSave(romId, dev.odinportal.lumen.core.saves.SaveBundle.EMULATOR, dev.odinportal.lumen.core.saves.SaveBundle.FILE_NAME, bundle)
+            override suspend fun send(key: String, bundle: ByteArray): dev.odinportal.lumen.core.saves.RemoteSave = withContext(Dispatchers.IO) {
+                remote(client.uploadSave(key.toInt(), dev.odinportal.lumen.core.saves.SaveBundle.EMULATOR, dev.odinportal.lumen.core.saves.SaveBundle.FILE_NAME, bundle))
             }
 
-            override suspend fun fetch(save: RomMSave): ByteArray = withContext(Dispatchers.IO) {
-                client.saveContent(save.id, dev.odinportal.lumen.core.saves.SaveBundle.MAX_BYTES)
+            override suspend fun fetch(save: dev.odinportal.lumen.core.saves.RemoteSave): ByteArray = withContext(Dispatchers.IO) {
+                client.saveContent(save.id.toInt(), dev.odinportal.lumen.core.saves.SaveBundle.MAX_BYTES)
             }
+
+            private fun remote(save: RomMSave) = dev.odinportal.lumen.core.saves.RemoteSave(save.id.toString(), save.updatedAt)
         }
     }
 
