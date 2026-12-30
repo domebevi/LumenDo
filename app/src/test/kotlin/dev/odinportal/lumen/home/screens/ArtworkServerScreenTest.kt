@@ -103,7 +103,8 @@ class ArtworkServerScreenTest {
     @Test
     fun savingAnAddressStoresItRefetchesGamesWithoutArtAndShowsItsHost() {
         show(Destination.Settings)
-        show(Destination.ArtworkServer)
+        compose.runOnUiThread { controller.navigate(Destination.ArtworkServer) }
+        compose.waitForIdle()
 
         compose.onNodeWithTag(ArtworkServerKeys.FIELD).performTextInput(" https://Lumen-Art.me.workers.dev/ ")
         compose.onNodeWithTag(ArtworkServerKeys.SAVE).performClick()

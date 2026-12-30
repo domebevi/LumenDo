@@ -507,7 +507,17 @@ internal fun SettingsRow(
                         .weight(1f)
                         .then(if (reduced || !captionOnFocus) Modifier else Modifier.animateContentSize(tween(CAPTION_GROW_MILLIS, easing = LumenEasing.CubicOut))),
                 ) {
-                    LText(label, type.bodyStrong)
+                    val tiled = (item as? SettingsItem.Choice)?.takeIf { it.tiles != null }
+                    if (tiled == null) {
+                        LText(label, type.bodyStrong)
+                    } else {
+                        // the value beside the name, so the tiles have the row's whole width
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            LText(label, type.bodyStrong, Modifier.weight(1f))
+                            Spacer(Modifier.width(LumenSpacing.S22.su))
+                            ChoiceValue(tiled, Modifier.popOnChange(tiled.value), arrows = captionOnFocus, focused = focused)
+                        }
+                    }
                     if ((focused || !captionOnFocus) && !about.isNullOrEmpty()) {
                         Spacer(Modifier.height(LumenSpacing.S2.su))
                         // the caption fades in and rises a little as the row opens for it (user, 2026-12-07: it popped)
@@ -526,7 +536,7 @@ internal fun SettingsRow(
                             maxLines = 3,
                         )
                     }
-                    (item as? SettingsItem.Choice)?.takeIf { it.tiles != null }?.let { choice ->
+                    tiled?.let { choice ->
                         ChoiceTiles(choice) { i ->
                             focus.focus(choice.key)
                             choice.onSelect(i)
@@ -543,6 +553,7 @@ internal fun SettingsRow(
                         ProgressLine(fill, Modifier.fillMaxWidth().testTag(SETTINGS_PROGRESS_TAG))
                     }
                 }
+                if ((item as? SettingsItem.Choice)?.tiles != null) return@Row
                 Spacer(Modifier.width(LumenSpacing.S22.su))
                 when (item) {
                     is SettingsItem.Choice -> {

@@ -1,6 +1,5 @@
 package dev.odinportal.lumen.home.screens
 
-import dev.odinportal.lumen.home.shell.sendLoginToEmulators
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -13,6 +12,7 @@ import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.shell.sendLoginToEmulators
 import dev.odinportal.lumen.home.ui.SettingsItem
 import kotlinx.coroutines.launch
 import dev.odinportal.lumen.home.shell.reloadSteamGames

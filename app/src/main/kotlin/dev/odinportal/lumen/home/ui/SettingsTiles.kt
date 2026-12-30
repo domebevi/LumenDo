@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -71,12 +72,12 @@ internal fun ChoiceTiles(item: SettingsItem.Choice, onPick: (Int) -> Unit) {
                 .onTileTap { onPick(i) }
             when (tile) {
                 is ChoiceTile.Swatch -> Box(
-                    tap.size(SWATCH_SU.su)
+                    tap.weight(1f, fill = false).widthIn(max = SWATCH_SU.su).aspectRatio(1f)
                         .border(Lumen.strokes.focusRing, ring, CircleShape)
                         .padding(SWATCH_GAP_SU.su)
                         .background(tile.colour?.let { Brush.linearGradient(listOf(it, it)) } ?: EVERY_COLOUR, CircleShape),
                 )
-                is ChoiceTile.Screen -> Column(tap.width(SCREEN_SU.su)) {
+                is ChoiceTile.Screen -> Column(tap.weight(1f, fill = false).width(SCREEN_SU.su)) {
                     ScreenTile(ring, ratio = if (tile.low) LOW_RATIO else SCREEN_RATIO) {
                         tile.brush?.let { Box(Modifier.fillMaxSize().background(it)) }
                         tile.image?.let { ArtImage(it, Modifier.fillMaxSize(), decodeWidth = 320, decodeHeight = 180) }

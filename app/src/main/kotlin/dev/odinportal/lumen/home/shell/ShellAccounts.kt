@@ -10,6 +10,34 @@ fun ShellController.signOutOfSteam() {
     runLibraryAction("Couldn't sign out of Steam") { deps.steam.signOut() }
 }
 
+/**
+ * LumenDo: trades the RetroAchievements password for the emulators' login and sends it to them; [onResult] gets null
+ * when done, else a short reason.
+ */
+fun ShellController.signInEmulators(password: String, onResult: (String?) -> Unit) {
+    deps.scope.launch {
+        val error = try {
+            deps.emulatorLogins.signIn(password)
+            null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: java.security.GeneralSecurityException) {
+            "LumenDo couldn't keep the login safely on this device."
+        } catch (e: java.security.ProviderException) {
+            "LumenDo couldn't keep the login safely on this device."
+        } catch (e: java.io.IOException) {
+            e.message ?: dev.odinportal.lumen.core.retro.RetroAchievementsApi.UNREACHABLE
+        }
+        sounds.play(if (error == null) UiSound.SUCCESS else UiSound.ALERT)
+        onResult(error)
+    }
+}
+
+fun ShellController.sendLoginToEmulators() {
+    sounds.play(UiSound.CONFIRM)
+    deps.scope.launch { deps.emulatorLogins.sendAll() }
+}
+
 fun ShellController.reloadSteamGames() {
     sounds.play(UiSound.CONFIRM)
     deps.steam.syncOwnedGames(force = true)
@@ -73,32 +101,4 @@ fun ShellController.signInToRetroAchievements(username: String, key: String, onR
 internal fun steamSignInByNotice(atMillis: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
     val date = java.time.Instant.ofEpochMilli(atMillis).atZone(zone).toLocalDate()
     return "Sign in by " + java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH).format(date)
-}
-
-/**
- * LumenDo: trades the RetroAchievements password for the emulators' login and sends it to them; [onResult] gets null
- * when done, else a short reason.
- */
-fun ShellController.signInEmulators(password: String, onResult: (String?) -> Unit) {
-    deps.scope.launch {
-        val error = try {
-            deps.emulatorLogins.signIn(password)
-            null
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (e: java.security.GeneralSecurityException) {
-            "LumenDo couldn't keep the login safely on this device."
-        } catch (e: java.security.ProviderException) {
-            "LumenDo couldn't keep the login safely on this device."
-        } catch (e: java.io.IOException) {
-            e.message ?: dev.odinportal.lumen.core.retro.RetroAchievementsApi.UNREACHABLE
-        }
-        sounds.play(if (error == null) UiSound.SUCCESS else UiSound.ALERT)
-        onResult(error)
-    }
-}
-
-fun ShellController.sendLoginToEmulators() {
-    sounds.play(UiSound.CONFIRM)
-    deps.scope.launch { deps.emulatorLogins.sendAll() }
 }

@@ -86,6 +86,8 @@ class RetroTitleAndSystemIconTest {
     private fun start(game: GameEntry): ShellController {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope = it }
         val shell = FakeShell(games = listOf(game), scope = scope)
+        // All first: Android's tab, which the home would open on, has no game here
+        shell.preferences.setTabOrder(listOf("ALL", "ANDROID", "EMULATION"))
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
         compose.waitForIdle()

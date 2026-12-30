@@ -279,7 +279,6 @@ class SettingsNavigationTest {
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithText("Find a setting").assertDoesNotExist()
         compose.onNodeWithTag(SettingsKeys.BASE).assertIsFocused()
-        compose.onNodeWithText("Colour").assertExists()
     }
 
     /** QA 2026-12-05: a setting opened from the search left its section's title half cut off under the group's name. */

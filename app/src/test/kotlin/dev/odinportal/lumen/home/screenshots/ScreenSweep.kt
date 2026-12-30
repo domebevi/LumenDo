@@ -52,7 +52,7 @@ abstract class ScreenSweep : FormFactorLayoutTest() {
     private fun assertGroupsClearOfHints() {
         val hint = SemanticsMatcher("a hint") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("hint:") == true }
         val hintTop = compose.onAllNodes(hint, useUnmergedTree = true).fetchSemanticsNodes().minOf { it.boundsInRoot.top }
-        for (group in SettingsGroup.entries) {
+        for (group in SettingsGroup.CATEGORIES) {
             for (node in compose.onAllNodes(hasText(group.label), useUnmergedTree = true).fetchSemanticsNodes()) {
                 val shown = node.boundsInRoot
                 if (shown.height <= 0f) continue

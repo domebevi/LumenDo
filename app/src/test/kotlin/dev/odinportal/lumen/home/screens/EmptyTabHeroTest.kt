@@ -76,10 +76,10 @@ class EmptyTabHeroTest {
         compose.waitForIdle()
     }
 
-    /** Tabs: Android, All, Moonlight; the home opens on the first and L1 goes round to the last. */
+    /** Tabs: Android (the home opens on it), All, Moonlight, then the platforms. */
     private fun openMoonlightTab() {
         start(setOf(GameSource.MOONLIGHT))
-        press(KeyEvent.KEYCODE_BUTTON_L1)
+        repeat(2) { press(KeyEvent.KEYCODE_BUTTON_R1) }
     }
 
     private val current get() = controller.navigator.current.destination

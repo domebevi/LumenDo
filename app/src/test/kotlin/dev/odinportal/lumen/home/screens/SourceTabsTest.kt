@@ -102,7 +102,7 @@ class SourceTabsTest {
     @Test
     fun shoulderButtonsFilterTheRowBySource() {
         start()
-        // tabs: GameNative, All, Android, Moonlight; the home opens on the first
+        // tabs: GameNative, All, Android, Moonlight, then the platforms; the home opens on the first
         assertShown("g2")
         press(KeyEvent.KEYCODE_BUTTON_R1)
         assertShown("g1", "g2", "g3", "g4")
@@ -111,10 +111,8 @@ class SourceTabsTest {
         compose.onNodeWithTag("cover:g1").assertIsFocused()
         press(KeyEvent.KEYCODE_BUTTON_R1)
         assertShown("g3")
-        press(KeyEvent.KEYCODE_BUTTON_R1)
-        assertShown("g2")
         press(KeyEvent.KEYCODE_BUTTON_L1)
-        assertShown("g3")
+        assertShown("g1", "g4")
     }
 
     @Test
@@ -123,7 +121,8 @@ class SourceTabsTest {
         compose.onNodeWithContentDescription("GameNative").assertIsSelected()
         // tabs: GameNative, DroidDeck, All, Android, Moonlight
         repeat(3) { press(KeyEvent.KEYCODE_BUTTON_R1) }
-        compose.onNodeWithContentDescription("Android").assertIsSelected()
+        // (the Android platform has the same name)
+        compose.onNodeWithTag(HomeKeys.tab(SourceTab.ANDROID)).assertIsSelected()
         compose.onNodeWithContentDescription("All").assertIsNotSelected()
         assertShown("g1", "g4")
         press(KeyEvent.KEYCODE_BUTTON_L1)
