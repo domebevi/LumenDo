@@ -241,7 +241,8 @@ class StoreLayoutTest {
         assertEquals(1, backdrops("gog:1"))
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         assertEquals("the backdrop follows the focus", 1, backdrops("gog:2"))
-        assertEquals(0, backdrops("gog:1"))
+        // the last one goes once the new picture has loaded (or failed to), off the main thread
+        compose.waitUntil(5_000) { backdrops("gog:1") == 0 }
         repeat(2) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
         assertFocusIn("$STORE_TILE_TAG:Top sellers:0")
         assertEquals(1, backdrops("steam:3"))
