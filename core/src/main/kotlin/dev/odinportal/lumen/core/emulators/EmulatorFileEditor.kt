@@ -3,6 +3,8 @@ package dev.odinportal.lumen.core.emulators
 import dev.odinportal.lumen.core.retro.EmulatorFiles
 import dev.odinportal.lumen.privileged.LeftoverEnd
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** LumenDo: how a change to an emulator's files went. */
@@ -31,7 +33,7 @@ class EmulatorFileEditor(private val files: EmulatorFiles, private val endLeftov
      * Writes what [change] makes of [paths]' texts (null when missing), by path; a text that stays the same isn't written.
      * The first path must be there: it is once the emulator has been opened.
      */
-    suspend fun edit(packageName: String, paths: List<String>, change: (Map<String, String?>) -> Map<String, String>): EmulatorEdit =
+    suspend fun edit(packageName: String, paths: List<String>, change: (Map<String, String?>) -> Map<String, String>): EmulatorEdit = oneAtATime.withLock {
         // never left half done by a screen that closes
         withContext(NonCancellable) {
             val seen = read(paths) ?: return@withContext EmulatorEdit.FAILED
@@ -54,6 +56,7 @@ class EmulatorFileEditor(private val files: EmulatorFiles, private val endLeftov
             if (originals.isNotEmpty()) files.write(originals)
             EmulatorEdit.FAILED
         }
+    }
 
     private fun changes(paths: List<String>, texts: List<String?>, change: (Map<String, String?>) -> Map<String, String>): Map<String, String> {
         val before = paths.zip(texts).toMap()
@@ -71,6 +74,9 @@ class EmulatorFileEditor(private val files: EmulatorFiles, private val endLeftov
     }
 
     private companion object {
+        /** For every editor: a sign-in and a setting may change the same file. */
+        val oneAtATime = Mutex()
+
         const val BACKUP = ".lumendo.bak"
     }
 }

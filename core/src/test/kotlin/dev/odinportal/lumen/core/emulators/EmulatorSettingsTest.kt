@@ -145,4 +145,13 @@ class EmulatorSettingsTest {
         val card = Uri.parse("content://com.android.externalstorage.documents/tree/1234-ABCD%3A")
         assertEquals("1234-ABCD:PSP", SafLocation.documentId(EmulatorSettings.folderInside(card, "/storage/1234-ABCD/PSP")!!))
     }
+
+    @Test
+    fun thePickerOpensOnTheEmulatorsFolderOnlyWhereItCanGo() {
+        val root = "content://com.android.externalstorage.documents/document/"
+        assertEquals(root + "1234-ABCD%3ASAVE%2FDolphin%2FGC", EmulatorSettings.pickerStart("/storage/1234-ABCD/SAVE/Dolphin/GC").toString())
+        assertEquals(root + "primary%3APSP", EmulatorSettings.pickerStart("/storage/emulated/0/PSP").toString())
+        assertNull(EmulatorSettings.pickerStart("$data/dev.eden.eden_emulator/files/nand"))
+        assertNull(EmulatorSettings.pickerStart("/data/user/0/com.armsx2/files"))
+    }
 }

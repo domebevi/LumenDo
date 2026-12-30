@@ -288,7 +288,11 @@ class AndroidLibraryRepository(
 
     /** LumenDo: [system]'s own saves folder ([treeUri]), or back to the one named for it in the Saves folder (null). */
     suspend fun setPlatformSavesFolder(system: String, treeUri: Uri?) = withContext(ioDispatcher) {
-        treeUri?.let(::takeGrant)
+        if (treeUri != null) {
+            // a folder inside one already granted (the emulator's, in the Roms folder) shares its grant, and has to be there
+            val inside = SafLocation.documentId(treeUri) != SafLocation.documentId(SafLocation.grantUri(treeUri))
+            if (inside) SafTree(context, treeUri).run { children(rootId, "saves") } else takeGrant(treeUri)
+        }
         val previous = settings.currentAppPreferences().saveFolders.chosen[system]
         settings.updateSaveFolders { folders ->
             folders.copy(chosen = if (treeUri == null) folders.chosen - system else folders.chosen + (system to treeUri.toString()))

@@ -123,6 +123,13 @@ class FakeLibraryRepository(initial: List<GameEntry>) : LibraryRepository, Libra
         roms.value = null
     }
 
+    /** LumenDo: each platform's own saves folder. */
+    override val saveFolders = MutableStateFlow(dev.odinportal.lumen.core.library.PlatformFolders())
+
+    override suspend fun setPlatformSavesFolder(system: String, treeUri: String?) {
+        saveFolders.value = saveFolders.value.let { it.copy(chosen = if (treeUri == null) it.chosen - system else it.chosen + (system to treeUri)) }
+    }
+
     val library = MutableStateFlow<String?>(null)
     override val libraryFolder: StateFlow<String?> = library
 
@@ -754,6 +761,7 @@ class FakeShell(
     sessions: suspend (Long) -> List<dev.odinportal.lumen.core.session.PlaySession> = { emptyList() },
     val retro: dev.odinportal.lumen.core.retro.RetroAchievements = dev.odinportal.lumen.core.retro.NoRetroAchievements,
     val emulatorLogins: dev.odinportal.lumen.core.retro.EmulatorLogins = dev.odinportal.lumen.core.retro.NoEmulatorLogins,
+    val emulatorSettings: dev.odinportal.lumen.core.emulators.EmulatorSettings? = null,
     val gameNativeCompat: FakeGameNativeCompat = FakeGameNativeCompat(),
     val pcHosts: dev.odinportal.lumen.core.pchost.PcHosts = dev.odinportal.lumen.core.pchost.NoPcHosts,
     val gameNativeDetection: dev.odinportal.lumen.home.shell.GameNativeDetection = dev.odinportal.lumen.home.shell.NoGameNativeDetection,
@@ -809,6 +817,7 @@ class FakeShell(
         sessions = sessions,
         retro = retro,
         emulatorLogins = emulatorLogins,
+        emulatorSettings = emulatorSettings,
         gameNativeCompat = gameNativeCompat,
         pcHosts = pcHosts,
         gameNativeDetection = gameNativeDetection,

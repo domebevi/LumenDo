@@ -63,6 +63,16 @@ class EmulatorSettings(private val editor: EmulatorFileEditor, private val sdCar
     }
 
     companion object {
+        /** Where the folder picker opens to show [path]; null for a folder it can't reach (an app's own). */
+        fun pickerStart(path: String): Uri? {
+            if (!path.startsWith("/storage/") || "/Android/data/" in path || "/Android/obb/" in path) return null
+            val volume = if (path == PRIMARY || path.startsWith("$PRIMARY/")) PRIMARY else "/storage/" + path.removePrefix("/storage/").substringBefore('/')
+            val id = if (volume == PRIMARY) "primary" else volume.removePrefix("/storage/")
+            return SafLocation.storageFolder("$id:" + path.removePrefix(volume).trim('/'))
+        }
+
+        private const val PRIMARY = "/storage/emulated/0"
+
         /** [path] (`/storage/1234-ABCD/SAVE/Dolphin/GC`) as a folder inside the granted [tree]; null when it is outside it. */
         fun folderInside(tree: Uri, path: String): Uri? {
             val top = EmulatorProfile.pathOf(tree.toString()) ?: return null

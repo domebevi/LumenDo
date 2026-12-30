@@ -5,16 +5,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.odinportal.lumen.core.emulators.EmulatorSettingsState
 import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameEntry
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.library.PlatformFolders
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.BackStackEntry
+import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.Hint
 import dev.odinportal.lumen.home.shell.HintSet
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.shell.rememberScreenFocus
+import dev.odinportal.lumen.home.sound.UiSound
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.ui.SettingsItem
 import dev.odinportal.lumen.home.ui.SettingsScreenFrame
@@ -32,6 +35,7 @@ import dev.odinportal.lumen.home.shell.romMPlatformLogo
 import dev.odinportal.lumen.home.shell.sendPlatformSaves
 import dev.odinportal.lumen.home.shell.setSaveSync
 import dev.odinportal.lumen.home.shell.setSystemEmulator
+import dev.odinportal.lumen.home.shell.useEmulatorSavesFolder
 import dev.odinportal.lumen.home.shell.useSteamFolder
 
 /**
@@ -47,6 +51,7 @@ object PlatformKeys {
     const val FOLDER = "platform:folder"
     const val FOLDER_RESET = "platform:folder_reset"
     const val EMULATOR = "platform:emulator"
+    const val EMULATOR_SETTINGS = "platform:emulator_settings"
     const val GAMES = "platform:games"
     const val SAVES = "platform:saves"
     const val LOGO = "platform:logo"
@@ -193,9 +198,12 @@ internal fun platformRows(
     )
 }
 
+/** The emulator that plays a platform: the [chosen] one among [packages], else the first installed. */
+internal fun platformEmulator(packages: List<String>, chosen: String?): String? = Emulation.choiceAmong(chosen, packages) ?: packages.firstOrNull()
+
 /** The name of the emulator that plays a platform: the [chosen] one among [packages], else the first installed. */
 internal fun platformEmulatorName(packages: List<String>, chosen: String?): String? =
-    (Emulation.choiceAmong(chosen, packages) ?: packages.firstOrNull())?.let { Emulation.emulatorLabel(it, packages) }
+    platformEmulator(packages, chosen)?.let { Emulation.emulatorLabel(it, packages) }
 
 /** LumenDo: Settings > Games' row for the PC games, a platform like the others (user, 2026-12-29). */
 internal fun steamPlatformRow(games: List<GameEntry>, open: (String) -> Unit): SettingsItem = SettingsItem.Action(
@@ -298,6 +306,12 @@ private fun EmulatedPlatformScreen(controller: ShellController, entry: BackStack
     val savesRoot by deps.libraryActions.savesFolder.collectAsStateWithLifecycle()
     val savesFound by produceState(emptyMap<String, String>(), savesRoot, saveFolders) { value = deps.libraryActions.saveFolderNames() }
     val packages = deps.libraryActions.installedEmulators(system)
+    val emulator = platformEmulator(packages, choices.systems[system])
+    val emulatorSettings by produceState<EmulatorSettingsState?>(null, emulator) {
+        value = null
+        value = emulator?.let { deps.emulatorSettings?.read(it, system) }
+        value?.savesFolder?.let { controller.useEmulatorSavesFolder(system, it) }
+    }
     val logos by deps.platformLogos.logos.collectAsStateWithLifecycle()
     val romM by deps.romm.state.collectAsStateWithLifecycle()
     val syncing by deps.saveSync.systems.collectAsStateWithLifecycle()
@@ -328,9 +342,14 @@ private fun EmulatedPlatformScreen(controller: ShellController, entry: BackStack
             chevron = false,
         ).takeIf { chosen != null },
         emulatorRow(system, packages, choices.systems[system]) { controller.setSystemEmulator(system, it) },
+        SettingsItem.Action(
+            key = PlatformKeys.EMULATOR_SETTINGS,
+            label = "Emulator settings",
+            onActivate = { controller.navigate(Destination.EmulatorSettings(system)) },
+        ).takeIf { emulatorSettings?.hasDisplay == true },
         *platformSavesItems(
             system, name, saveFolders, savesRoot, savesFound,
-            pick = { controller.pickPlatformSavesFolder(system) },
+            pick = { controller.pickPlatformSavesFolder(system, emulatorSettings?.savesFolder) },
             reset = { controller.clearPlatformSavesFolder(system) },
         ).toTypedArray(),
         *platformSaveSyncItems(
@@ -359,23 +378,32 @@ private fun EmulatedPlatformScreen(controller: ShellController, entry: BackStack
     PlatformPage(controller, entry, name, items)
 }
 
+/** A page of a platform's rows; on a choice Left / Right go along it and A to the next. */
 @Composable
-private fun PlatformPage(controller: ShellController, entry: BackStackEntry, name: String, items: List<SettingsItem>) {
+internal fun PlatformPage(controller: ShellController, entry: BackStackEntry, name: String, items: List<SettingsItem>) {
     val focus = rememberScreenFocus(entry)
     val keys = items.filter { it.isFocusable }.map { it.key }
     InitialFocus(focus, keys.size) { keys.take(1) }
 
     val listState = rememberLazyListState()
     val rowSteps = rememberSettingsRowSteps(items, focus, listState)
+    fun select(choice: SettingsItem.Choice, index: Int) {
+        choice.onSelect(index)
+        controller.sounds.play(UiSound.MOVE)
+    }
     ScreenInput(controller, entry) { action, _ ->
         when (action) {
             InputAction.UP, InputAction.DOWN -> rowSteps.move(action, keys.take(1))
             InputAction.CONFIRM -> focus.activateFocused()
-            InputAction.LEFT, InputAction.RIGHT -> true
+            InputAction.LEFT, InputAction.RIGHT -> {
+                val choice = items.firstOrNull { it.key == focus.focusedKey } as? SettingsItem.Choice
+                choice?.stepped(if (action == InputAction.RIGHT) 1 else -1)?.let { select(choice, it) }
+                true
+            }
             else -> false
         }
     }
     ScreenHints(controller, entry, HintSet(left = listOf(Hint(InputAction.BACK, "Back")), right = listOf(Hint(InputAction.CONFIRM, "Select"))))
 
-    SettingsScreenFrame(title = name, items = items, focus = focus, listState = listState)
+    SettingsScreenFrame(title = name, items = items, focus = focus, listState = listState, onOpenChoice = { select(it, it.next()) })
 }

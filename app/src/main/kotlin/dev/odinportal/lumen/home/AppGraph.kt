@@ -164,6 +164,21 @@ class AppGraph(private val app: Application) {
             scope = backgroundScope,
         )
     }
+    /** LumenDo: the emulators' files through PServer; one for all, as its calls share a folder. */
+    private val emulatorFiles by lazy {
+        dev.odinportal.lumen.core.retro.RootEmulatorFiles(File(app.filesDir, PrivilegedGateway.EMULATOR_FOLDER), privilegedGateway::copyEmulatorFiles)
+    }
+
+    private fun sdCard(): String? = app.getSystemService(android.os.storage.StorageManager::class.java)?.storageVolumes.orEmpty()
+        .firstOrNull { it.isRemovable && it.state == android.os.Environment.MEDIA_MOUNTED }?.directory?.path
+
+    /** LumenDo: the emulators' own settings, in their platform's page (user, 2026-12-30). */
+    private val emulatorSettings by lazy {
+        dev.odinportal.lumen.core.emulators.EmulatorSettings(
+            dev.odinportal.lumen.core.emulators.EmulatorFileEditor(emulatorFiles, privilegedGateway::endLeftover), ::sdCard,
+        )
+    }
+
     /** LumenDo: the RetroAchievements login carried to the emulators, their files read and written through PServer. */
     val emulatorLogins: dev.odinportal.lumen.core.retro.EmulatorLogins by lazy {
         dev.odinportal.lumen.core.retro.EmulatorLoginsManager(
@@ -174,13 +189,10 @@ class AppGraph(private val app: Application) {
             root = privilegedGateway.state
                 .map { (it as? PrivilegedState.Connected)?.info?.backend == dev.odinportal.lumen.privileged.PrivilegedApi.BACKEND_PSERVER }
                 .stateIn(backgroundScope, SharingStarted.Eagerly, false),
-            files = dev.odinportal.lumen.core.retro.RootEmulatorFiles(File(app.filesDir, PrivilegedGateway.EMULATOR_FOLDER), privilegedGateway::copyEmulatorFiles),
+            files = emulatorFiles,
             endLeftover = privilegedGateway::endLeftover,
             isInstalled = { name -> dev.odinportal.lumen.core.library.Integrations.isInstalled(app.packageManager, name) },
-            sdCard = {
-                app.getSystemService(android.os.storage.StorageManager::class.java)?.storageVolumes.orEmpty()
-                    .firstOrNull { it.isRemovable && it.state == android.os.Environment.MEDIA_MOUNTED }?.directory?.path
-            },
+            sdCard = ::sdCard,
             record = File(app.noBackupFilesDir, "emulator-logins.json"),
             scope = backgroundScope,
         )
@@ -418,6 +430,7 @@ class AppGraph(private val app: Application) {
             gameNativeDetection = gameNativeDetector,
             retro = retroAchievements,
             emulatorLogins = emulatorLogins,
+            emulatorSettings = emulatorSettings,
             problemReport = dev.odinportal.lumen.home.report.AndroidProblemReportSource(app, crashGuard),
             pcHosts = pcHosts,
             secondDisplay = secondScreen.available,
