@@ -363,7 +363,7 @@ class MediaDownloadsTest {
         val d = dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
         fun changed(downloads: MediaDownloads) = changedSettings(
             dev.odinportal.lumen.core.settings.UiSettings(), downloads, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME,
-            d.TRAILER_SOUND, d.STORE_TRAILERS, d.GAME_SONGS, d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME,
+            d.TRAILER_SOUND, d.GAME_SONGS, d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME,
             dev.odinportal.lumen.home.shell.BatterySaver.WHEN_LOW, dev.odinportal.lumen.home.display.RefreshPolicy.DYNAMIC,
         )
         assertFalse(DownloadSettingsKeys.PAUSE in changed(MediaDownloads()))

@@ -67,11 +67,11 @@ fun interface TrailerPlayerFactory {
     fun create(): TrailerPlayer
 }
 
-/** Where a trailer shows: the frame on the game's page (and the Store's box), or the full-screen viewer. */
+/** Where a trailer shows: the frame on the game's page, or the full-screen viewer. */
 enum class TrailerSlot { LIBRARY_BOX, VIEWER }
 
 /**
- * [autoplay] requests wait for the trailer delay ([delayMillis] when set, else the setting's or the policy's) and are off
+ * [autoplay] requests wait for the trailer delay (the setting's or the policy's) and are off
  * in reduced motion; viewer requests play at once.
  */
 data class TrailerRequest(
@@ -79,7 +79,6 @@ data class TrailerRequest(
     val gameId: String,
     val source: TrailerSource,
     val autoplay: Boolean = true,
-    val delayMillis: Long? = null,
 )
 
 sealed interface TrailerState {
@@ -226,8 +225,7 @@ class TrailerController(
 
     /**
      * Selene's Trailer delay (`HomeNav.ArmPreview`, `LibraryStage`): how long a game stays open
-     * before its trailer plays, or never. The shipped choice is the policy's delay (Selene's 2.5 s). Requests with their own
-     * delay (the Store's) keep it.
+     * before its trailer plays, or never. The shipped choice is the policy's delay (Selene's 2.5 s).
      */
     fun setAutoplayDelay(delay: TrailerDelay) {
         val next = when {
@@ -246,7 +244,7 @@ class TrailerController(
         update()
     }
 
-    private fun delayFor(request: TrailerRequest): Long = request.delayMillis ?: autoplayDelayMillis ?: policy.delayMillis
+    private fun autoplayDelay(): Long = autoplayDelayMillis ?: policy.delayMillis
 
     /** The trailer-sound setting: viewer trailers play with sound. */
     fun setPreviewSound(on: Boolean) {
@@ -282,7 +280,7 @@ class TrailerController(
             return
         }
         val wanted = request?.takeIf {
-            it != finished && it.source !in unplayable && (!it.autoplay || (!reducedMotion && delayFor(it) != NEVER_DELAY))
+            it != finished && it.source !in unplayable && (!it.autoplay || (!reducedMotion && autoplayDelay() != NEVER_DELAY))
         }
         val current = when (val s = state) {
             is TrailerState.Waiting -> s.request
@@ -300,7 +298,7 @@ class TrailerController(
         }
         state = TrailerState.Waiting(wanted)
         job = scope.launch {
-            if (wanted.autoplay) delay(delayFor(wanted))
+            if (wanted.autoplay) delay(autoplayDelay())
             val active = player ?: factory.create().also {
                 it.listener = listener
                 player = it

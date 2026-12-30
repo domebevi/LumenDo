@@ -23,9 +23,6 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.request.allowHardware
 import dev.odinportal.lumen.core.metadata.GameMetadata
-import dev.odinportal.lumen.core.metadata.MetadataHttp
-import dev.odinportal.lumen.core.store.StoreCatalog
-import dev.odinportal.lumen.core.store.StoreOwned
 import dev.odinportal.lumen.home.fakes.FakeMetadataRepository
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -40,7 +37,6 @@ import dev.odinportal.lumen.home.theme.LumenAlpha
 import dev.odinportal.lumen.home.theme.lumenColors
 import dev.odinportal.lumen.home.ui.ChoiceListKeys
 import java.io.File
-import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -239,22 +235,12 @@ class TranslucentMenuLookTest {
         assertTrue("nothing shows through: spread ${spread(strip)}", spread(strip) <= 2)
     }
 
-    private fun offlineStore(scope: CoroutineScope): StoreCatalog {
-        val folder = File(dir, "store").apply { mkdirs() }
-        val offline = object : MetadataHttp {
-            override suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int): ByteArray = throw IOException("offline")
-            override suspend fun post(url: String, body: ByteArray, contentType: String, headers: Map<String, String>, maxBytes: Int): ByteArray =
-                throw IOException("offline")
-        }
-        return StoreCatalog(scope, offline, folder, owned = { StoreOwned.NONE }, deviceCountry = { "US" }, io = Dispatchers.Main.immediate)
-    }
-
     private fun focusedTag(): String? = compose.onAllNodes(isFocused()).fetchSemanticsNodes()
         .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.TestTag) }
 
     /**
-     * A Settings dropdown (Store > Store start tab) sits over its own rows: the controls under it (the focused row's outline,
-     * the Store trailers switch) don't show through its glass.
+     * A Settings dropdown (Look > Trailers start after) sits over its own rows: the controls under it (the focused row's outline,
+     * the rows around it) don't show through its glass.
      */
     @Test
     fun aSettingsChoiceListHidesTheControlsUnderIt() {
@@ -276,15 +262,15 @@ class TranslucentMenuLookTest {
         }
     }
 
-    /** Opens Store > Store opens on and returns the screen and a column near the list's right edge, past the words. */
+    /** Opens the trailers' delay and returns the screen and a column near the list's right edge, past the words. */
     private fun settingsChoice(name: String): Pair<Bitmap, List<Int>> {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val shell = FakeShell(games = listOf(fakeGame(1)), scope = scope, store = offlineStore(scope))
+        val shell = FakeShell(games = listOf(fakeGame(1)), scope = scope)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         controller.navigate(Destination.Settings)
         start(shell, controller)
-        compose.showSettingsRow(SettingsKeys.STORE_START_TAB)
-        compose.focusSettingsRow(SettingsKeys.STORE_START_TAB)
+        compose.showSettingsRow(LibrarySettingsKeys.TRAILER_DELAY)
+        compose.focusSettingsRow(LibrarySettingsKeys.TRAILER_DELAY)
         press(KeyEvent.KEYCODE_BUTTON_A)
         settle()
         val screen = compose.onNodeWithTag(ROOT).captureToImage().asAndroidBitmap()

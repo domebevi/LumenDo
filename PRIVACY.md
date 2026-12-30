@@ -20,7 +20,6 @@ downloads altogether, in Settings > Art and Downloads.
 | ROM artwork, details and videos (LumenDo, only with a RomM server set up) | Your own RomM server | Your RomM login, and which of its ROMs to show. A video is saved with the game's art on the device |
 | A cover you choose for a ROM (LumenDo, only with a RomM server set up and Send covers to RomM on, the default; turn it off in Settings > Connections > RomM Server) | Your own RomM server | Your RomM login, the ROM, and the picture, which becomes its cover on the server |
 | Store (free games, sales, top sellers) | Steam, Epic Games, GOG, Microsoft Store, CheapShark | Nothing about you; the lists are the same for everyone (plus your chosen currency's country) |
-| News | PC Gamer, Rock Paper Shotgun, PCGamesN and any feed you add | Nothing about you |
 | Achievements (only if you sign in) | Steam (`api.steampowered.com`, `steamcommunity.com`) | Your Steam sign-in, to read your achievements |
 | Games installed on your PC (only with PC streaming and a Steam sign-in) | Steam (`api.steampowered.com`) | Your Steam sign-in, to list the computers signed in to your Steam account and the games installed on your PC, so only those are added to it |
 | Your Steam Family's shared games (only with a Steam sign-in) | Steam (`api.steampowered.com`) | Your Steam sign-in, to list the games your Steam Family shares with you, so one you installed in GameNative shows in Lumen; kept in memory only |

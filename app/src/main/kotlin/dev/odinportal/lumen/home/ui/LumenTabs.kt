@@ -3,12 +3,10 @@ package dev.odinportal.lumen.home.ui
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
-import dev.odinportal.lumen.home.shell.tapAction
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,7 +30,6 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.LumenEasing
 import dev.odinportal.lumen.home.theme.su
@@ -49,16 +46,11 @@ fun LumenTabs(
     modifier: Modifier = Modifier,
     flash: Int = 0,
     style: TextStyle = Lumen.typography.label,
-    pills: Boolean = false,
     /** A number after each label, dimmer (the Library's game counts); null: none. */
     counts: List<Int>? = null,
     /** A tap on a tab (touch): its index. Null: the tabs only show. */
     onTap: ((Int) -> Unit)? = null,
 ) {
-    if (pills) {
-        PillTabs(labels, selected, modifier, flash, style, onTap)
-        return
-    }
     val colors = Lumen.colors
     val scale = Lumen.scale
     val pop = remember { Animatable(1f) }
@@ -133,46 +125,6 @@ fun LumenTabs(
                     },
             )
         }
-    }
-}
-
-/**
- * Selene's Store tabs (`StorePage` tab bar): L1 / R1 badges either side, the chosen tab a filled pill in the focus colour
- * with its label semibold in the on-focus ink, the others plain at 70 %; changing it pops the pill (0.86 → 1, 220 ms).
- */
-@Composable
-private fun PillTabs(labels: List<String>, selected: Int, modifier: Modifier, flash: Int, style: TextStyle, onTap: ((Int) -> Unit)?) {
-    val colors = Lumen.colors
-    val pop = remember { Animatable(1f) }
-    LaunchedEffect(flash) {
-        if (flash == 0) return@LaunchedEffect
-        pop.snapTo(0.86f)
-        pop.animateTo(1f, tween(220, easing = LumenEasing.CubicOut))
-    }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        ButtonGlyph(InputAction.PREV_TAB, swapConfirmBack = false, modifier = Modifier.tapAction(InputAction.PREV_TAB).padding(horizontal = 8.su))
-        labels.forEachIndexed { i, label ->
-            val on = i == selected
-            Box(
-                Modifier
-                    .padding(horizontal = 2.su)
-                    .tabTap(i, onTap)
-                    .graphicsLayer {
-                        val grow = if (on) pop.value else 1f
-                        scaleX = grow
-                        scaleY = grow
-                    }
-                    .then(if (on) Modifier.background(colors.focus.copy(alpha = 0.95f), Lumen.shapes.pill) else Modifier)
-                    .padding(start = 18.su, end = 20.su, top = 5.su, bottom = 7.su),
-            ) {
-                LText(
-                    label,
-                    style.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
-                    color = if (on) colors.onFocus else colors.inkAt(0.7f),
-                )
-            }
-        }
-        ButtonGlyph(InputAction.NEXT_TAB, swapConfirmBack = false, modifier = Modifier.tapAction(InputAction.NEXT_TAB).padding(horizontal = 8.su))
     }
 }
 

@@ -42,13 +42,7 @@ import dev.odinportal.lumen.home.screens.HiddenGamesScreen
 import dev.odinportal.lumen.home.screens.HomeScreen
 import dev.odinportal.lumen.home.screens.AchievementsScreen
 import dev.odinportal.lumen.home.screens.ActivityScreen
-import dev.odinportal.lumen.home.screens.StoreAppsScreen
-import dev.odinportal.lumen.home.screens.StoreCurrencyScreen
-import dev.odinportal.lumen.home.screens.StoreGameScreen
-import dev.odinportal.lumen.home.screens.StoreScreen
-import dev.odinportal.lumen.home.screens.NewsScreen
 import dev.odinportal.lumen.home.screens.AchievementsHubScreen
-import dev.odinportal.lumen.home.screens.NewsFeedsScreen
 import dev.odinportal.lumen.home.screens.UpdateScreen
 import dev.odinportal.lumen.home.screens.WhoScreen
 import dev.odinportal.lumen.home.screens.ProfileEditScreen
@@ -256,10 +250,7 @@ private fun DestinationHost(controller: ShellController, saveableStateHolder: Sa
             val details = detailsSwitch(initialState.destination, targetState.destination, forward)
             val viewer = viewerSwitch(initialState.destination, targetState.destination, forward)
             val modal = modalSwitch(initialState.destination, targetState.destination, forward)
-            if (storeCrossfade(initialState.destination, targetState.destination)) {
-                // Selene's LoginScene.Show(…, 0) between the Store and its game pages: a crossfade, no slide
-                fadeIn(motion.fade(motion.screen)) togetherWith fadeOut(motion.fade(motion.exit))
-            } else if (viewer != null) {
+            if (viewer != null) {
                 viewerTransition(viewer, motion)
             } else if (details != null) {
                 detailsTransition(details, motion)
@@ -293,12 +284,6 @@ private fun DestinationHost(controller: ShellController, saveableStateHolder: Sa
                 Destination.Activity -> ActivityScreen(controller, entry)
                 Destination.Surprise -> SurpriseScreen(controller, entry)
                 Destination.AchievementsHub -> AchievementsHubScreen(controller, entry)
-                Destination.News -> NewsScreen(controller, entry)
-                Destination.NewsFeeds -> NewsFeedsScreen(controller, entry)
-                Destination.Store -> StoreScreen(controller, entry)
-                is Destination.StoreGame -> StoreGameScreen(controller, entry, destination.store, destination.id)
-                Destination.StoreApps -> StoreAppsScreen(controller, entry)
-                Destination.StoreCurrency -> StoreCurrencyScreen(controller, entry)
                 Destination.Update -> UpdateScreen(controller, entry)
                 is Destination.Who -> WhoScreen(controller, entry, destination.atStart)
                 is Destination.ProfileEdit -> ProfileEditScreen(controller, entry, destination.profileId)
@@ -325,13 +310,6 @@ private fun DestinationHost(controller: ShellController, saveableStateHolder: Sa
             }
         }
     }
-}
-
-/** The Store, its game pages and the currency picker going back to the Store crossfade, as in Selene. */
-internal fun storeCrossfade(from: Destination, to: Destination): Boolean {
-    val toStore = to == Destination.Store || to is Destination.StoreGame
-    val fromStore = from == Destination.Store || from is Destination.StoreGame || from == Destination.StoreCurrency
-    return toStore && fromStore
 }
 
 /** Opening a game's page (true) or closing it back to where it came from (false); null for any other switch. */

@@ -59,10 +59,8 @@ internal fun resetLumenSettings(controller: ShellController) {
             library = ui.library,
             notifications = ui.notifications,
             steamAutoSync = ui.steamAutoSync,
-            storeHideOwned = ui.storeHideOwned,
             hideNotInstalled = ui.hideNotInstalled,
             secondScreen = ui.secondScreen,
-            storeArtBackground = ui.storeArtBackground,
         )
     }
     val media = MediaDownloads()
@@ -73,8 +71,6 @@ internal fun resetLumenSettings(controller: ShellController) {
         setInterfaceSounds(defaults.INTERFACE_SOUNDS)
         setSoundVolume(defaults.SOUND_VOLUME)
         setTrailerSound(defaults.TRAILER_SOUND)
-        setStoreTrailers(defaults.STORE_TRAILERS)
-        setStoreStartTab(defaults.STORE_START_TAB)
         setGameSongs(defaults.GAME_SONGS)
         setSongsWithoutTrailers(defaults.SONGS_WITHOUT_TRAILERS)
         setMusicVolume(defaults.MUSIC_VOLUME)
@@ -91,8 +87,7 @@ internal fun resetLumenSettings(controller: ShellController) {
 
 /**
  * The settings that differ from how Lumen ships (Selene's `IsChanged`): switches and choices only. Rows that open something
- * or mirror an Android setting (Use Lumen as home) never count; the loading screen counts when Lumen's own switch for it is off. [storeTrailers] is null
- * without the Store.
+ * or mirror an Android setting (Use Lumen as home) never count; the loading screen counts when Lumen's own switch for it is off.
  */
 internal fun changedSettings(
     settings: UiSettings,
@@ -101,7 +96,6 @@ internal fun changedSettings(
     interfaceSounds: Boolean,
     soundVolume: Int,
     trailerSound: Boolean,
-    storeTrailers: Boolean?,
     gameSongs: Boolean,
     songsWithoutTrailers: Boolean,
     musicVolume: Int,
@@ -111,7 +105,6 @@ internal fun changedSettings(
     backgroundMusic: Boolean = ShellPreferenceDefaults.BACKGROUND_MUSIC,
     systemEmulators: Map<String, String> = emptyMap(),
     collectionOrder: CollectionOrder = ShellPreferenceDefaults.COLLECTION_ORDER,
-    storeStartTab: Int? = null,
     loadingScreen: Boolean = ShellPreferenceDefaults.LOADING_SCREEN,
 ): Set<String> = buildSet {
     val ui = UiSettings()
@@ -132,8 +125,6 @@ internal fun changedSettings(
     if (interfaceSounds != defaults.INTERFACE_SOUNDS || soundVolume != defaults.SOUND_VOLUME) add(SettingsKeys.EFFECTS)
     if (GamePagePlays.of(settings, gameSongs) != GamePagePlays.of(ui, defaults.GAME_SONGS)) add(SettingsKeys.PLAYS)
     if (trailerSound != defaults.TRAILER_SOUND) add("trailer_sound")
-    if (storeTrailers != null && storeTrailers != defaults.STORE_TRAILERS) add("store_trailers")
-    if (storeStartTab != null && storeStartTab != defaults.STORE_START_TAB) add(SettingsKeys.STORE_START_TAB)
     if (songsWithoutTrailers != defaults.SONGS_WITHOUT_TRAILERS) add("songs_without_trailers")
     if (musicVolume != defaults.MUSIC_VOLUME) add("music_volume")
     if (backgroundMusic != defaults.BACKGROUND_MUSIC) add(SettingsKeys.BACKGROUND_MUSIC)
@@ -158,13 +149,12 @@ internal fun changedSettings(controller: ShellController): Set<String> {
     return with(deps.preferences) {
         changedSettings(
             deps.uiSettings.value, deps.mediaStorage.downloads.value, swapConfirmBack.value, interfaceSounds.value, soundVolume.value,
-            trailerSound.value, storeTrailers.value.takeIf { deps.store != null }, gameSongs.value, songsWithoutTrailers.value,
+            trailerSound.value, gameSongs.value, songsWithoutTrailers.value,
             musicVolume.value, batterySaver.value, refreshPolicy.value,
             askAtStart = controller.profiles.book.askAtStart,
             backgroundMusic = backgroundMusic.value,
             systemEmulators = deps.libraryActions.emulatorChoices.value.systems,
             collectionOrder = collectionOrder.value,
-            storeStartTab = storeStartTab.value.takeIf { deps.store != null },
             loadingScreen = loadingScreen.value,
         )
     }

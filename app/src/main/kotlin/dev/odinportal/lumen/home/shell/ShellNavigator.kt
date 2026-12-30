@@ -58,24 +58,6 @@ sealed interface Destination {
     /** Every Steam game's achievements together (Selene's AchievementsHub; opened from the profile menu). */
     data object AchievementsHub : Destination
 
-    /** Selene's News: the headlines from the followed feeds. */
-    data object News : Destination
-
-    /** The feeds News follows (Y in News). */
-    data object NewsFeeds : Destination
-
-    /** Selene's Store: free games, sales and new releases. */
-    data object Store : Destination
-
-    /** One game from the Store, by its store and id. */
-    data class StoreGame(val store: String, val id: String) : Destination
-
-    /** The store apps on this device (Y in the Store). */
-    data object StoreApps : Destination
-
-    /** The currency the Store's prices are in (X in the Store). */
-    data object StoreCurrency : Destination
-
     /** Who's playing? (Selene's WhoScreen): the profiles, Add, and editing or removing one. */
     data class Who(val atStart: Boolean = false) : Destination
 

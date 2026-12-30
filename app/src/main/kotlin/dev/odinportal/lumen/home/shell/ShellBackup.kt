@@ -12,8 +12,6 @@ fun ShellController.currentBackup(): SettingsBackup {
         interfaceSounds = prefs.interfaceSounds.value,
         soundVolume = prefs.soundVolume.value,
         trailerSound = prefs.trailerSound.value,
-        storeTrailers = prefs.storeTrailers.value,
-        storeStartTab = prefs.storeStartTab.value,
         gameSongs = prefs.gameSongs.value,
         songsWithoutTrailers = prefs.songsWithoutTrailers.value,
         musicVolume = prefs.musicVolume.value,
@@ -87,8 +85,6 @@ fun ShellController.applyBackup(backup: SettingsBackup) {
     prefs.setInterfaceSounds(backup.interfaceSounds)
     prefs.setSoundVolume(backup.soundVolume)
     prefs.setTrailerSound(backup.trailerSound)
-    prefs.setStoreTrailers(backup.storeTrailers)
-    prefs.setStoreStartTab(backup.storeStartTab)
     prefs.setGameSongs(backup.gameSongs)
     prefs.setSongsWithoutTrailers(backup.songsWithoutTrailers)
     prefs.setMusicVolume(backup.musicVolume)

@@ -10,8 +10,8 @@ import kotlin.math.roundToInt
 
 /**
  * Screenshot strips (a game page's screenshots and captures) sit symmetrically: they start at the page's margin
- * and end at the same margin on the right, with only whole shots between (user, 2026-12-05). Every other row (Store, News,
- * "More like this", the cards' pictures) keeps its next item peeking in on the right, so it's clear it scrolls on.
+ * and end at the same margin on the right, with only whole shots between (user, 2026-12-05). Every other row ("More
+ * like this", the cards' pictures) keeps its next item peeking in on the right, so it's clear it scrolls on.
  */
 object StripFit {
     /** How many items fit across [availableSu] with [gapSu] between them, as near [preferredSu] wide as can be (at least 1). */

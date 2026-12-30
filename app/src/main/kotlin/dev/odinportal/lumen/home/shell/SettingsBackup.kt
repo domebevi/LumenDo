@@ -21,8 +21,6 @@ data class SettingsBackup(
     val interfaceSounds: Boolean,
     val soundVolume: Int,
     val trailerSound: Boolean,
-    val storeTrailers: Boolean = true,
-    val storeStartTab: Int = 0,
     val gameSongs: Boolean,
     val songsWithoutTrailers: Boolean,
     val musicVolume: Int,
@@ -56,8 +54,6 @@ data class SettingsBackup(
             .put("interfaceSounds", interfaceSounds)
             .put("soundVolume", soundVolume)
             .put("trailerSound", trailerSound)
-            .put("storeTrailers", storeTrailers)
-            .put("storeStartTab", storeStartTab)
             .put("gameSongs", gameSongs)
             .put("songsWithoutTrailers", songsWithoutTrailers)
             .put("musicVolume", musicVolume)
@@ -92,11 +88,9 @@ data class SettingsBackup(
                 .put("achievements", ui.library.achievements)
                 .put("logos", ui.library.logos))
             .put("ownedGamesSync", ui.steamAutoSync)
-            .put("storeHideOwned", ui.storeHideOwned)
             .put("hideNotInstalled", ui.hideNotInstalled)
             .put("secondScreen", ui.secondScreen)
             .put("perfOverlay", ui.perfOverlay)
-            .put("storeArtBackground", ui.storeArtBackground)
             .put("notifications", JSONObject()
                 .put("sessionCard", ui.notifications.sessionCard)
                 .put("progressCards", ui.notifications.progressCards)
@@ -154,8 +148,6 @@ data class SettingsBackup(
                 interfaceSounds = bool(shell, "interfaceSounds", current.interfaceSounds),
                 soundVolume = percent(shell, "soundVolume", current.soundVolume),
                 trailerSound = bool(shell, "trailerSound", current.trailerSound),
-                storeTrailers = bool(shell, "storeTrailers", current.storeTrailers),
-                storeStartTab = if (shell.has("storeStartTab")) shell.optInt("storeStartTab", current.storeStartTab).coerceAtLeast(0) else current.storeStartTab,
                 gameSongs = bool(shell, "gameSongs", current.gameSongs),
                 songsWithoutTrailers = bool(shell, "songsWithoutTrailers", current.songsWithoutTrailers),
                 musicVolume = percent(shell, "musicVolume", current.musicVolume),
@@ -193,11 +185,9 @@ data class SettingsBackup(
                     },
                     // (not "steam...": a backup never names an account)
                     steamAutoSync = bool(ui, "ownedGamesSync", current.ui.steamAutoSync),
-                    storeHideOwned = bool(ui, "storeHideOwned", current.ui.storeHideOwned),
                     hideNotInstalled = bool(ui, "hideNotInstalled", current.ui.hideNotInstalled),
                     secondScreen = bool(ui, "secondScreen", current.ui.secondScreen),
                     perfOverlay = ui.optInt("perfOverlay", current.ui.perfOverlay).coerceIn(0, 4),
-                    storeArtBackground = bool(ui, "storeArtBackground", current.ui.storeArtBackground),
                     notifications = current.ui.notifications.let { n ->
                         NotificationSettings(
                             sessionCard = bool(notifications, "sessionCard", n.sessionCard),

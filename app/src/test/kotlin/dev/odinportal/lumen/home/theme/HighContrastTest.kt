@@ -134,7 +134,7 @@ class HighContrastTest {
 
         val d = ShellPreferenceDefaults
         fun changed(ui: UiSettings) = changedSettings(
-            ui, null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, null, d.GAME_SONGS,
+            ui, null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, d.GAME_SONGS,
             d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.BATTERY_SAVER, d.REFRESH_POLICY,
         )
         assertEquals(setOf(SettingsKeys.HIGH_CONTRAST), changed(UiSettings(highContrast = true)))

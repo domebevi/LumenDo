@@ -42,7 +42,7 @@ class TopBarChoicesTest {
 
     private fun changed(ui: UiSettings = UiSettings(), trailerSound: Boolean = d.TRAILER_SOUND, gameSongs: Boolean = d.GAME_SONGS): Set<String> =
         changedSettings(
-            ui, null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, trailerSound, null, gameSongs,
+            ui, null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, trailerSound, gameSongs,
             d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.BATTERY_SAVER, d.REFRESH_POLICY,
         )
 

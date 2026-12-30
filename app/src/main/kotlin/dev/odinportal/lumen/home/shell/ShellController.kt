@@ -444,7 +444,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
     fun navigate(destination: Destination) {
         if (navigator.current.destination == destination) return
-        // a kids' profile doesn't reach the Store, News, setup screens or games it isn't allowed
+        // a kids' profile doesn't reach the setup screens or games it isn't allowed
         if (!KidsRules.allows(destination, profiles.activeKids)) return
         sounds.play(
             when (destination) {

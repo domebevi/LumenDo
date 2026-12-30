@@ -43,8 +43,6 @@ data class UiSettings(
     val notifications: NotificationSettings = NotificationSettings(),
     /** A signed-in Steam account's owned games are fetched again by themselves when the list is old. */
     val steamAutoSync: Boolean = true,
-    /** The Store leaves out games already in the library. */
-    val storeHideOwned: Boolean = false,
     /** The home leaves out games that aren't installed (an owned Steam game that isn't on the device). */
     val hideNotInstalled: Boolean = false,
     /** Games get a platform tab of their own (each console's ROMs, PC, Android) without being put in one by hand. */
@@ -56,8 +54,6 @@ data class UiSettings(
 
     /** The performance overlay over games (root): 0 off, 1 frame rate only, up to 4 every figure. */
     val perfOverlay: Int = 0,
-    /** The Store shows the focused game's art behind it. */
-    val storeArtBackground: Boolean = false,
 )
 
 /** Selene's Trailer delay (`trailerdelay`): how long a game stays selected before its trailer plays; [NEVER]: only when opened. */

@@ -107,8 +107,8 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
 In `core/.../metadata`: `SteamMetadataRepository` tiene la coda e il database, `GameSources` interroga i servizi,
 `ArtBuilder` prepara le immagini, `MetadataFetch` scarica.
 
-Resti noti: `tools/qa`, `docs/qa` e la descrizione in `fastlane` parlano ancora di Spotlight e di Lumen. Le schermate Store
-e News esistono ma nessun pulsante le apre dal 12/12: si decide con Dome se rimetterle o toglierle.
+Resti noti: `tools/qa`, `docs/qa` e la descrizione in `fastlane` parlano ancora di Spotlight e di Lumen. Store e News
+sono stati tolti il 30/12 (scelta di Dome).
 
 ## Da fare
 

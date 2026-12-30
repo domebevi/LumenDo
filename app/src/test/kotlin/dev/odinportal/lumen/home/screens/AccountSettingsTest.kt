@@ -3,10 +3,7 @@ package dev.odinportal.lumen.home.screens
 import android.app.Application
 import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import dev.odinportal.lumen.core.steam.SteamAccountState
-import dev.odinportal.lumen.core.store.StoreItem
-import dev.odinportal.lumen.core.store.StoreState
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -28,10 +25,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import dev.odinportal.lumen.home.shell.reloadSteamGames
 
-/** Settings > Users and Accounts' Steam update switch and profile rows, and the Store's Hide games you own (user, 2026-12-07). */
+/** Settings > Users and Accounts' Steam update switch and profile rows (user, 2026-12-07). */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w832dp-h468dp-land-xhdpi")
-class AccountAndStoreSettingsTest {
+class AccountSettingsTest {
     @get:Rule
     val compose = createComposeRule()
 
@@ -66,15 +63,6 @@ class AccountAndStoreSettingsTest {
     }
 
     @Test
-    fun hideGamesYouOwnLeavesThemOutOfTheStoreLists() {
-        val owned = StoreItem("steam", "STEAM", "1", "Owned game", null, link = "https://example.com/1", owned = true)
-        val other = StoreItem("steam", "STEAM", "2", "Other game", null, link = "https://example.com/2")
-        val state = StoreState(lists = mapOf("steam:sale" to listOf(owned, other)))
-        assertEquals(listOf(other), withoutOwned(state).list("steam:sale"))
-        assertEquals(listOf(owned, other), state.list("steam:sale"))
-    }
-
-    @Test
     fun withAutomaticUpdatesOffTheLibraryRefreshDoesNotFetchSteamGames() {
         start()
         compose.runOnUiThread { controller.refreshLibrary() }
@@ -105,14 +93,5 @@ class AccountAndStoreSettingsTest {
         compose.focusSettingsRow(SettingsKeys.PROFILE_EDIT)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Destination.ProfileEdit(controller.profiles.active?.id), controller.navigator.current.destination)
-    }
-
-    @Test
-    fun theStorePageOnlyShowsWithTheStore() {
-        start()
-        // no Store in the tests: neither its page nor its rows
-        compose.showSettingsRow(SettingsGroup.NOTIFICATIONS.pageKey)
-        compose.onNodeWithTag(SettingsGroup.STORE.pageKey).assertDoesNotExist()
-        compose.onNodeWithTag(SettingsKeys.STORE_HIDE_OWNED).assertDoesNotExist()
     }
 }

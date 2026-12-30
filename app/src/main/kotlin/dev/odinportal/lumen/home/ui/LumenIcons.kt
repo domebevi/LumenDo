@@ -22,8 +22,6 @@ enum class LumenIcon(@DrawableRes val res: Int) {
     ACTIVITY(R.drawable.ic_sym_monitoring),
     ACHIEVEMENTS(R.drawable.ic_sym_trophy),
     SURPRISE(R.drawable.ic_sym_casino),
-    NEWS(R.drawable.ic_sym_newspaper),
-    STORE(R.drawable.ic_sym_local_mall),
     COLLECTION(R.drawable.ic_sym_grid_view),
     SORT(R.drawable.ic_sym_sort),
     THEME(R.drawable.ic_sym_palette),

@@ -216,3 +216,6 @@ private fun ViewerTrailer(controller: ShellController, game: GameView) {
         player.Surface(Modifier.fillMaxSize().graphicsLayer { alpha = videoAlpha })
     }
 }
+
+/** How far a swipe goes for the next screenshot. */
+private const val VIEWER_SWIPE_SU = 120f

@@ -141,7 +141,7 @@ class AchievementsPageScreenTest {
         assertTrue("the list $firstRow starts under the tabs $tabs", firstRow.top >= tabs.bottom)
     }
 
-    /** Loading looks the same everywhere (user, 2026-12-05): the Store's and News' loading card, not a line of text. */
+    /** Loading looks the same everywhere (user, 2026-12-05): the loading card, not a line of text. */
     @Test
     fun whileStillLoadingThePageShowsTheSharedLoadingCard() {
         start({ kotlinx.coroutines.awaitCancellation() }, large = false, Destination.Achievements(persona.id))

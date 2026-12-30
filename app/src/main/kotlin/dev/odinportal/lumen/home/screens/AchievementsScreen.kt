@@ -26,14 +26,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -407,7 +405,7 @@ fun AchievementsScreen(controller: ShellController, entry: BackStackEntry, gameI
                                 }
                             }
                         } else if (load == AchievementsLoad.Loading) {
-                            // the same loading card as the Store and News (Selene's breathing mark), not a line of text
+                            // the app's loading card (Selene's breathing mark), not a line of text
                             dev.odinportal.lumen.home.ui.LoadingCard("Loading achievements…", Modifier.align(Alignment.Center))
                         } else {
                             val text = when (val state = load) {

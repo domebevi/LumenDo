@@ -106,19 +106,17 @@ class DataStoreUiSettingsRepositoryTest {
         assertEquals(library.copy(genres = true), repository.settings.first().library)
     }
 
-    /** Each layout's options, Steam's automatic update and the Store's owned games start as Lumen shipped and are kept. */
+    /** Each layout's options and Steam's automatic update start as Lumen shipped and are kept. */
     @Test
     fun layoutAndAccountSettingsStartAsBeforeAndAreKept() = runBlocking {
         repository.update { UiSettings() }
         val fresh = repository.settings.first()
         assertEquals(true, fresh.library.logos)
         assertEquals(true, fresh.steamAutoSync)
-        assertEquals(false, fresh.storeHideOwned)
 
         val changed = fresh.copy(
             library = fresh.library.copy(logos = false),
             steamAutoSync = false,
-            storeHideOwned = true,
         )
         repository.update { changed }
         assertEquals(changed, DataStoreUiSettingsRepository(RuntimeEnvironment.getApplication()).settings.first())

@@ -64,7 +64,7 @@ abstract class ScreenSweep : FormFactorLayoutTest() {
     companion object {
         /** Every screen of the sweep, by [ScreenshotTest] method. */
         val SWEEP = setOf(
-            "home", "details", "store", "settings", "settingsSoundSection", "settingsLibrarySection", "setupCheck",
+            "home", "details", "settings", "settingsSoundSection", "settingsLibrarySection", "setupCheck",
             "onboarding", "profileMenu", "achievements", "achievementsHub", "activity", "search", "gameOptions",
             "dialogRemoveLongTitle", "quickPanel", "quickPanelEnd", "pinPad", "whoIsPlaying", "startMenu", "systemStatus",
         )

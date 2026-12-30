@@ -28,12 +28,6 @@ import dev.odinportal.lumen.home.update.AndroidUpdateInstaller
 import dev.odinportal.lumen.home.update.GitHubReleaseSource
 import dev.odinportal.lumen.home.update.UpdateCheck
 import dev.odinportal.lumen.core.metadata.UrlConnectionHttp
-import dev.odinportal.lumen.core.store.StoreCatalog
-import dev.odinportal.lumen.core.news.NewsCatalog
-import dev.odinportal.lumen.core.news.NewsGame
-import dev.odinportal.lumen.core.store.StoreOwned
-import dev.odinportal.lumen.core.store.storeKey
-import dev.odinportal.lumen.home.screens.steamAppIdOf
 import dev.odinportal.lumen.home.media.YouTubeSongPlayer
 import dev.odinportal.lumen.home.media.YouTubeSongSource
 import dev.odinportal.lumen.core.settings.DataStoreUiSettingsRepository
@@ -266,38 +260,12 @@ class AppGraph(private val app: Application) {
         )
     }
     val backupFiles: ActivityBackupFiles by lazy { ActivityBackupFiles(app, mainScope) }
-    val newsCatalog: NewsCatalog by lazy {
-        NewsCatalog(
-            scope = mainScope,
-            http = UrlConnectionHttp(SteamMetadataRepository.userAgent(app)),
-            folder = java.io.File(app.filesDir, "news"),
-            games = {
-                val meta = metadataRepository.all.value
-                libraryRepository.games.value
-                    .mapNotNull { game -> steamAppIdOf(game.id)?.let { game to it } }
-                    .sortedWith(compareByDescending<Pair<dev.odinportal.lumen.core.library.GameEntry, Int>> { it.first.lastPlayedAtMillis ?: 0L }.thenByDescending { it.first.totalPlayMillis })
-                    .distinctBy { it.second }
-                    .map { (game, appId) -> NewsGame(appId, game.title, meta[game.id]?.heroUri ?: game.artwork.heroUri) }
-            },
-        )
-    }
     /** GameNative's public compatibility list, on its own client: GitHub's raw host is allowed for this file only. */
     val gameNativeCompat: dev.odinportal.lumen.core.library.GameNativeCompatCatalog by lazy {
         dev.odinportal.lumen.core.library.GameNativeCompatCatalog(
             scope = mainScope,
             http = UrlConnectionHttp(SteamMetadataRepository.userAgent(app), extraHosts = { setOf(dev.odinportal.lumen.core.library.GameNativeCompatList.HOST) }),
             folder = java.io.File(app.filesDir, "gamenative-compat"),
-        )
-    }
-    val storeCatalog: StoreCatalog by lazy {
-        StoreCatalog(
-            scope = mainScope,
-            http = UrlConnectionHttp(SteamMetadataRepository.userAgent(app)),
-            folder = java.io.File(app.filesDir, "store"),
-            owned = {
-                val games = libraryRepository.games.value
-                StoreOwned(games.mapNotNull { steamAppIdOf(it.id)?.toString() }.toSet(), games.map { storeKey(it.title) }.toSet())
-            },
         )
     }
     val libraryActions: AndroidLibraryActions by lazy {
@@ -366,9 +334,7 @@ class AppGraph(private val app: Application) {
             ambientPlayers = { dev.odinportal.lumen.home.media.MediaPlayerAmbientPlayer(app) },
             sessions = { now -> sessionTracker.sessions(now) },
             playHistory = sessionTracker,
-            store = storeCatalog,
             deviceControls = AndroidDeviceControls(app),
-            news = newsCatalog,
             gameNativeCompat = gameNativeCompat,
             achievementsSeen = dev.odinportal.lumen.home.screens.AchievementSeenStore(java.io.File(app.filesDir, "achievements_seen.json")),
             backupFiles = backupFiles,

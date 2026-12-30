@@ -76,7 +76,6 @@ import dev.odinportal.lumen.home.screens.ConnectionKeys
 import dev.odinportal.lumen.home.screens.FolderSettingsKeys
 import dev.odinportal.lumen.home.screens.SettingsGroup
 import dev.odinportal.lumen.home.screens.SettingsPlace
-import dev.odinportal.lumen.home.screens.SettingsKeys
 import dev.odinportal.lumen.home.screens.DownloadSettingsKeys
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -428,9 +427,6 @@ open class ScreenshotTest {
     fun search() = shoot("search") { navigate(Destination.Search) }
 
     @Test
-    fun store() = shoot("store", store = true) { navigate(Destination.Store) }
-
-    @Test
     fun activity() = shoot("activity", activity = sampleActivity()) { navigate(Destination.Activity) }
 
     @Test
@@ -447,9 +443,6 @@ open class ScreenshotTest {
 
     @Test
     fun profiles() = shoot("profiles") { navigate(Destination.Who()) }
-
-    @Test
-    fun newsEmpty() = shoot("news-empty") { navigate(Destination.News) }
 
     @Test
     fun update() = shoot("update") { navigate(Destination.Update) }
@@ -602,7 +595,6 @@ open class ScreenshotTest {
         afterSettle: List<InputAction> = emptyList(),
         downloads: MediaDownloads = MediaDownloads(consent = MediaConsent.ALLOWED),
         ingest: IngestState = IngestState.Idle,
-        store: Boolean = false,
         steam: Boolean = false,
         activity: dev.odinportal.lumen.core.session.PlayActivity = dev.odinportal.lumen.core.session.PlayActivity.EMPTY,
         afterSettleRun: ShellController.() -> Unit = {},
@@ -621,7 +613,6 @@ open class ScreenshotTest {
             scope = scope,
             pcHosts = pcHosts,
             steam = if (steam) sampleSteam() else dev.odinportal.lumen.home.fakes.FakeSteamAccount(),
-            store = if (store) sampleStore() else null,
             activity = activity,
             idle = idle,
             capabilityProbe = SampleProbe,
@@ -724,31 +715,6 @@ open class ScreenshotTest {
             )
         }
         return steam
-    }
-
-    private fun sampleStore(): dev.odinportal.lumen.core.store.StoreCatalog {
-        val folder = File(artDir, "store").apply { deleteRecursively(); mkdirs() }
-        val items = listOf(
-            dev.odinportal.lumen.core.store.StoreItem("gog", "GOG", "1170675521", "Alice VR", null, price = "US\$0.49", oldPrice = "US\$9.99", discount = 95, link = "https://www.gog.com/en/game/alice_vr"),
-            dev.odinportal.lumen.core.store.StoreItem("gog", "GOG", "42", "The Witcher 3: Wild Hunt - Complete Edition", null, price = "US\$9.99", oldPrice = "US\$49.99", discount = 80, link = "https://www.gog.com/en/game/witcher"),
-            dev.odinportal.lumen.core.store.StoreItem("gog", "GOG", "43", "Disco Elysium", null, price = "US\$9.99", link = "https://www.gog.com/en/game/disco"),
-        )
-        File(folder, "store-cache.json").writeText(
-            dev.odinportal.lumen.core.store.StoreCache.write(
-                dev.odinportal.lumen.core.store.StoreState(lists = mapOf("gog:sale" to items), loadedAt = 1L, country = "US"),
-            ),
-        )
-        val offline = object : dev.odinportal.lumen.core.metadata.MetadataHttp {
-            override suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int): ByteArray = throw java.io.IOException("offline")
-            override suspend fun post(url: String, body: ByteArray, contentType: String, headers: Map<String, String>, maxBytes: Int): ByteArray =
-                throw java.io.IOException("offline")
-        }
-        return dev.odinportal.lumen.core.store.StoreCatalog(
-            scope, offline, folder,
-            owned = { dev.odinportal.lumen.core.store.StoreOwned.NONE },
-            deviceCountry = { "US" },
-            io = Dispatchers.Main.immediate,
-        )
     }
 
     private fun sampleActivity(): dev.odinportal.lumen.core.session.PlayActivity {

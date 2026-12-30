@@ -323,10 +323,6 @@ class FakeShellPreferences(swap: Boolean = false, onboardingDone: Boolean = true
     override val interfaceSounds: StateFlow<Boolean> = sounds
     override val soundVolume: StateFlow<Int> = volume
     override val trailerSound: StateFlow<Boolean> = trailerAudio
-    val storeVideos = MutableStateFlow(true)
-    override val storeTrailers: StateFlow<Boolean> = storeVideos
-    val storeTab = MutableStateFlow(0)
-    override val storeStartTab: StateFlow<Int> = storeTab
     override val gameSongs: StateFlow<Boolean> = songs
     override val songsWithoutTrailers: StateFlow<Boolean> = songsAlone
     override val musicVolume: StateFlow<Int> = music
@@ -362,12 +358,6 @@ class FakeShellPreferences(swap: Boolean = false, onboardingDone: Boolean = true
     }
     override fun setTrailerSound(enabled: Boolean) {
         trailerAudio.value = enabled
-    }
-    override fun setStoreTrailers(enabled: Boolean) {
-        storeVideos.value = enabled
-    }
-    override fun setStoreStartTab(tab: Int) {
-        storeTab.value = tab
     }
     override fun setGameSongs(enabled: Boolean) {
         songs.value = enabled
@@ -638,14 +628,6 @@ class FakeSystemActions : SystemActions {
         openedUrls += url
         return true
     }
-    /** Pages that open in a store's own app rather than the browser. */
-    var appLinks: Set<String> = emptySet()
-    override fun opensInApp(url: String): Boolean = url in appLinks
-    val openedInBrowser = mutableListOf<String>()
-    override fun openInBrowser(url: String): Boolean {
-        openedInBrowser += url
-        return true
-    }
     var uninstallable: Set<String> = emptySet()
     override fun canUninstall(packageName: String): Boolean = packageName in uninstallable
     val uninstalled = mutableListOf<String>()
@@ -742,8 +724,6 @@ class FakeShell(
     val sessionTracker: FakeSessionTracker = FakeSessionTracker(),
     val frontSignals: FakeFrontSignals = FakeFrontSignals(),
     val launchCover: dev.odinportal.lumen.home.shell.LaunchCoverPort = dev.odinportal.lumen.home.shell.NoLaunchCover,
-    val news: dev.odinportal.lumen.core.news.NewsCatalog? = null,
-    val store: dev.odinportal.lumen.core.store.StoreCatalog? = null,
     activity: dev.odinportal.lumen.core.session.PlayActivity = dev.odinportal.lumen.core.session.PlayActivity.EMPTY,
     ambientPlayers: () -> dev.odinportal.lumen.home.media.AmbientPlayer = { dev.odinportal.lumen.home.media.NoAmbientPlayer },
     songs: dev.odinportal.lumen.home.media.SongSource = dev.odinportal.lumen.home.media.NoSongs,
@@ -798,8 +778,6 @@ class FakeShell(
         sessionTracker = sessionTracker,
         frontSignals = frontSignals,
         launchCover = launchCover,
-        news = news,
-        store = store,
         activity = { activity },
         ambientPlayers = ambientPlayers,
         songs = songs,

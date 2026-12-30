@@ -407,7 +407,7 @@ private fun soundItems(controller: ShellController, settings: UiSettings): List<
     )
 }
 
-/** System > You: the profiles, what helps to read and hear, and the store. */
+/** System > You: the profiles, and what helps to read and hear. */
 @Composable
 private fun youItems(controller: ShellController, settings: UiSettings, open: (SettingsGroup) -> Unit): List<SettingsItem> {
     val deps = controller.deps
@@ -476,46 +476,6 @@ private fun youItems(controller: ShellController, settings: UiSettings, open: (S
             onActivate = { controller.openSystemScreen(deps.gameDownloads::openAccessSettings) },
             trailingText = if (downloadAlertsOn) "On" else "Off",
             trailingColor = if (downloadAlertsOn) Lumen.colors.ink85 else Lumen.colors.ink60,
-        ),
-    ) + if (deps.store == null) emptyList() else listOf(pageRow(SettingsGroup.STORE, open)) + storeItems(controller, settings)
-}
-
-@Composable
-private fun storeItems(controller: ShellController, settings: UiSettings): List<SettingsItem> {
-    val preferences = controller.deps.preferences
-    val trailers by preferences.storeTrailers.collectAsStateWithLifecycle()
-    val startTab by preferences.storeStartTab.collectAsStateWithLifecycle()
-    return listOf(
-        SettingsItem.Choice(
-            key = SettingsKeys.STORE_START_TAB,
-            label = "Opens on",
-            options = STORE_TABS,
-            selected = startTab.coerceIn(0, STORE_TABS.lastIndex),
-            onSelect = { i -> preferences.setStoreStartTab(i) },
-        ),
-        SettingsItem.Toggle(
-            key = "store_trailers",
-            label = "Trailers",
-            checked = trailers,
-            onToggle = { on -> preferences.setStoreTrailers(on) },
-        ),
-        SettingsItem.Toggle(
-            key = SettingsKeys.STORE_HIDE_OWNED,
-            label = "Hide games you own",
-            about = "Leaves out games already in your library.",
-            checked = settings.storeHideOwned,
-            onToggle = { on -> controller.updateSettings { it.copy(storeHideOwned = on) } },
-        ),
-        SettingsItem.Toggle(
-            key = SettingsKeys.STORE_ART_BACKGROUND,
-            label = "Game art background",
-            checked = settings.storeArtBackground,
-            onToggle = { on -> controller.updateSettings { it.copy(storeArtBackground = on) } },
-        ),
-        SettingsItem.Action(
-            key = "store_currency",
-            label = "Currency",
-            onActivate = { controller.navigate(Destination.StoreCurrency) },
         ),
     )
 }

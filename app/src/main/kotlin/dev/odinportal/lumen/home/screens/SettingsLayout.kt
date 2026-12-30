@@ -20,7 +20,6 @@ enum class SettingsGroup(val label: String, val icon: LumenIcon, val parent: Set
     PROFILES("Profiles", LumenIcon.PERSON, SYSTEM),
     ACCESSIBILITY("Accessibility", LumenIcon.ACCESSIBILITY, SYSTEM),
     NOTIFICATIONS("Notifications", LumenIcon.NOTIFICATIONS, SYSTEM),
-    STORE("Store", LumenIcon.STORE, SYSTEM),
     MEDIA("Game media", LumenIcon.DOWNLOADING, SYSTEM),
     SETUP("Setup", LumenIcon.BUILD, SYSTEM),
     BACKUPS("Backups", LumenIcon.HISTORY, SYSTEM),
@@ -95,7 +94,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.SYSTEM to listOf(
         SettingsSection(
             "You",
-            listOf(SettingsGroup.PROFILES.pageKey, SettingsGroup.ACCESSIBILITY.pageKey, SettingsGroup.NOTIFICATIONS.pageKey, SettingsGroup.STORE.pageKey),
+            listOf(SettingsGroup.PROFILES.pageKey, SettingsGroup.ACCESSIBILITY.pageKey, SettingsGroup.NOTIFICATIONS.pageKey),
         ),
         SettingsSection(
             "Device",
@@ -113,9 +112,6 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
                 NotificationSettingsKeys.UPDATE_CHECKS, NotificationSettingsKeys.SOUND, NotificationSettingsKeys.TIME,
             ),
         ),
-    ),
-    SettingsGroup.STORE to listOf(
-        SettingsSection(null, listOf(SettingsKeys.STORE_START_TAB, "store_trailers", SettingsKeys.STORE_HIDE_OWNED, SettingsKeys.STORE_ART_BACKGROUND, "store_currency")),
     ),
     SettingsGroup.MEDIA to listOf(
         SettingsSection(

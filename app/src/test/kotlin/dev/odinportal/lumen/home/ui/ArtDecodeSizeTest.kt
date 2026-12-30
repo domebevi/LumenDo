@@ -19,12 +19,11 @@ class ArtDecodeSizeTest {
     @Test
     fun tilesAreDecodedAtLeastAsBigAsTheyAreDrawnZoomed() {
         // the art drawn through decodePx: the covers, the screenshot
-        // strip (448 su, 1.03), Store and News tiles (420 x 236, 1.04 to 1.06)
+        // strip (448 su, 1.03), smaller tiles (260, 1.06)
         val drawn = listOf(
             LumenSpacing.LIBRARY_COVER_WIDTH to LumenFocus.cover.scale,
             LumenSpacing.LIBRARY_COVER_HEIGHT to LumenFocus.cover.scale,
             448f to 1.03f,
-            420f to 1.06f,
             260f to 1.06f,
         )
         for (scale in scales) {

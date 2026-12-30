@@ -134,7 +134,7 @@ class KidsProfileShellTest {
     }
 
     @Test
-    fun settingsShowOnlyTheWayOutAndTheStoreAndNewsStayShut() {
+    fun settingsShowOnlyTheWayOutAndTheOtherScreensStayShut() {
         start()
         compose.runOnUiThread { controller.navigate(Destination.Settings) }
         compose.waitForIdle()
@@ -145,8 +145,6 @@ class KidsProfileShellTest {
 
         compose.runOnUiThread {
             controller.navigator.popToRoot()
-            controller.navigate(Destination.Store)
-            controller.navigate(Destination.News)
             controller.navigate(Destination.SteamSignIn)
             controller.navigate(Destination.Apps)
         }

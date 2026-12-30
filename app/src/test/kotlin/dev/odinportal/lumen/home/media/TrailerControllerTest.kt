@@ -79,7 +79,7 @@ class TrailerControllerTest {
     }
 
     @Test
-    fun neverStopsTrailersStartingByThemselvesButNotOpenedOrStoreOnes() = runTest {
+    fun neverStopsTrailersStartingByThemselvesButNotOpenedOnes() = runTest {
         val trailers = controller()
         trailers.request(owner, request("a", TrailerSlot.LIBRARY_BOX))
         advance(2_500)
@@ -93,13 +93,10 @@ class TrailerControllerTest {
         advance(60_000)
         assertEquals(TrailerState.Idle, trailers.state)
 
-        // the viewer plays at once, and a request with its own delay (the Store page) keeps it
+        // the viewer plays at once
         trailers.request(owner, request("c", TrailerSlot.VIEWER, autoplay = false))
         advance(0)
         assertTrue(trailers.state is TrailerState.Playing)
-        trailers.request(owner, request("d").copy(delayMillis = 0L))
-        advance(0)
-        assertEquals("d", (trailers.state as TrailerState.Playing).request.gameId)
 
         // back to a delay, the next game's trailer plays again
         trailers.setAutoplayDelay(TrailerDelay.S1)
@@ -238,23 +235,6 @@ class TrailerControllerTest {
         trailers.request(owner, request("a", TrailerSlot.VIEWER, autoplay = false))
         runCurrent()
         assertTrue(trailers.state is TrailerState.Playing)
-    }
-
-    @Test
-    fun aRequestsOwnDelayReplacesThePolicysButReducedMotionStillHoldsIt() = runTest {
-        val trailers = controller()
-        trailers.request(owner, request("a").copy(delayMillis = 0L))
-        runCurrent()
-        assertTrue("the store page's trailer starts on its own schedule", trailers.state is TrailerState.Playing)
-
-        trailers.request(owner, request("b").copy(delayMillis = 1_200L))
-        advance(1_199)
-        assertTrue(trailers.state is TrailerState.Waiting)
-        advance(1)
-        assertTrue(trailers.state is TrailerState.Playing)
-
-        trailers.setReducedMotion(true)
-        assertEquals(TrailerState.Idle, trailers.state)
     }
 
     @Test

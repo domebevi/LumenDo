@@ -7,10 +7,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.test.core.app.ApplicationProvider
-import dev.odinportal.lumen.core.metadata.MetadataHttp
-import dev.odinportal.lumen.core.store.StoreCatalog
-import dev.odinportal.lumen.core.store.StoreOwned
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputAction
@@ -20,8 +16,6 @@ import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.ui.ChoiceListKeys
 import dev.odinportal.lumen.home.ui.hintTag
-import java.io.File
-import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,7 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** QA 2026-12-05: "Store opens on" (six choices, the last row on screen) opened its list over the hint bar. */
+/** QA 2026-12-05: a long list low on the page opened over the hint bar. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w832dp-h468dp-land-xhdpi")
 class SettingsChoiceListTest {
@@ -44,16 +38,6 @@ class SettingsChoiceListTest {
 
     private lateinit var scope: CoroutineScope
     private lateinit var router: InputRouter
-
-    private fun offlineStore(scope: CoroutineScope): StoreCatalog {
-        val folder = File(ApplicationProvider.getApplicationContext<Application>().cacheDir, "store").apply { deleteRecursively(); mkdirs() }
-        val offline = object : MetadataHttp {
-            override suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int): ByteArray = throw IOException("offline")
-            override suspend fun post(url: String, body: ByteArray, contentType: String, headers: Map<String, String>, maxBytes: Int): ByteArray =
-                throw IOException("offline")
-        }
-        return StoreCatalog(scope, offline, folder, owned = { StoreOwned.NONE }, deviceCountry = { "US" }, io = Dispatchers.Main.immediate)
-    }
 
     @After
     fun tearDown() {
@@ -76,7 +60,7 @@ class SettingsChoiceListTest {
     @Test
     fun aLongListOnTheLastRowStaysAboveTheHintBar() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val shell = FakeShell(games = listOf(fakeGame(1)), scope = scope, store = offlineStore(scope))
+        val shell = FakeShell(games = listOf(fakeGame(1)), scope = scope)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         controller.navigate(Destination.Settings)
         router = InputRouter(scope, swapConfirmBack = { false })
@@ -84,9 +68,9 @@ class SettingsChoiceListTest {
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
         compose.waitForIdle()
 
-        compose.showSettingsRow(SettingsKeys.STORE_START_TAB)
-        compose.focusSettingsRow(SettingsKeys.STORE_START_TAB)
-        assertEquals(SettingsKeys.STORE_START_TAB, focusedTag())
+        compose.showSettingsRow(LibrarySettingsKeys.TRAILER_DELAY)
+        compose.focusSettingsRow(LibrarySettingsKeys.TRAILER_DELAY)
+        assertEquals(LibrarySettingsKeys.TRAILER_DELAY, focusedTag())
         press(KeyEvent.KEYCODE_BUTTON_A)
 
         val list = compose.onNodeWithTag(ChoiceListKeys.LIST).fetchSemanticsNode()

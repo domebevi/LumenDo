@@ -199,11 +199,9 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
             library = toLibrarySettings(),
             notifications = toNotificationSettings(),
             steamAutoSync = this[Keys.STEAM_AUTO_SYNC] ?: defaults.steamAutoSync,
-            storeHideOwned = this[Keys.STORE_HIDE_OWNED] ?: defaults.storeHideOwned,
             hideNotInstalled = this[Keys.HIDE_NOT_INSTALLED] ?: defaults.hideNotInstalled,
             secondScreen = this[Keys.SECOND_SCREEN] ?: defaults.secondScreen,
             perfOverlay = (this[Keys.PERF_OVERLAY] ?: defaults.perfOverlay).coerceIn(0, 4),
-            storeArtBackground = this[Keys.STORE_ART_BACKGROUND] ?: defaults.storeArtBackground,
         )
     }
 
@@ -311,11 +309,9 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         this[Keys.LIBRARY_ACHIEVEMENTS] = settings.library.achievements
         this[Keys.SHELF_LOGOS] = settings.library.logos
         this[Keys.STEAM_AUTO_SYNC] = settings.steamAutoSync
-        this[Keys.STORE_HIDE_OWNED] = settings.storeHideOwned
         this[Keys.HIDE_NOT_INSTALLED] = settings.hideNotInstalled
         this[Keys.SECOND_SCREEN] = settings.secondScreen
         this[Keys.PERF_OVERLAY] = settings.perfOverlay
-        this[Keys.STORE_ART_BACKGROUND] = settings.storeArtBackground
         val notifications = settings.notifications
         this[Keys.SESSION_CARD] = notifications.sessionCard
         this[Keys.PROGRESS_CARDS] = notifications.progressCards
@@ -382,12 +378,9 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         val LIBRARY_ACHIEVEMENTS = booleanPreferencesKey("library_achievements")
         val SHELF_LOGOS = booleanPreferencesKey("shelf_logos")
         val STEAM_AUTO_SYNC = booleanPreferencesKey("steam_auto_sync")
-        val STORE_HIDE_OWNED = booleanPreferencesKey("store_hide_owned")
         val HIDE_NOT_INSTALLED = booleanPreferencesKey("hide_not_installed")
         val SECOND_SCREEN = booleanPreferencesKey("second_screen")
         val PERF_OVERLAY = intPreferencesKey("perf_overlay")
-        // "_v2": off became the default, the theme's wallpaper behind the Store (user 2026-12-07); the old key held on for everyone
-        val STORE_ART_BACKGROUND = booleanPreferencesKey("store_art_background_v2")
         val SESSION_CARD = booleanPreferencesKey("notify_session_card")
         val PROGRESS_CARDS = booleanPreferencesKey("notify_progress_cards")
         val NOTIFICATION_SOUND = booleanPreferencesKey("notify_sound")

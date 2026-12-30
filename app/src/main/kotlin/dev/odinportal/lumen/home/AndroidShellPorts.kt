@@ -61,8 +61,6 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     private val sounds = MutableStateFlow(prefs.getBoolean(KEY_SOUNDS, ShellPreferenceDefaults.INTERFACE_SOUNDS))
     private val volume = MutableStateFlow(prefs.getInt(KEY_SOUND_VOLUME, ShellPreferenceDefaults.SOUND_VOLUME).coerceIn(0, 100))
     private val trailerAudio = MutableStateFlow(prefs.getBoolean(KEY_TRAILER_SOUND, ShellPreferenceDefaults.TRAILER_SOUND))
-    private val storeVideos = MutableStateFlow(prefs.getBoolean(KEY_STORE_TRAILERS, ShellPreferenceDefaults.STORE_TRAILERS))
-    private val storeTab = MutableStateFlow(prefs.getInt(KEY_STORE_START_TAB, ShellPreferenceDefaults.STORE_START_TAB).coerceAtLeast(0))
     private val songs = MutableStateFlow(prefs.getBoolean(KEY_GAME_SONGS, ShellPreferenceDefaults.GAME_SONGS))
     private val songsAlone = MutableStateFlow(prefs.getBoolean(KEY_SONGS_WITHOUT_TRAILERS, ShellPreferenceDefaults.SONGS_WITHOUT_TRAILERS))
     private val music = MutableStateFlow(prefs.getInt(KEY_MUSIC_VOLUME, ShellPreferenceDefaults.MUSIC_VOLUME).coerceIn(0, 100))
@@ -86,8 +84,6 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     override val interfaceSounds: StateFlow<Boolean> = sounds
     override val soundVolume: StateFlow<Int> = volume
     override val trailerSound: StateFlow<Boolean> = trailerAudio
-    override val storeTrailers: StateFlow<Boolean> = storeVideos
-    override val storeStartTab: StateFlow<Int> = storeTab
     override val gameSongs: StateFlow<Boolean> = songs
     override val songsWithoutTrailers: StateFlow<Boolean> = songsAlone
     override val musicVolume: StateFlow<Int> = music
@@ -137,16 +133,6 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     override fun setTrailerSound(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_TRAILER_SOUND, enabled).apply()
         trailerAudio.value = enabled
-    }
-
-    override fun setStoreTrailers(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_STORE_TRAILERS, enabled).apply()
-        storeVideos.value = enabled
-    }
-
-    override fun setStoreStartTab(tab: Int) {
-        prefs.edit().putInt(KEY_STORE_START_TAB, tab.coerceAtLeast(0)).apply()
-        storeTab.value = tab.coerceAtLeast(0)
     }
 
     override fun setGameSongs(enabled: Boolean) {
@@ -223,8 +209,6 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
         private const val KEY_SOUNDS = "interface_sounds"
         private const val KEY_SOUND_VOLUME = "sound_volume"
         private const val KEY_TRAILER_SOUND = "trailer_sound"
-        private const val KEY_STORE_TRAILERS = "store_trailers"
-        private const val KEY_STORE_START_TAB = "store_start_tab"
         private const val KEY_GAME_SONGS = "game_songs"
         private const val KEY_SONGS_WITHOUT_TRAILERS = "songs_without_trailers"
         private const val KEY_MUSIC_VOLUME = "music_volume"
@@ -311,29 +295,6 @@ class AndroidSystemActions(private val context: Context) : SystemActions {
         require(url.startsWith("https://")) { "Only web pages open here" }
         return open(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
-
-    override fun opensInApp(url: String): Boolean {
-        require(url.startsWith("https://")) { "Only web pages open here" }
-        val pm = context.packageManager
-        val handler = pm.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE), PackageManager.MATCH_DEFAULT_ONLY)
-            ?.activityInfo?.packageName ?: return false
-        // "android": no default yet, Android would ask; a browser: no app of its own
-        return handler != "android" && handler !in browsers()
-    }
-
-    override fun openInBrowser(url: String): Boolean {
-        require(url.startsWith("https://")) { "Only web pages open here" }
-        val pm = context.packageManager
-        val default = pm.resolveActivity(browserProbe(), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
-        val browser = default?.takeIf { it != "android" } ?: browsers().firstOrNull() ?: return openUrl(url)
-        return open(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(browser))
-    }
-
-    /** The apps that open any web page: the browsers (a store's app opens only its own site). */
-    private fun browsers(): Set<String> =
-        context.packageManager.queryIntentActivities(browserProbe(), PackageManager.MATCH_ALL).mapTo(HashSet()) { it.activityInfo.packageName }
-
-    private fun browserProbe() = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/")).addCategory(Intent.CATEGORY_BROWSABLE)
 
     override fun copyToClipboard(label: String, text: String) {
         val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java)) { "This device has no clipboard" }

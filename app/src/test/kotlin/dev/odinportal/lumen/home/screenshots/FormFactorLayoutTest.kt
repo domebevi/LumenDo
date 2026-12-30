@@ -85,7 +85,7 @@ class FormFactorNearSquareLayoutTest : FormFactorLayoutTest() {
     override val panel = Panel.NEAR_SQUARE
     override val checked = setOf(
         "home", "details", "homeCompat", "detailsCompat", "gameOptions", "settings", "settingsSoundSection", "achievements", "achievementsHub",
-        "activity", "apps", "steamSignIn", "steamGridDbKey", "themePicker", "systemStatus", "store", "search", "startMenu",
+        "activity", "apps", "steamSignIn", "steamGridDbKey", "themePicker", "systemStatus", "search", "startMenu",
         "onboarding", "mediaConsent", "notice", "launchCover",
     )
 }
@@ -94,5 +94,5 @@ class FormFactorNearSquareLayoutTest : FormFactorLayoutTest() {
 @Config(application = Application::class, qualifiers = "w662dp-h378dp-land-326dpi")
 class FormFactorSmall169LayoutTest : FormFactorLayoutTest() {
     override val panel = Panel.RP4_PRO
-    override val checked = setOf("home", "homeCompat", "activity", "store", "achievements", "settingsSoundSection", "gameOptions", "apps")
+    override val checked = setOf("home", "homeCompat", "activity", "achievements", "settingsSoundSection", "gameOptions", "apps")
 }

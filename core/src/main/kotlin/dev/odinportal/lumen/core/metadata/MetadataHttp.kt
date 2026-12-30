@@ -190,7 +190,7 @@ class UrlConnectionHttp(
             SteamAppInfo.HOST,
             dev.odinportal.lumen.core.retro.RetroAchievementsApi.HOST,
             dev.odinportal.lumen.core.retro.RetroAchievementsApi.MEDIA_HOST,
-        ) + dev.odinportal.lumen.core.store.StoreFeeds.HOSTS + dev.odinportal.lumen.core.news.NewsFeed.HOSTS
+        )
 
         fun isAllowedHost(host: String): Boolean = host in ALLOWED_HOSTS
 
@@ -202,7 +202,6 @@ class UrlConnectionHttp(
             YouTubeTrailers.SEARCH_HOST -> 3_000
             SteamAppInfo.HOST -> 1_000
             dev.odinportal.lumen.core.retro.RetroAchievementsApi.HOST -> 500
-            dev.odinportal.lumen.core.store.StoreFeeds.CHEAPSHARK -> 1_000
             else -> 0
         }
 

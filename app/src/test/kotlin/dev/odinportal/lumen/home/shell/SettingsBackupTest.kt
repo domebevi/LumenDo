@@ -47,7 +47,6 @@ class SettingsBackupTest {
             swapConfirmBack = true,
 
             soundVolume = 35,
-            storeTrailers = false,
 
             batterySaver = BatterySaver.ON,
             refreshPolicy = RefreshPolicy.ALWAYS_LOW,
@@ -157,8 +156,6 @@ class SettingsBackupTest {
             ui = UiSettings(
                 library = dev.odinportal.lumen.core.settings.LibrarySettings(logos = false),
                 steamAutoSync = false,
-                storeHideOwned = true,
-                storeArtBackground = false,
             ),
         )
         assertEquals(saved, SettingsBackup.fromJson(saved.toJson(), current))
@@ -167,8 +164,6 @@ class SettingsBackupTest {
         val read = SettingsBackup.fromJson(older, saved).ui
         assertEquals(saved.ui.library, read.library)
         assertFalse(read.steamAutoSync)
-        assertTrue(read.storeHideOwned)
-        assertFalse(read.storeArtBackground)
     }
 
     @Test
@@ -233,7 +228,7 @@ class SettingsBackupTest {
         assertEquals(off, SettingsBackup.fromJson("""{"lumenBackup":1,"shell":{},"ui":{}}""", off))
         val d = ShellPreferenceDefaults
         val changed = dev.odinportal.lumen.home.screens.changedSettings(
-            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, null, d.GAME_SONGS,
+            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, d.GAME_SONGS,
             d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.BATTERY_SAVER, d.REFRESH_POLICY,
             loadingScreen = false,
         )

@@ -20,8 +20,6 @@ object ShellPreferenceDefaults {
     const val INTERFACE_SOUNDS = true
     const val SOUND_VOLUME = 100
     const val TRAILER_SOUND = false
-    const val STORE_TRAILERS = true
-    const val STORE_START_TAB = 0
     const val GAME_SONGS = true
     const val SONGS_WITHOUT_TRAILERS = false
     const val MUSIC_VOLUME = 50
@@ -42,12 +40,6 @@ interface ShellPreferences {
     /** Interface sound volume, 0-100 (Selene's `soundvolume`). */
     val soundVolume: StateFlow<Int>
     val trailerSound: StateFlow<Boolean>
-
-    /** Selene's "Store trailers": a game's trailer plays on its Store page. */
-    val storeTrailers: StateFlow<Boolean>
-
-    /** Selene's "Store opens on": the store tab ([dev.odinportal.lumen.home.screens.STORE_TABS]) the Store starts on. */
-    val storeStartTab: StateFlow<Int>
 
     /** Selene's "Songs for each game": a game's song plays with its trailer card (or on its own, below). */
     val gameSongs: StateFlow<Boolean>
@@ -84,8 +76,6 @@ interface ShellPreferences {
     fun setInterfaceSounds(enabled: Boolean)
     fun setSoundVolume(percent: Int)
     fun setTrailerSound(enabled: Boolean)
-    fun setStoreTrailers(enabled: Boolean)
-    fun setStoreStartTab(tab: Int)
     fun setGameSongs(enabled: Boolean)
     fun setSongsWithoutTrailers(enabled: Boolean)
     fun setMusicVolume(percent: Int)
@@ -419,12 +409,6 @@ interface SystemActions {
 
     /** Opens a web page: in the app that handles it (Steam's store page in Steam), else the browser. */
     fun openUrl(url: String): Boolean
-
-    /** Whether [url] opens in an app that isn't a browser (Steam's store page in Steam). Reads the package manager. */
-    fun opensInApp(url: String): Boolean = false
-
-    /** Opens a web page in the browser even when an app handles it (the Store's X Web page). */
-    fun openInBrowser(url: String): Boolean = openUrl(url)
 
     /** Puts [text] on the clipboard; Android shows its own copied confirmation. */
     fun copyToClipboard(label: String, text: String)

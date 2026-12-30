@@ -70,11 +70,7 @@ class ShellDependencies(
     val sessions: suspend (Long) -> List<dev.odinportal.lumen.core.session.PlaySession> = { emptyList() },
     /** The play history a settings backup carries and a restore merges in. */
     val playHistory: dev.odinportal.lumen.core.session.PlayHistoryStore = dev.odinportal.lumen.core.session.NoPlayHistory,
-    /** Selene's Store: free games, sales and new releases from the stores (keyless feeds); null in tests. */
-    val store: dev.odinportal.lumen.core.store.StoreCatalog? = null,
     val deviceControls: DeviceControls = NoDeviceControls,
-    /** Selene's News: the headlines from the followed feeds; null in tests. */
-    val news: dev.odinportal.lumen.core.news.NewsCatalog? = null,
     /** GameNative's compatibility verdicts (its public list), shown with a GameNative game's stats. */
     val gameNativeCompat: dev.odinportal.lumen.core.library.GameNativeCompatibility = dev.odinportal.lumen.core.library.NoGameNativeCompatibility,
     /** When each achievement was first seen unlocked (Steam doesn't say when): the game lists' and the hub's "latest". */

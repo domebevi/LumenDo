@@ -116,11 +116,6 @@ fun ShellController.unpinAppFromHome(id: String, label: String, packageName: Str
     }
 }
 
-/** Opens the game's app (GameNative or DroidDeck) to install it, with the title copied for its search. */
-fun ShellController.installInProvider(game: GameEntry) {
-    if (openProviderToInstall(game)) navigator.back()
-}
-
 /**
  * Opens the app that installs [game] (GameNative for its Steam games). Lumen's service types the title into
  * GameNative's search; without it the title goes on the clipboard to paste.
