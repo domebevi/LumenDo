@@ -197,6 +197,13 @@ internal object ConfigText {
             ?.replace("&apos;", "'")?.replace("&amp;", "&")?.takeIf { it.isNotEmpty() }
     }
 
+    /** [xml], an Android preferences file, with the text [name] already in it set to [value]; as it was when it isn't there. */
+    fun setPreference(xml: String, name: String, value: String): String {
+        val found = Regex("(<string name=\"${Regex.escape(name)}\">)[^<]*(</string>)").find(xml) ?: return xml
+        val escaped = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+        return xml.replaceRange(found.range, found.groupValues[1] + escaped + found.groupValues[2])
+    }
+
     private fun keyOf(line: String): String? {
         val text = line.trim()
         return if ('=' !in text || text[0] == '#' || text[0] == ';') null else text.substringBefore('=').trim()

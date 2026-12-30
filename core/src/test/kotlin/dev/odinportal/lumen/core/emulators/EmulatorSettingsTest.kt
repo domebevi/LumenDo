@@ -1,0 +1,148 @@
+package dev.odinportal.lumen.core.emulators
+
+import android.net.Uri
+import dev.odinportal.lumen.core.library.SafLocation
+import dev.odinportal.lumen.core.retro.EmulatorFiles
+import dev.odinportal.lumen.privileged.LeftoverEnd
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** LumenDo: the emulators' own settings from a platform's page; everything else in their files stays as it was. */
+@RunWith(RobolectricTestRunner::class)
+class EmulatorSettingsTest {
+    private val disk = mutableMapOf<String, String>()
+    private var leftover = LeftoverEnd.ENDED
+    private var spoil = false
+
+    private val files = object : EmulatorFiles {
+        override suspend fun read(paths: List<String>) = paths.map { disk[it]?.toByteArray() }
+        override suspend fun copy(files: List<Pair<String, String>>) = true.also { files.forEach { (from, to) -> disk[from]?.let { disk[to] = it } } }
+        override suspend fun write(files: List<Pair<String, ByteArray>>) = true.also {
+            files.forEach { (path, bytes) -> disk[path] = if (spoil) "half" else String(bytes) }
+            spoil = false
+        }
+    }
+    private val settings = EmulatorSettings(EmulatorFileEditor(files) { leftover }) { null }
+    private val data = "/storage/emulated/0/Android/data"
+
+    private fun read(choice: String, system: String) = runBlocking { settings.read(choice, system) }
+    private fun resolution(choice: String, system: String, value: EmulatorResolution) = runBlocking { settings.setResolution(choice, system, value) }
+    private fun shape(choice: String, system: String, value: ScreenShape) = runBlocking { settings.setShape(choice, system, value) }
+
+    @Test
+    fun dolphinsShapeIsGameCubesAloneAndItsResolutionBoths() {
+        val app = "com.joeyos.dolphinemu"
+        val user = "$data/$app/files"
+        assertNull("never opened", read(app, "gc"))
+        assertEquals(EmulatorEdit.NOT_SET_UP, resolution(app, "gc", EmulatorResolution.P1080))
+        disk["$user/Config/Dolphin.ini"] = "[Core]\n"
+        assertEquals(EmulatorDisplay(EmulatorResolution.ORIGINAL, ScreenShape.ORIGINAL), read(app, "gc")!!.display)
+        disk["$user/Config/GFX.ini"] = "[Settings]\nShaderCompilationMode = 2\nInternalResolution = 5\n"
+        assertNull("5x is the player's own", read(app, "gc")!!.display.resolution)
+        assertEquals(EmulatorEdit.DONE, resolution(app, "wii", EmulatorResolution.P1080))
+        assertEquals("[Settings]\nShaderCompilationMode = 2\nInternalResolution = 3\n", disk["$user/Config/GFX.ini"])
+        assertEquals(EmulatorEdit.DONE, shape(app, "gc", ScreenShape.WIDESCREEN))
+        assertEquals("[Video_Settings]\nAspectRatio = 1\nwideScreenHack = True\n", disk["$user/GameSettings/G.ini"])
+        assertEquals(EmulatorDisplay(EmulatorResolution.P1080, ScreenShape.WIDESCREEN), read(app, "gc")!!.display)
+        val wii = read(app, "wii")!!
+        assertTrue("Wii games are wide themselves", wii.shapes.isEmpty())
+        assertEquals(EmulatorEdit.FAILED, shape(app, "wii", ScreenShape.FILL))
+        assertEquals("$user/GC", read(app, "gc")!!.savesFolder)
+        assertEquals("$user/Wii/title", wii.savesFolder)
+    }
+
+    @Test
+    fun armsx2KeepsItsOtherSettingsInTheSameText() {
+        val path = "/data/user/0/com.armsx2/shared_prefs/ARMSX2.xml"
+        disk[path] = "<map>\n    <string name=\"systemDir\">/storage/1234-ABCD/PS2 è</string>\n</map>"
+        assertEquals("nothing chosen in it yet", EmulatorEdit.NOT_SET_UP, resolution("com.armsx2", "ps2", EmulatorResolution.P720))
+        disk[path] = "<map>\n    <string name=\"systemDir\">/storage/1234-ABCD/PS2 è</string>\n" +
+            "    <string name=\"config.global\">{&quot;name&quot;:&quot;è &lt;b&gt; &amp;&quot;,&quot;upscaleFloat&quot;:1.75}</string>\n    <boolean name=\"x\" value=\"true\" />\n</map>"
+        assertEquals(EmulatorDisplay(null, ScreenShape.ORIGINAL), read("com.armsx2", "ps2")!!.display)
+        assertEquals(EmulatorEdit.DONE, resolution("com.armsx2", "ps2", EmulatorResolution.P1080))
+        assertEquals(EmulatorEdit.DONE, shape("com.armsx2", "ps2", ScreenShape.WIDESCREEN))
+        val now = read("com.armsx2", "ps2")!!
+        assertEquals(EmulatorDisplay(EmulatorResolution.P1080, ScreenShape.WIDESCREEN), now.display)
+        assertEquals("/storage/1234-ABCD/PS2 è/memcards", now.savesFolder)
+        val xml = disk.getValue(path)
+        assertTrue(xml, "&quot;name&quot;:&quot;è &lt;b&gt; &amp;&quot;" in xml)
+        assertTrue(xml, xml.startsWith("<map>\n    <string name=\"systemDir\">/storage/1234-ABCD/PS2 è</string>\n") && xml.endsWith("</string>\n    <boolean name=\"x\" value=\"true\" />\n</map>"))
+    }
+
+    @Test
+    fun ppssppOffersOnlyTheResolution() {
+        disk["/storage/emulated/0/PSP/SYSTEM/ppsspp.ini"] = "[Graphics]\r\nInternalResolution = 2\r\n[Sound]\r\n"
+        val before = read("org.ppsspp.ppsspp", "psp")!!
+        assertNull(before.display.resolution)
+        assertTrue(before.shapes.isEmpty())
+        assertEquals("/storage/emulated/0/PSP/SAVEDATA", before.savesFolder)
+        assertEquals(EmulatorEdit.DONE, resolution("org.ppsspp.ppsspp", "psp", EmulatorResolution.P1080))
+        assertEquals("[Graphics]\r\nInternalResolution = 4\r\n[Sound]\r\n", disk["/storage/emulated/0/PSP/SYSTEM/ppsspp.ini"])
+    }
+
+    @Test
+    fun edenReadsAValueOnlyOnceItIsNotItsDefault() {
+        val app = "dev.eden.eden_emulator"
+        val path = "$data/$app/files/config/config.ini"
+        disk[path] = "[Renderer]\nresolution_setup\\default=true\nresolution_setup=3\n[System]\nuse_docked_mode\\default=true\nuse_docked_mode=0\n"
+        assertEquals(EmulatorResolution.P720, read(app, "switch")!!.display.resolution)
+        assertEquals(EmulatorEdit.DONE, resolution(app, "switch", EmulatorResolution.P1080))
+        assertEquals("[Renderer]\nresolution_setup\\default = false\nresolution_setup = 5\n[System]\nuse_docked_mode\\default=true\nuse_docked_mode=0\n", disk[path])
+        // docked, the same scale draws more
+        disk[path] = "[Renderer]\n[System]\nuse_docked_mode\\default=false\nuse_docked_mode=1\n[Paths]\nsave_directory=/storage/1234-ABCD/SAVE/Eden\n"
+        val docked = read(app, "switch")!!
+        assertEquals(EmulatorResolution.P1080, docked.display.resolution)
+        assertEquals("/storage/1234-ABCD/SAVE/Eden/user/save", docked.savesFolder)
+    }
+
+    @Test
+    fun retroArchChangesOnlyTheCoreThePlatformPlaysIn() {
+        val app = "com.retroarch.aarch64"
+        val main = "$data/$app/files/retroarch.cfg"
+        val core = "/storage/emulated/0/RetroArch/config/Flycast/Flycast"
+        disk[main] = "aspect_ratio_index = \"22\"\nrgui_config_directory = \"default\"\nsavefile_directory = \"/storage/1234-ABCD/SAVE/RetroArch\"\n"
+        assertNull("no game played with the core yet", read("$app/flycast", "dreamcast"))
+        assertFalse("a 2D core has nothing to choose", settings.supports("$app/mgba", "gba"))
+        disk["$core.opt"] = "reicast_region = \"Europe\"\nreicast_internal_resolution = \"640x480\"\n"
+        assertEquals(EmulatorDisplay(EmulatorResolution.ORIGINAL, ScreenShape.ORIGINAL), read("$app/flycast", "dreamcast")!!.display)
+        assertEquals(EmulatorEdit.DONE, resolution("$app/flycast", "dreamcast", EmulatorResolution.P1080))
+        assertEquals(EmulatorEdit.DONE, shape("$app/flycast", "dreamcast", ScreenShape.FILL))
+        assertEquals("reicast_region = \"Europe\"\nreicast_internal_resolution = \"1440x1080\"\n", disk["$core.opt"])
+        assertEquals("aspect_ratio_index = \"24\"", disk.getValue("$core.cfg").trim())
+        assertTrue("other platforms keep theirs", disk.getValue(main).startsWith("aspect_ratio_index = \"22\""))
+        assertEquals("/storage/1234-ABCD/SAVE/RetroArch", read("$app/flycast", "dreamcast")!!.savesFolder)
+    }
+
+    @Test
+    fun anOpenEmulatorAndAFailedWriteLeaveTheFileAsItWas() {
+        val path = "/storage/emulated/0/PSP/SYSTEM/ppsspp.ini"
+        val ini = "[Graphics]\nInternalResolution = 2\n"
+        disk[path] = ini
+        leftover = LeftoverEnd.OPEN
+        assertEquals(EmulatorEdit.OPEN, resolution("org.ppsspp.ppsspp", "psp", EmulatorResolution.P720))
+        assertEquals(ini, disk[path])
+        leftover = LeftoverEnd.ENDED
+        spoil = true
+        assertEquals(EmulatorEdit.FAILED, resolution("org.ppsspp.ppsspp", "psp", EmulatorResolution.P720))
+        assertEquals(ini, disk[path])
+        assertEquals(ini, disk["$path.lumendo.bak"])
+    }
+
+    @Test
+    fun aSavesFolderIsReachedThroughTheGrantedFolderAroundIt() {
+        val tree = Uri.parse("content://com.android.externalstorage.documents/tree/1234-ABCD%3ASAVE")
+        val inside = EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/SAVE/Dolphin/GC")!!
+        assertEquals("1234-ABCD:SAVE/Dolphin/GC", SafLocation.documentId(inside))
+        assertEquals(tree, SafLocation.grantUri(inside))
+        assertEquals("1234-ABCD:SAVE", SafLocation.documentId(EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/SAVE")!!))
+        assertNull(EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/SAVES/x"))
+        val card = Uri.parse("content://com.android.externalstorage.documents/tree/1234-ABCD%3A")
+        assertEquals("1234-ABCD:PSP", SafLocation.documentId(EmulatorSettings.folderInside(card, "/storage/1234-ABCD/PSP")!!))
+    }
+}

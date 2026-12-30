@@ -1,0 +1,75 @@
+package dev.odinportal.lumen.core.emulators
+
+import android.net.Uri
+import dev.odinportal.lumen.core.library.SafLocation
+import dev.odinportal.lumen.core.retro.EmulatorProfile
+
+/** LumenDo: what one platform's emulator is set to, and what can be chosen. */
+data class EmulatorSettingsState(
+    val display: EmulatorDisplay,
+    val resolutions: List<EmulatorResolution>,
+    val shapes: List<ScreenShape>,
+    /** Where the emulator keeps the platform's saves, as a path; null when it isn't known. */
+    val savesFolder: String?,
+)
+
+/** LumenDo: the emulators' own settings, read and changed from a platform's page (user, 2026-12-30). */
+class EmulatorSettings(private val editor: EmulatorFileEditor, private val sdCard: () -> String?) {
+    private class Found(val options: EmulatorOptions, val settings: String?, val paths: List<String>, val texts: List<String?>)
+
+    /** Whether Lumen knows [choice]'s (an emulator's id) settings for [system]. */
+    fun supports(choice: String, system: String): Boolean = EmulatorOptions.of(choice, system) != null
+
+    /** Null when the emulator isn't supported or has no settings yet, or root can't read them. */
+    suspend fun read(choice: String, system: String): EmulatorSettingsState? {
+        val found = find(choice, system) ?: return null
+        return EmulatorSettingsState(
+            display = found.options.read(found.texts),
+            resolutions = found.options.resolutions,
+            shapes = found.options.shapes,
+            savesFolder = found.options.saves(choice.substringBefore('/'), found.settings, sdCard(), found.texts),
+        )
+    }
+
+    suspend fun setResolution(choice: String, system: String, resolution: EmulatorResolution): EmulatorEdit =
+        set(choice, system, EmulatorDisplay(resolution, null)) { resolution in it.resolutions }
+
+    suspend fun setShape(choice: String, system: String, shape: ScreenShape): EmulatorEdit =
+        set(choice, system, EmulatorDisplay(null, shape)) { shape in it.shapes }
+
+    private suspend fun set(choice: String, system: String, display: EmulatorDisplay, offered: (EmulatorOptions) -> Boolean): EmulatorEdit {
+        val found = find(choice, system) ?: return EmulatorEdit.NOT_SET_UP
+        if (!offered(found.options)) return EmulatorEdit.FAILED
+        val result = editor.edit(choice.substringBefore('/'), found.paths) { texts ->
+            val written = found.options.write(found.paths.map(texts::get), display)
+            found.paths.zip(written).mapNotNull { (path, text) -> text?.let { path to it } }.toMap()
+        }
+        if (result != EmulatorEdit.DONE) return result
+        // ARMSX2 without settings of its own yet has nothing to change
+        val now = find(choice, system)?.let { it.options.read(it.texts) } ?: return EmulatorEdit.FAILED
+        val set = (display.resolution == null || now.resolution == display.resolution) && (display.shape == null || now.shape == display.shape)
+        return if (set) EmulatorEdit.DONE else EmulatorEdit.NOT_SET_UP
+    }
+
+    private suspend fun find(choice: String, system: String): Found? {
+        val options = EmulatorOptions.of(choice, system) ?: return null
+        val packageName = choice.substringBefore('/')
+        val settings = options.settingsPath(packageName)?.let { path -> (editor.read(listOf(path)) ?: return null).single()?.let(::utf8) }
+        for (paths in options.places(packageName, settings, sdCard())) {
+            val texts = editor.read(paths) ?: return null
+            if (texts.first() != null) return Found(options, settings, paths, texts)
+        }
+        return null
+    }
+
+    companion object {
+        /** [path] (`/storage/1234-ABCD/SAVE/Dolphin/GC`) as a folder inside the granted [tree]; null when it is outside it. */
+        fun folderInside(tree: Uri, path: String): Uri? {
+            val top = EmulatorProfile.pathOf(tree.toString()) ?: return null
+            if (path != top && !path.startsWith("$top/")) return null
+            val base = SafLocation.documentId(tree)
+            val rest = path.removePrefix(top).trimStart('/')
+            return SafLocation.folderInside(tree, if (rest.isEmpty() || base.endsWith(":")) base + rest else "$base/$rest")
+        }
+    }
+}
