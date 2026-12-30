@@ -13,6 +13,7 @@ class LumenDoSettingsGroupsTest {
         // user, 2026-12-29
         assertEquals(listOf("Look", "Games", "Controllers", "Connections", "Sound", "System"), SettingsGroup.CATEGORIES.map { it.label })
         assertEquals(listOf("Picture"), pagesOf(SettingsGroup.LOOK))
+        assertEquals("user, 2026-12-30: Games was too full", listOf("Platforms", "Folders"), pagesOf(SettingsGroup.GAMES))
         assertEquals(listOf("Profiles", "Accessibility", "Notifications", "Game media", "Setup", "Backups"), pagesOf(SettingsGroup.SYSTEM))
         assertEquals("every group has its rows", SettingsGroup.entries.toSet(), SETTINGS_LAYOUT.keys)
         for (page in SettingsGroup.entries.filter { it.parent != null }) {
@@ -30,7 +31,7 @@ class LumenDoSettingsGroupsTest {
     fun eachCategorysSectionsComeInTheAgreedOrder() {
         fun sections(group: SettingsGroup) = SETTINGS_LAYOUT.getValue(group).map { it.title }
         assertEquals(listOf("Colour", "Background", "Home", "Game page", "Second screen"), sections(SettingsGroup.LOOK))
-        assertEquals(listOf("Platforms", "Home", "Folders", "Launching"), sections(SettingsGroup.GAMES))
+        assertEquals(listOf("Library", "Home", "Launching"), sections(SettingsGroup.GAMES))
         assertEquals(listOf("Players", "Buttons", "Stick lights"), sections(SettingsGroup.CONTROLLERS))
         assertEquals(listOf("Saves", "Servers", "Accounts", "Artwork"), sections(SettingsGroup.CONNECTIONS))
         assertEquals(listOf("Volume", "Menus"), sections(SettingsGroup.SOUND))
@@ -43,6 +44,7 @@ class LumenDoSettingsGroupsTest {
         assertEquals("Look · Picture", settingsPlaceOf("wallpaper_picture"))
         assertEquals("Look · Game page", settingsPlaceOf(SettingsKeys.PLAYS))
         assertEquals("Games · Platforms", settingsPlaceOf(PlatformKeys.row("gc")))
+        assertEquals("Games · Folders", settingsPlaceOf(FolderSettingsKeys.BIOS))
         assertEquals("Games · Launching", settingsPlaceOf("launch_cover"))
         assertEquals("Games · Home", settingsPlaceOf(SettingsKeys.COLLECTIONS))
         assertEquals("Controllers · Buttons", settingsPlaceOf("swap_ab"))

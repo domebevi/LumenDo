@@ -384,30 +384,23 @@ class EmulationSource(
     private val choicesProvider: suspend () -> EmulatorChoices = { EmulatorChoices() },
     /** Games on a server (RomM, [dev.odinportal.lumen.core.romm.RomMLibrary]), given the ROMs folder's file names by system. */
     private val serverGames: suspend (Map<String, Set<String>>) -> List<DiscoveredGame> = { emptyList() },
-    /** The folders read for ROMs: the ROMs folder, and each platform's own (LumenDo, [PlatformFolders.trees]). */
-    private val treesProvider: suspend () -> List<PlatformTree>,
+    /** The ROMs folder, or null: a folder per system, found by its name. */
+    private val folderProvider: suspend () -> String?,
 ) : LibrarySource {
     override val source = GameSource.EMULATION
     override val providerPackage: String? = null
 
     override suspend fun discover(): List<DiscoveredGame> {
-        val folders = treesProvider()
-        val trees = folders.map { SafTree(context, Uri.parse(it.treeUri)) }
-        if (trees.isEmpty()) return serverGames(emptyMap())
-        // a platform with its own folder isn't read from the ROMs folder too
-        val own = folders.mapNotNull { it.system }.toSet()
-        trees.firstOrNull { !it.hasReadGrant() }?.let { lost ->
-            error("Lumen lost access to the folder ${Emulation.fileNameOf(lost.rootId) ?: "for ROMs"}. Choose it again in Game sources.")
+        val tree = folderProvider()?.let { SafTree(context, Uri.parse(it)) } ?: return serverGames(emptyMap())
+        if (!tree.hasReadGrant()) {
+            error("Lumen lost access to the folder ${Emulation.fileNameOf(tree.rootId) ?: "for ROMs"}. Choose it again in Game sources.")
         }
         val pm = context.packageManager
         val installed = mutableMapOf<String, Boolean>()
         val isInstalled = { pkg: String -> installed.getOrPut(pkg) { Integrations.isInstalled(pm, pkg) } }
         val choices = choicesProvider()
-        // a folder inside another one picked too is read once
-        val games = trees.zip(folders).flatMap { (tree, folder) ->
-            scan(tree.rootId, folder.system?.let(Emulation::system), skip = own) { tree.children(it, LABEL) }.map { (system, doc) ->
-                entry(system, doc.id, doc.name, tree.documentUri(doc.id).toString(), choices, isInstalled)
-            }
+        val games = scan(tree.rootId) { tree.children(it, LABEL) }.map { (system, doc) ->
+            entry(system, doc.id, doc.name, tree.documentUri(doc.id).toString(), choices, isInstalled)
         }.distinctBy { it.id }
         val local = games.groupBy({ it.launchExtras[Emulation.EXTRA_SYSTEM].orEmpty() }) {
             Emulation.fileNameOf(it.launchExtras[Emulation.EXTRA_DOCUMENT_ID]).orEmpty().lowercase()
@@ -421,33 +414,27 @@ class EmulationSource(
         /**
          * The games in the folder [rootId] ([children] lists a folder): those in its system folders (`nes/`, `switch/`...);
          * all of it as one system's when it is a system folder itself (a `Switch` folder picked on its own); and files at
-         * its top of a type only one system has (`Game.nsp` beside the system folders). LumenDo: [platform] reads it all as
-         * that platform's, whatever its name; the platforms in [skip] (read from their own folder) are left out.
+         * its top of a type only one system has (`Game.nsp` beside the system folders).
          */
         internal fun scan(
             rootId: String,
-            platform: EmuSystem? = null,
-            skip: Set<String> = emptySet(),
             children: (String) -> List<SafTree.Document>,
         ): List<Pair<EmuSystem, SafTree.Document>> {
-            val (switch, others) = scanAll(rootId, platform, skip, children).partition { (system, _) -> system.id == "switch" }
+            val (switch, others) = scanAll(rootId, children).partition { (system, _) -> system.id == "switch" }
             return others + SwitchExtras.removed(switch) { (_, doc) -> doc.id }
         }
 
         private fun scanAll(
             rootId: String,
-            platform: EmuSystem?,
-            skip: Set<String>,
             children: (String) -> List<SafTree.Document>,
         ): List<Pair<EmuSystem, SafTree.Document>> {
-            platform?.let { system -> return collect(children, rootId, system, depth = 0).map { system to it } }
-            Emulation.fileNameOf(rootId)?.let(Emulation::systemForFolder)?.takeIf { it.id !in skip }?.let { system ->
+            Emulation.fileNameOf(rootId)?.let(Emulation::systemForFolder)?.let { system ->
                 return collect(children, rootId, system, depth = 0).map { system to it }
             }
             val top = children(rootId)
-            val loose = top.filter { !it.isDirectory }.mapNotNull { doc -> Emulation.systemForFile(doc.name)?.takeIf { it.id !in skip }?.let { it to doc } }
+            val loose = top.filter { !it.isDirectory }.mapNotNull { doc -> Emulation.systemForFile(doc.name)?.let { it to doc } }
             return loose + top.filter { it.isDirectory }.flatMap { folder ->
-                val system = Emulation.systemForFolder(folder.name)?.takeIf { it.id !in skip } ?: return@flatMap emptyList()
+                val system = Emulation.systemForFolder(folder.name) ?: return@flatMap emptyList()
                 collect(children, folder.id, system, depth = 0).map { system to it }
             }
         }

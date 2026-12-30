@@ -9,10 +9,12 @@ import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odinportal.lumen.core.emulators.EmulatorFolders
+import dev.odinportal.lumen.core.emulators.EmulatorPlan
 import dev.odinportal.lumen.core.emulators.EmulatorSettings
 import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.shell.setEmulatorFolders
 import dev.odinportal.lumen.home.ui.SettingsItem
 
 /** The installed emulators, once each; the Switch's aren't here: Eden keeps its data its own way (user, 2026-12-30). */
@@ -25,29 +27,57 @@ internal fun storageLabel(path: String): String {
     return inside.trim('/').ifEmpty { path }
 }
 
-/** One row per emulator: in the Systems folder ([systems]) or where else, and RetroArch's BIOS folder against [bios]. */
-internal fun emulatorFolderItems(packages: List<String>, folders: Map<String, EmulatorFolders?>, systems: String?, bios: String?): List<SettingsItem> {
+/** Where an emulator's data is ([folders]; null when Lumen can't tell) and what its row does about it. */
+internal data class EmulatorPlace(val folders: EmulatorFolders?, val plan: EmulatorPlan)
+
+/** One row per emulator: in SYSTEMS ([systems]) or where else, and what [activate] does: sets its folders, or opens it. */
+internal fun emulatorFolderItems(
+    packages: List<String>,
+    places: Map<String, EmulatorPlace>,
+    systems: String?,
+    bios: String?,
+    activate: (String, EmulatorPlan) -> Unit,
+): List<SettingsItem> {
     if (packages.isEmpty()) return listOf(SettingsItem.Text("emulator_folders:none", "No emulators installed."))
     fun isIn(root: String?, path: String) = root != null && EmulatorSettings.folderInside(root.toUri(), path) != null
-    return packages.map { name ->
-        val found = folders[name]
-        val biosAbout = found?.bios?.let { if (isIn(bios, it)) "BIOS files in your BIOS folder." else "BIOS files in ${storageLabel(it)}." }
+    return packages.mapNotNull { name ->
+        val (found, plan) = places[name] ?: return@mapNotNull null
+        val inSystems = found != null && found.there && isIn(systems, found.data)
+        val biosAbout = found?.bios?.let { if (isIn(bios, it)) "BIOS files in BIOS." else "BIOS files in ${storageLabel(it)}." }
         SettingsItem.Action(
             key = "emulator_folders:$name",
             label = Emulation.emulatorName(name),
-            about = if (found == null) "LumenDo can't tell where its data is." else biosAbout,
-            onActivate = null,
+            about = emulatorPlanAbout(plan, retroArch = name.startsWith("com.retroarch")) ?: biosAbout,
+            onActivate = { activate(name, plan) },
             trailingText = when {
+                plan == EmulatorPlan.Stays -> "Its own folder"
                 found == null -> "Unknown"
-                isIn(systems, found.data) -> "In Systems"
+                !found.there -> "Not found"
+                inSystems -> "In SYSTEMS"
                 else -> storageLabel(found.data)
             },
-            trailingCheck = found != null && isIn(systems, found.data),
+            trailingCheck = inSystems && plan == EmulatorPlan.InPlace,
         )
     }
 }
 
-/** LumenDo (user, 2026-12-30): Settings > Games > Emulators' folders, read from the emulators' own settings. Changes nothing. */
+/** What an emulator's row says it needs; null when everything is in its place. */
+internal fun emulatorPlanAbout(plan: EmulatorPlan, retroArch: Boolean): String? = when (plan) {
+    EmulatorPlan.InPlace -> null
+    is EmulatorPlan.Set -> when {
+        plan.savesStay -> "A sets its other folders. Its saves have to be in SYSTEMS/RetroArch/saves first."
+        retroArch -> "A sets its folders to SYSTEMS and BIOS."
+        else -> "A sets it to its folder in SYSTEMS."
+    }
+    is EmulatorPlan.ChooseInApp -> "A opens it: choose SYSTEMS/${plan.name} in its settings."
+    is EmulatorPlan.MakeFolder -> "Make a ${plan.name} folder in SYSTEMS first."
+    is EmulatorPlan.MoveSaves -> "Move its saves to SYSTEMS/${plan.name} first."
+    EmulatorPlan.Stays -> "Android doesn't let its data be moved."
+    EmulatorPlan.NoSystemsFolder -> "Choose the SYSTEMS folder first."
+    EmulatorPlan.Unknown -> "A opens it: LumenDo reads its folders once it has been set up."
+}
+
+/** LumenDo (user, 2026-12-30): Settings > Games > Emulators' folders, read from the emulators' own settings. A sets one that is elsewhere, or opens it. */
 @Composable
 fun EmulatorFoldersScreen(controller: ShellController, entry: BackStackEntry) {
     val library = controller.deps.libraryActions
@@ -57,8 +87,14 @@ fun EmulatorFoldersScreen(controller: ShellController, entry: BackStackEntry) {
     // back from an emulator, where the folder may have been changed
     OnResume { visits++ }
     val packages = remember(visits) { foldersEmulators { library.installedEmulators(it) } }
-    val folders by produceState<Map<String, EmulatorFolders?>?>(null, packages, visits) {
-        value = packages.associateWith { controller.deps.emulatorSettings?.folders(it) }
+    val places by produceState<Map<String, EmulatorPlace>?>(null, packages, visits, systems, bios) {
+        val folder = controller.deps.systemsFolder
+        value = packages.associateWith { EmulatorPlace(folder?.folders(it), folder?.plan(it) ?: EmulatorPlan.Unknown) }
     }
-    PlatformPage(controller, entry, "Emulators' folders", folders?.let { emulatorFolderItems(packages, it, systems, bios) }.orEmpty())
+    val items = places?.let { found ->
+        emulatorFolderItems(packages, found, systems, bios) { name, plan ->
+            if (plan is EmulatorPlan.Set) controller.setEmulatorFolders(name) { visits++ } else controller.openApp(name, Emulation.emulatorName(name))
+        }
+    }
+    PlatformPage(controller, entry, "Emulators' folders", items.orEmpty())
 }

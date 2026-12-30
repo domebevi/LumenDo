@@ -88,7 +88,7 @@ class SettingsNavigationTest {
         compose.onNodeWithTag(SettingsKeys.ACCENT).assertExists()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         compose.onNodeWithTag(SettingsGroup.GAMES.key).assertIsFocused()
-        compose.onNodeWithTag(FolderSettingsKeys.GAMES).assertExists()
+        compose.onNodeWithTag(SettingsGroup.FOLDERS.pageKey).assertExists()
         compose.onNodeWithTag(SettingsKeys.ACCENT).assertDoesNotExist()
         // the categories stay in view with the focus in the rows
         press(KeyEvent.KEYCODE_DPAD_RIGHT)

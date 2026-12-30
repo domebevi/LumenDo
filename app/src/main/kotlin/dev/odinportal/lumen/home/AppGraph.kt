@@ -167,10 +167,32 @@ class AppGraph(private val app: Application) {
         .firstOrNull { it.isRemovable && it.state == android.os.Environment.MEDIA_MOUNTED }?.directory?.path
 
     /** LumenDo: the emulators' own settings, in their platform's page (user, 2026-12-30). */
-    private val emulatorSettings by lazy {
-        dev.odinportal.lumen.core.emulators.EmulatorSettings(
-            dev.odinportal.lumen.core.emulators.EmulatorFileEditor(emulatorFiles, privilegedGateway::endLeftover), ::sdCard,
+    private val emulatorEditor by lazy { dev.odinportal.lumen.core.emulators.EmulatorFileEditor(emulatorFiles, privilegedGateway::endLeftover) }
+    private val emulatorSettings by lazy { dev.odinportal.lumen.core.emulators.EmulatorSettings(emulatorEditor, ::sdCard) }
+
+    /** LumenDo: SYSTEMS, a folder per emulator: where each platform's saves are, and what to set in the emulators (user, 2026-12-30). */
+    private val systemsFolder by lazy {
+        dev.odinportal.lumen.core.emulators.SystemsFolder(
+            editor = emulatorEditor,
+            settings = emulatorSettings,
+            systems = { uiSettingsRepository.currentAppPreferences().savesTreeUri },
+            bios = { uiSettingsRepository.currentAppPreferences().biosTreeUri },
+            roms = { uiSettingsRepository.currentAppPreferences().romsTreeUri },
+            list = { libraryRepository.listFolder(it) },
+            exists = ::folderExists,
+            emulatorOf = { system ->
+                val installed = libraryRepository.installedEmulators(system)
+                dev.odinportal.lumen.core.library.Emulation.choiceAmong(uiSettingsRepository.currentEmulatorChoices().systems[system], installed) ?: installed.firstOrNull()
+            },
         )
+    }
+
+    /** Null for a folder Android hides (an app's own) or one on a card that isn't in. */
+    private fun folderExists(path: String): Boolean? {
+        val inside = path.removePrefix("/storage/")
+        val volume = if (inside.startsWith("emulated/")) "/storage/emulated/0" else "/storage/${inside.substringBefore('/')}"
+        if (inside == path || inside.contains("/Android/") || !File(volume).isDirectory) return null
+        return File(path).isDirectory
     }
 
     /** LumenDo: the RetroAchievements login carried to the emulators, their files read and written through PServer. */
@@ -206,7 +228,7 @@ class AppGraph(private val app: Application) {
             enabled = { system ->
                 uiSettingsRepository.currentAppPreferences().let { system in it.saveSyncSystems && it.savesPlace != dev.odinportal.lumen.core.saves.SaveServer.NOWHERE }
             },
-            folderFor = { system -> libraryRepository.savesLocation(system)?.let { dev.odinportal.lumen.core.saves.AndroidSavesFolder(app, it) } },
+            folderFor = { system -> systemsFolder.savesOf(system)?.let { dev.odinportal.lumen.core.saves.AndroidSavesFolder(app, android.net.Uri.parse(it)) } },
             server = {
                 val prefs = uiSettingsRepository.currentAppPreferences()
                 when (prefs.savesPlace) {
@@ -396,7 +418,6 @@ class AppGraph(private val app: Application) {
                         extras[dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM].orEmpty(),
                         game.title,
                         uiSettingsRepository.currentAppPreferences().romsTreeUri,
-                        uiSettingsRepository.currentAppPreferences().platformFolders.chosen[extras[dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM].orEmpty()],
                     )
                 }
             },
@@ -420,6 +441,7 @@ class AppGraph(private val app: Application) {
             retro = retroAchievements,
             emulatorLogins = emulatorLogins,
             emulatorSettings = emulatorSettings,
+            systemsFolder = systemsFolder,
             problemReport = dev.odinportal.lumen.home.report.AndroidProblemReportSource(app, crashGuard),
             pcHosts = pcHosts,
             secondDisplay = secondScreen.available,

@@ -57,7 +57,8 @@ enum class SaveSyncResult { NOTHING, SENT, FETCHED, KEPT_LOCAL, FAILED, OFF }
  * folder memory cards, Dolphin's GCI files, PSP SAVEDATA, RetroArch's `.srm`), learned session after session; they go
  * to the server as one zip when the game ends, and come back before it starts when the server has newer ones. Whatever a
  * fetch would overwrite is zipped into [backups] first; when both sides changed, this device's saves stay and the
- * server's are kept as a backup, as is anything newer there that a send would replace.
+ * server's are kept as a backup, as is anything newer there that a send would replace. A saves folder that is gone or
+ * empty never empties the server: nothing is sent, and the saves come back before the next game.
  */
 class SaveSync(
     private val stateFile: File,
@@ -101,8 +102,8 @@ class SaveSync(
         val folder = folderFor(system) ?: return@guarded SaveSyncResult.FAILED
         val files = folder.list()
         val changed = SaveBundle.changedDuring(files, launchedAt, at)
-        val present = files.map { it.path }.toSet()
-        val paths = (record.paths + changed).filter { it in present }.toSet()
+        // one that isn't there now stays known: with the folder gone or moved, the server's saves are still this game's
+        val paths = record.paths + changed
         update(game.id) { it.copy(paths = paths, launchedAt = null) }
         if (paths.isEmpty()) return@guarded SaveSyncResult.NOTHING
         send(game, folder, paths, force = false)
@@ -132,7 +133,10 @@ class SaveSync(
         return games.filter { systemOf(it) == system }.count { game -> guarded { get(game, folder, force = true) } == SaveSyncResult.FETCHED }
     }
 
-    /** [serverKept]: what the server has was already dealt with; else anything newer there is backed up before it goes. */
+    /**
+     * [serverKept]: what the server has was already dealt with; else anything newer there is backed up before it goes, as
+     * are saves this device had and doesn't any more (its folder gone, moved, or a file deleted).
+     */
     private suspend fun send(game: GameEntry, folder: SavesFolder, paths: Set<String>, force: Boolean, serverKept: Boolean = false): SaveSyncResult {
         val files = readAll(folder, paths)
         if (files.isEmpty()) return SaveSyncResult.NOTHING
@@ -143,13 +147,13 @@ class SaveSync(
         val key = remote.keyOf(game) ?: return SaveSyncResult.NOTHING
         if (!serverKept) {
             val latest = remote.latest(key)
-            if (latest != null && latest.version != step?.version) {
+            if (latest != null && (latest.version != step?.version || files.size < paths.size)) {
                 val theirs = SaveBundle.unzip(remote.fetch(latest))
                 if (theirs.isNotEmpty() && SaveBundle.hash(theirs) != hash) keepBackup(game.id, "server", theirs)
             }
         }
         val sent = remote.send(key, SaveBundle.zip(files))
-        inStep(game, remote, files.keys, hash, sent)
+        update(game.id) { it.copy(paths = files.keys, steps = it.steps + (remote.place to Step(hash, sent.version))) }
         return SaveSyncResult.SENT
     }
 
@@ -166,9 +170,14 @@ class SaveSync(
             // nothing there: not sent yet, deleted there, or another account or server
             return if (local.isNotEmpty() && !force) send(game, folder, record.paths, force = true, serverKept = true) else SaveSyncResult.NOTHING
         }
-        if (latest.version == step?.version && !force) {
-            // the server has nothing newer: what changed here and wasn't sent (offline at the end) goes now
-            return if (localChanged) send(game, folder, record.paths, force = false, serverKept = true) else SaveSyncResult.NOTHING
+        // no saves here at all (a new or emptied folder): the server's come back, even when it has nothing newer
+        if (latest.version == step?.version && !force && local.isNotEmpty()) {
+            if (!localChanged) return SaveSyncResult.NOTHING
+            // the server has nothing newer: what changed here and wasn't sent (offline at the end) goes now. The folder may
+            // be another one with older or fewer saves, so what it replaces is kept
+            val theirs = SaveBundle.unzip(remote.fetch(latest))
+            if (theirs.isNotEmpty() && SaveBundle.hash(theirs) != localHash) keepBackup(game.id, "server", theirs)
+            return send(game, folder, record.paths, force = false, serverKept = true)
         }
         val incoming = SaveBundle.unzip(remote.fetch(latest))
         if (incoming.isEmpty()) return SaveSyncResult.NOTHING

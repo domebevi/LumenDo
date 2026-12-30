@@ -5,12 +5,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.odinportal.lumen.core.emulators.EmulatorSettings
 import dev.odinportal.lumen.core.emulators.EmulatorSettingsState
 import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameEntry
 import dev.odinportal.lumen.core.library.GameSource
-import dev.odinportal.lumen.core.library.PlatformFolders
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Destination
@@ -19,24 +17,17 @@ import dev.odinportal.lumen.home.shell.HintSet
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.shell.rememberScreenFocus
 import dev.odinportal.lumen.home.sound.UiSound
-import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.ui.SettingsItem
 import dev.odinportal.lumen.home.ui.SettingsScreenFrame
 import dev.odinportal.lumen.home.ui.isFocusable
 import dev.odinportal.lumen.home.ui.rememberSettingsRowSteps
 import dev.odinportal.lumen.home.shell.choosePlatformLogo
-import dev.odinportal.lumen.home.shell.clearPlatformFolder
-import dev.odinportal.lumen.home.shell.clearPlatformSavesFolder
 import dev.odinportal.lumen.home.shell.getPlatformSaves
-import dev.odinportal.lumen.home.shell.pickDroidDeckFolder
-import dev.odinportal.lumen.home.shell.pickPlatformFolder
-import dev.odinportal.lumen.home.shell.pickPlatformSavesFolder
 import dev.odinportal.lumen.home.shell.removePlatformLogo
 import dev.odinportal.lumen.home.shell.romMPlatformLogo
 import dev.odinportal.lumen.home.shell.sendPlatformSaves
 import dev.odinportal.lumen.home.shell.setSaveSync
 import dev.odinportal.lumen.home.shell.setSystemEmulator
-import dev.odinportal.lumen.home.shell.useEmulatorSavesFolder
 import dev.odinportal.lumen.home.shell.useSteamFolder
 
 /**
@@ -44,9 +35,6 @@ import dev.odinportal.lumen.home.shell.useSteamFolder
  * saves folder, its logo and its games.
  */
 object PlatformKeys {
-    /** Whether each platform's games and saves folders are found by name in the Roms and Saves folders. */
-    const val AUTO = "platforms:auto"
-
     /** LumenDo: the PC games' platform (DroidDeck's exports), `steam` in the Roms folder like the others (user, 2026-12-29). */
     const val STEAM = "steam"
     const val FOLDER = "platform:folder"
@@ -61,9 +49,8 @@ object PlatformKeys {
     const val SAVES_GET = "platform:saves_get"
     const val LOGO_ROMM = "platform:logo_romm"
     const val LOGO_REMOVE = "platform:logo_remove"
-    const val SAVES_RESET = "platform:saves_reset"
 
-    /** Settings > Games > Folders: the Systems folder (Saves before). */
+    /** Settings > Games > Folders: the SYSTEMS folder (Saves before). */
     const val SAVES_ROOT = "platforms:saves"
 
     /** The row in Settings > Games that opens [system]'s page. */
@@ -84,51 +71,41 @@ internal fun platformGamesLabel(count: PlatformGames): String = when (count.loca
     else -> "${count.local} games"
 }
 
-/**
- * Where [system]'s games are read from: its chosen folder; else, with [PlatformFolders.auto] on, the folder named for it
- * in the ROMs folder ([found] by system id); else nowhere.
- */
-internal fun platformFolderLabel(system: String, folders: PlatformFolders, romsFolder: String?, found: Map<String, String>): String? =
-    folders.chosen[system]?.let(::treeFolderLabel)
-        ?: if (folders.auto && romsFolder != null) found[system]?.let { "${treeFolderLabel(romsFolder).trimEnd('/')}/$it" } else null
+/** Where [system]'s games are read from: the folder named for it in the ROMS folder ([found] by system id); null when it isn't there. */
+internal fun platformFolderLabel(system: String, romsFolder: String?, found: Map<String, String>): String? =
+    if (romsFolder == null) null else found[system]?.let { "${treeFolderLabel(romsFolder).trimEnd('/')}/$it" }
 
-/** A platform page's saves rows: the folder in use (A picks another), then going back to the Saves folder's. */
-internal fun platformSavesItems(
-    system: String,
-    name: String,
-    folders: PlatformFolders,
-    savesRoot: String?,
-    found: Map<String, String>,
-    pick: () -> Unit,
-    reset: () -> Unit,
-    /** Where the emulator keeps them now, as a path; null when it isn't known. */
-    emulators: String? = null,
-): List<SettingsItem> {
-    val chosen = folders.chosen[system]
-    val elsewhere = emulators?.takeIf { path -> chosen?.let(EmulatorSettings::pathOf)?.let { !it.equals(path, ignoreCase = true) } == true }
-    val label = platformFolderLabel(system, folders, savesRoot, found)
-    return listOfNotNull(
-        SettingsItem.Action(
-            key = PlatformKeys.SAVES,
-            label = "Saves folder",
-            about = when {
-                elsewhere != null -> "The emulator now uses ${storageLabel(elsewhere)}. A picks another."
-                chosen != null -> "Chosen for $name. A picks another."
-                label != null -> "Found in your Systems folder. A picks another."
-                else -> "A picks the folder with the $name saves."
-            },
-            onActivate = pick,
-            trailingText = label ?: "Not set",
-        ),
-        SettingsItem.Action(
-            key = PlatformKeys.SAVES_RESET,
-            label = "Use the Systems folder's",
-            about = "Uses the $name folder inside your Systems folder again.",
-            onActivate = reset,
-            chevron = false,
-        ).takeIf { chosen != null },
+/** A platform page's games folder: always the one named for it in ROMS, so there is nothing to choose (user, 2026-12-30). */
+internal fun platformFolderItem(system: String, romsFolder: String?, found: Map<String, String>): SettingsItem {
+    val label = platformFolderLabel(system, romsFolder, found)
+    return SettingsItem.Action(
+        key = PlatformKeys.FOLDER,
+        label = "Games folder",
+        about = when {
+            romsFolder == null -> "Choose the ROMS folder first, in Games > Folders."
+            label == null -> "Make a ${Emulation.system(system)?.folders?.first() ?: system} folder in ROMS."
+            else -> null
+        },
+        onActivate = null,
+        trailingText = label ?: "Not there",
     )
 }
+
+/**
+ * A platform page's saves folder: where its emulator keeps them ([emulators], a path). They sync when that is inside SYSTEMS
+ * or ROMS ([location]); A opens the emulators' folders, to set it.
+ */
+internal fun platformSavesItem(emulators: String?, location: String?, openEmulators: (() -> Unit)?): SettingsItem = SettingsItem.Action(
+    key = PlatformKeys.SAVES,
+    label = "Saves folder",
+    about = when {
+        location != null -> null
+        emulators != null -> "Not in SYSTEMS, so they don't sync."
+        else -> "LumenDo can't tell where the emulator keeps them, so they don't sync."
+    },
+    onActivate = openEmulators,
+    trailingText = emulators?.let(::storageLabel) ?: location?.let(::treeFolderLabel) ?: "Unknown",
+)
 
 /**
  * A platform page's saves sync rows (user, 2026-12-20): sync on or off, then (on) send every game's saves now, or take
@@ -182,10 +159,10 @@ internal fun platformLogoItems(hasLogo: Boolean, romM: Boolean, pick: () -> Unit
     ).takeIf { hasLogo },
 )
 
-/** The platforms Settings lists: those with games, a chosen folder or an emulator installed, in Lumen's order. */
-internal fun listedPlatforms(games: List<GameEntry>, folders: PlatformFolders, installed: Map<String, List<String>>): List<String> =
+/** The platforms Settings lists: those with games or an emulator installed, in Lumen's order. */
+internal fun listedPlatforms(games: List<GameEntry>, installed: Map<String, List<String>>): List<String> =
     Emulation.systems.map { it.id }.filter { id ->
-        id in folders.chosen || installed[id].orEmpty().isNotEmpty() || games.any { it.launchExtras[Emulation.EXTRA_SYSTEM] == id }
+        installed[id].orEmpty().isNotEmpty() || games.any { it.launchExtras[Emulation.EXTRA_SYSTEM] == id }
     }
 
 /** Settings > Games' platform rows: one per listed platform, with its emulator ([emulatorOf]) and how many games it has here. */
@@ -228,7 +205,6 @@ internal fun steamPlatformItems(
     romsFolder: String?,
     folder: String?,
     games: PlatformGames,
-    pick: () -> Unit,
     useRomsFolder: () -> Unit,
     rescan: () -> Unit,
 ): List<SettingsItem> {
@@ -238,17 +214,17 @@ internal fun steamPlatformItems(
             key = PlatformKeys.FOLDER,
             label = "Games folder",
             about = when {
-                inRoms -> "DroidDeck exports its Frontend files here. A picks another."
-                folder != null -> "Not in your Roms folder. A picks another."
-                else -> "A picks the folder DroidDeck exports to."
+                inRoms -> "DroidDeck exports its Frontend files here."
+                folder != null -> "Not in your ROMS folder."
+                else -> "Choose the ROMS folder first, in Games > Folders."
             },
-            onActivate = pick,
+            onActivate = null,
             trailingText = folder?.let(::treeFolderLabel) ?: "Not set",
         ),
         SettingsItem.Action(
             key = PlatformKeys.FOLDER_RESET,
-            label = "Use the Roms folder's",
-            about = "Reads steam inside your Roms folder, made if missing. Then export from DroidDeck again.",
+            label = "Use the ROMS folder's",
+            about = "Reads steam inside your ROMS folder, made if missing. Then export from DroidDeck again.",
             onActivate = useRomsFolder,
             chevron = false,
         ).takeIf { !inRoms && romsFolder != null },
@@ -293,7 +269,6 @@ private fun SteamPlatformScreen(controller: ShellController, entry: BackStackEnt
         controller, entry, STEAM_PLATFORM,
         steamPlatformItems(
             romsFolder, folder, steamPlatformGames(games),
-            pick = controller::pickDroidDeckFolder,
             useRomsFolder = controller::useSteamFolder,
             rescan = controller::refreshLibrary,
         ),
@@ -304,13 +279,10 @@ private fun SteamPlatformScreen(controller: ShellController, entry: BackStackEnt
 private fun EmulatedPlatformScreen(controller: ShellController, entry: BackStackEntry, system: String) {
     val deps = controller.deps
     val games by deps.library.games.collectAsStateWithLifecycle()
-    val folders by deps.libraryActions.platformFolders.collectAsStateWithLifecycle()
     val romsFolder by deps.libraryActions.romsFolder.collectAsStateWithLifecycle()
     val choices by deps.libraryActions.emulatorChoices.collectAsStateWithLifecycle()
-    val found by produceState(emptyMap<String, String>(), romsFolder, folders) { value = deps.libraryActions.systemFolderNames() }
-    val saveFolders by deps.libraryActions.saveFolders.collectAsStateWithLifecycle()
+    val found by produceState(emptyMap<String, String>(), romsFolder) { value = deps.libraryActions.systemFolderNames() }
     val savesRoot by deps.libraryActions.savesFolder.collectAsStateWithLifecycle()
-    val savesFound by produceState(emptyMap<String, String>(), savesRoot, saveFolders) { value = deps.libraryActions.saveFolderNames() }
     val packages = deps.libraryActions.installedEmulators(system)
     val emulator = platformEmulator(packages, choices.systems[system])
     val emulatorSettings by produceState<EmulatorSettingsState?>(null, emulator) {
@@ -320,55 +292,30 @@ private fun EmulatedPlatformScreen(controller: ShellController, entry: BackStack
     val emulatorSaves by produceState<String?>(null, emulator) {
         value = null
         value = emulator?.let { deps.emulatorSettings?.savesFolder(it, system) }
-        value?.let { controller.useEmulatorSavesFolder(system, it) }
     }
+    val saves by produceState<String?>(null, emulator, savesRoot, romsFolder) { value = deps.systemsFolder?.savesOf(system) }
     val logos by deps.platformLogos.logos.collectAsStateWithLifecycle()
     val romM by deps.romm.state.collectAsStateWithLifecycle()
     val syncing by deps.saveSync.systems.collectAsStateWithLifecycle()
     val savesPlace by deps.saveSync.place.collectAsStateWithLifecycle()
     val drive by deps.drive.state.collectAsStateWithLifecycle()
     val name = Emulation.system(system)?.name ?: system
-    val colors = Lumen.colors
     val count = platformGames(system, games)
-    val chosen = folders.chosen[system]
-    val folderLabel = platformFolderLabel(system, folders, romsFolder, found)
 
     val items = listOfNotNull(
-        SettingsItem.Action(
-            key = PlatformKeys.FOLDER,
-            label = "Games folder",
-            about = when {
-                chosen != null -> "Chosen for $name. A picks another."
-                folderLabel != null -> "Found in your Roms folder. A picks another."
-                else -> "A picks the folder with the $name games."
-            },
-            onActivate = { controller.pickPlatformFolder(system) },
-            trailingText = folderLabel ?: "Not set",
-            trailingColor = if (folderLabel == null) colors.ink60 else colors.ink85,
-        ),
-        SettingsItem.Action(
-            key = PlatformKeys.FOLDER_RESET,
-            label = "Use the Roms folder's",
-            about = "Reads the $name folder inside your Roms folder again.",
-            onActivate = { controller.clearPlatformFolder(system) },
-            chevron = false,
-        ).takeIf { chosen != null },
+        platformFolderItem(system, romsFolder, found),
         emulatorRow(system, packages, choices.systems[system]) { controller.setSystemEmulator(system, it) },
         SettingsItem.Action(
             key = PlatformKeys.EMULATOR_SETTINGS,
             label = "Emulator settings",
             onActivate = { controller.navigate(Destination.EmulatorSettings(system)) },
         ).takeIf { emulatorSettings?.hasDisplay == true },
-        *platformSavesItems(
-            system, name, saveFolders, savesRoot, savesFound,
-            pick = { controller.pickPlatformSavesFolder(system, emulatorSaves) },
-            reset = { controller.clearPlatformSavesFolder(system) },
-            emulators = emulatorSaves,
-        ).toTypedArray(),
+        // the Switch's emulators aren't in SYSTEMS (user, 2026-12-30)
+        platformSavesItem(emulatorSaves, saves, { controller.navigate(Destination.EmulatorFolders) }.takeIf { system != "switch" }).takeIf { emulator != null },
         *platformSaveSyncItems(
             place = savesPlace,
             on = system in syncing,
-            ready = savesPlace in savesPlaces(romM = romM.address != null, drive = drive.connected) && (system in syncing || platformFolderLabel(system, saveFolders, savesRoot, savesFound) != null),
+            ready = savesPlace in savesPlaces(romM = romM.address != null, drive = drive.connected) && (system in syncing || saves != null),
             toggle = { controller.setSaveSync(system, it) },
             send = { controller.sendPlatformSaves(system) },
             get = { controller.getPlatformSaves(system) },

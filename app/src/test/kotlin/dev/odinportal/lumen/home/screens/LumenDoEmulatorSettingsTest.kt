@@ -124,21 +124,4 @@ class LumenDoEmulatorSettingsTest {
         compose.waitForIdle()
         compose.onNodeWithText("Emulator settings").assertDoesNotExist()
     }
-
-    @Test
-    fun aPlatformsSavesFolderIsItsEmulatorsWhenLumenCanReadIt() {
-        val roms = "content://com.android.externalstorage.documents/tree/primary%3AAndroid"
-        compose.runOnUiThread { shell.library.roms.value = roms }
-        show(Destination.Platform("gc"))
-        val folder = shell.library.saveFolders.value.chosen["gc"]
-        assertEquals("$roms/document/primary%3AAndroid%2Fdata%2F$dolphin%2Ffiles%2FGC", folder)
-    }
-
-    @Test
-    fun aSavesFolderAlreadyChosenStays() {
-        shell.library.roms.value = "content://com.android.externalstorage.documents/tree/primary%3AAndroid"
-        shell.library.saveFolders.value = dev.odinportal.lumen.core.library.PlatformFolders(chosen = mapOf("gc" to "content://mine"))
-        show(Destination.Platform("gc"))
-        assertEquals("content://mine", shell.library.saveFolders.value.chosen["gc"])
-    }
 }

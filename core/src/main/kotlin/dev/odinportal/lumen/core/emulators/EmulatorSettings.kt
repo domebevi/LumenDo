@@ -15,8 +15,11 @@ data class EmulatorSettingsState(
     val savesFolder: String?,
 )
 
-/** LumenDo: where an emulator keeps its data and looks for BIOS files, as paths; [bios] is null when Lumen can't tell. */
-data class EmulatorFolders(val data: String, val bios: String? = null)
+/**
+ * LumenDo: where an emulator keeps its data and looks for BIOS files, as paths; [bios] is null when Lumen can't tell.
+ * [there]: false when its settings name a folder that is gone.
+ */
+data class EmulatorFolders(val data: String, val bios: String? = null, val there: Boolean = true)
 
 /** LumenDo: the emulators' own settings, read and changed from a platform's page (user, 2026-12-30). */
 class EmulatorSettings(private val editor: EmulatorFileEditor, private val sdCard: () -> String?) {
@@ -46,8 +49,9 @@ class EmulatorSettings(private val editor: EmulatorFileEditor, private val sdCar
             else -> {
                 val settings = profile.settingsPath(packageName)?.let { text(it) }
                 val folder = profile.folder(packageName, settings, sdCard()) ?: return null
-                if (text("$folder/${profile.files.first()}") == null) return null
-                EmulatorFolders(folder.removeSuffix("/SYSTEM").takeIf { profile == PpssppProfile } ?: folder)
+                val there = text("$folder/${profile.files.first()}") != null
+                if (!there && settings == null) return null
+                EmulatorFolders(folder.removeSuffix("/SYSTEM").takeIf { profile == PpssppProfile } ?: folder, there = there)
             }
         }
     }
@@ -107,9 +111,10 @@ class EmulatorSettings(private val editor: EmulatorFileEditor, private val sdCar
         /** [path] (`/storage/1234-ABCD/SAVE/Dolphin/GC`) as a folder inside the granted [tree]; null when it is outside it. */
         fun folderInside(tree: Uri, path: String): Uri? {
             val top = EmulatorProfile.pathOf(tree.toString()) ?: return null
-            if (path != top && !path.startsWith("$top/")) return null
+            // Android's shared storage doesn't tell Systems from SYSTEMS
+            if (!path.equals(top, ignoreCase = true) && !path.startsWith("$top/", ignoreCase = true)) return null
             val base = SafLocation.documentId(tree)
-            val rest = path.removePrefix(top).trimStart('/')
+            val rest = path.drop(top.length).trimStart('/')
             return SafLocation.folderInside(tree, if (rest.isEmpty() || base.endsWith(":")) base + rest else "$base/$rest")
         }
     }

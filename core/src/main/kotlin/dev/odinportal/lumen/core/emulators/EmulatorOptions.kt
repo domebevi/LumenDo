@@ -275,7 +275,7 @@ internal class RetroArchOptions(private val core: String, private val option: St
             else -> folderIn(cfg, "system_directory") ?: "${EmulatorProfile.INTERNAL}/RetroArch/system"
         }
 
-        private fun folderIn(cfg: String?, key: String): String? =
+        internal fun folderIn(cfg: String?, key: String): String? =
             cfg?.let { ConfigText.get(it, null, key) }?.takeIf { it.startsWith("/") }?.trimEnd('/')
 
         /** Of RetroArch's list: 22 is the core's own shape, 24 the whole screen. */

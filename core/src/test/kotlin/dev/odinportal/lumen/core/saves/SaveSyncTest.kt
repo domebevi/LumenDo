@@ -162,6 +162,53 @@ class SaveSyncTest {
     }
 
     @Test
+    fun anEmptiedFolderSendsNothingAndTheSavesComeBack() = runBlocking {
+        sync.launched(game, 10_000)
+        folder.files["Card/a.gci"] = byteArrayOf(1) to 15_000L
+        folder.files["Card/b.gci"] = byteArrayOf(2) to 15_000L
+        sync.ended(game, 20_000)
+        // the folder was deleted or renamed: the session ends with nothing in it
+        folder.files.clear()
+        sync.launched(game, 30_000)
+        assertEquals(SaveSyncResult.NOTHING, sync.ended(game, 40_000))
+        assertEquals(1, server.sends)
+        // the server has nothing newer, and its saves come back all the same
+        assertEquals(SaveSyncResult.FETCHED, sync.beforeLaunch(game))
+        assertEquals(setOf("Card/a.gci", "Card/b.gci"), folder.files.keys)
+        assertEquals(1, server.sends)
+    }
+
+    @Test
+    fun savesMissingHereAreBackedUpBeforeASendReplacesThem() = runBlocking {
+        sync.launched(game, 10_000)
+        folder.files["Card/a.gci"] = byteArrayOf(1) to 15_000L
+        folder.files["Card/b.gci"] = byteArrayOf(2) to 15_000L
+        sync.ended(game, 20_000)
+        // offline at the start, in a new folder: the game makes one new save
+        folder.files.clear()
+        sync.launched(game, 30_000)
+        folder.files["Card/a.gci"] = byteArrayOf(3) to 35_000L
+        assertEquals(SaveSyncResult.SENT, sync.ended(game, 40_000))
+        val backup = File(dir, "backups").walk().first { it.name.endsWith("-server.zip") }
+        assertEquals(setOf("Card/a.gci", "Card/b.gci"), SaveBundle.unzip(backup.readBytes()).keys)
+        assertEquals(setOf("Card/a.gci"), sync.record(game.id)!!.paths)
+        // in step: one backup is enough
+        assertEquals(SaveSyncResult.NOTHING, sync.beforeLaunch(game))
+    }
+
+    @Test
+    fun aFileMissingBeforeTheGameIsBackedUpTooWhenTheRestGoes() = runBlocking {
+        sync.launched(game, 10_000)
+        folder.files["Card/a.gci"] = byteArrayOf(1) to 15_000L
+        folder.files["Card/b.gci"] = byteArrayOf(2) to 15_000L
+        sync.ended(game, 20_000)
+        folder.files.remove("Card/b.gci")
+        assertEquals(SaveSyncResult.SENT, sync.beforeLaunch(game))
+        val backup = File(dir, "backups").walk().first { it.name.endsWith("-server.zip") }
+        assertArrayEquals(byteArrayOf(2), SaveBundle.unzip(backup.readBytes())["Card/b.gci"])
+    }
+
+    @Test
     fun aStateFromBeforeDriveIsRomMs() = runBlocking {
         folder.files["Card/a.gci"] = byteArrayOf(1) to 15_000L
         val hash = SaveBundle.hash(mapOf("Card/a.gci" to byteArrayOf(1)))

@@ -33,16 +33,10 @@ data class AppPreferences(
     val onboardingDone: Boolean = false,
     /** Folder grants Android still held were matched to the folders once ([dev.odinportal.lumen.core.library.LibraryFolders.adopt]). */
     val heldGrantsAdopted: Boolean = false,
-    /** LumenDo: each platform's games folder, found by name in [romsTreeUri] or chosen (user, 2026-12-20). */
-    val platformFolders: dev.odinportal.lumen.core.library.PlatformFolders = dev.odinportal.lumen.core.library.PlatformFolders(),
-    /** LumenDo: tree URI of the main folder, with the Roms, Systems and BIOS folders inside, or null (user, 2026-12-30). */
-    val mainTreeUri: String? = null,
     /** LumenDo: the BIOS folder, or null. */
     val biosTreeUri: String? = null,
-    /** LumenDo: the Systems folder (a folder per emulator; before 2026-12-30 Saves, a folder per system), or null. */
+    /** LumenDo: the SYSTEMS folder (a folder per emulator), or null; the name it is stored under is from when it was Saves. */
     val savesTreeUri: String? = null,
-    /** LumenDo: each platform's saves folder, found by name in [savesTreeUri] or chosen (Dolphin's own, say). */
-    val saveFolders: dev.odinportal.lumen.core.library.PlatformFolders = dev.odinportal.lumen.core.library.PlatformFolders(),
     /** LumenDo: the platforms whose saves sync with the RomM server (off until turned on). */
     val saveSyncSystems: Set<String> = emptySet(),
     /** LumenDo: where saves are kept ([dev.odinportal.lumen.core.saves.SaveServer]'s places; user, 2026-12-29). */
@@ -108,30 +102,10 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         }
     }
 
-    /** LumenDo: the platforms' games folders (user, 2026-12-20). */
-    suspend fun updatePlatformFolders(transform: (dev.odinportal.lumen.core.library.PlatformFolders) -> dev.odinportal.lumen.core.library.PlatformFolders) {
-        store.edit { prefs ->
-            val now = dev.odinportal.lumen.core.library.PlatformFolders(
-                auto = prefs[Keys.AUTO_PLATFORM_FOLDERS] ?: true,
-                chosen = dev.odinportal.lumen.core.library.PlatformFolders.decode(prefs[Keys.PLATFORM_ROMS_TREE_URIS]),
-            )
-            val next = transform(now)
-            prefs[Keys.AUTO_PLATFORM_FOLDERS] = next.auto
-            if (next.chosen.isEmpty()) prefs.remove(Keys.PLATFORM_ROMS_TREE_URIS) else prefs[Keys.PLATFORM_ROMS_TREE_URIS] = dev.odinportal.lumen.core.library.PlatformFolders.encode(next.chosen)
-        }
-    }
-
-    /** LumenDo: the Saves folder (user, 2026-12-20). */
+    /** LumenDo: the SYSTEMS folder (user, 2026-12-20). */
     suspend fun setSavesTreeUri(uri: String?) {
         store.edit { prefs ->
             if (uri == null) prefs.remove(Keys.SAVES_TREE_URI) else prefs[Keys.SAVES_TREE_URI] = uri
-        }
-    }
-
-    /** LumenDo: the folder that holds Roms, Systems and BIOS (user, 2026-12-30). */
-    suspend fun setMainTreeUri(uri: String?) {
-        store.edit { prefs ->
-            if (uri == null) prefs.remove(Keys.MAIN_TREE_URI) else prefs[Keys.MAIN_TREE_URI] = uri
         }
     }
 
@@ -157,19 +131,6 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         store.edit { prefs ->
             val now = prefs[Keys.SAVE_SYNC_SYSTEMS].orEmpty()
             prefs[Keys.SAVE_SYNC_SYSTEMS] = if (on) now + system else now - system
-        }
-    }
-
-    /** LumenDo: the platforms' saves folders (user, 2026-12-20). */
-    suspend fun updateSaveFolders(transform: (dev.odinportal.lumen.core.library.PlatformFolders) -> dev.odinportal.lumen.core.library.PlatformFolders) {
-        store.edit { prefs ->
-            val now = dev.odinportal.lumen.core.library.PlatformFolders(
-                auto = prefs[Keys.AUTO_SAVE_FOLDERS] ?: true,
-                chosen = dev.odinportal.lumen.core.library.PlatformFolders.decode(prefs[Keys.PLATFORM_SAVES_TREE_URIS]),
-            )
-            val next = transform(now)
-            prefs[Keys.AUTO_SAVE_FOLDERS] = next.auto
-            if (next.chosen.isEmpty()) prefs.remove(Keys.PLATFORM_SAVES_TREE_URIS) else prefs[Keys.PLATFORM_SAVES_TREE_URIS] = dev.odinportal.lumen.core.library.PlatformFolders.encode(next.chosen)
         }
     }
 
@@ -279,20 +240,11 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         libraryTreeUri = this[Keys.LIBRARY_TREE_URI],
         onboardingDone = this[Keys.ONBOARDING_DONE] ?: false,
         heldGrantsAdopted = this[Keys.HELD_GRANTS_ADOPTED] ?: false,
-        platformFolders = dev.odinportal.lumen.core.library.PlatformFolders(
-            auto = this[Keys.AUTO_PLATFORM_FOLDERS] ?: true,
-            chosen = dev.odinportal.lumen.core.library.PlatformFolders.decode(this[Keys.PLATFORM_ROMS_TREE_URIS]),
-        ),
-        mainTreeUri = this[Keys.MAIN_TREE_URI],
         biosTreeUri = this[Keys.BIOS_TREE_URI],
         savesTreeUri = this[Keys.SAVES_TREE_URI],
         saveSyncSystems = this[Keys.SAVE_SYNC_SYSTEMS].orEmpty(),
         savesPlace = this[Keys.SAVES_PLACE] ?: dev.odinportal.lumen.core.saves.SaveServer.ROMM,
         driveAccount = this[Keys.DRIVE_ACCOUNT],
-        saveFolders = dev.odinportal.lumen.core.library.PlatformFolders(
-            auto = this[Keys.AUTO_SAVE_FOLDERS] ?: true,
-            chosen = dev.odinportal.lumen.core.library.PlatformFolders.decode(this[Keys.PLATFORM_SAVES_TREE_URIS]),
-        ),
     )
 
     private fun Preferences.toEmulatorChoices() = EmulatorChoices(
@@ -370,16 +322,11 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         val WALLPAPERS_TREE_URI = stringPreferencesKey("wallpapers_tree_uri")
         val ROMS_TREE_URI = stringPreferencesKey("roms_tree_uri")
         val EXTRA_ROMS_TREE_URIS = stringSetPreferencesKey("extra_roms_tree_uris")
-        val AUTO_PLATFORM_FOLDERS = booleanPreferencesKey("auto_platform_folders")
-        val PLATFORM_ROMS_TREE_URIS = stringSetPreferencesKey("platform_roms_tree_uris")
-        val MAIN_TREE_URI = stringPreferencesKey("main_tree_uri")
         val BIOS_TREE_URI = stringPreferencesKey("bios_tree_uri")
         val SAVES_TREE_URI = stringPreferencesKey("saves_tree_uri")
         val SAVES_PLACE = stringPreferencesKey("saves_place")
         val DRIVE_ACCOUNT = stringPreferencesKey("drive_account")
         val SAVE_SYNC_SYSTEMS = stringSetPreferencesKey("save_sync_systems")
-        val AUTO_SAVE_FOLDERS = booleanPreferencesKey("auto_save_folders")
-        val PLATFORM_SAVES_TREE_URIS = stringSetPreferencesKey("platform_saves_tree_uris")
         val LIBRARY_TREE_URI = stringPreferencesKey("library_tree_uri")
         val HELD_GRANTS_ADOPTED = booleanPreferencesKey("held_grants_adopted")
         val TEXT_SIZE = stringPreferencesKey("text_size")

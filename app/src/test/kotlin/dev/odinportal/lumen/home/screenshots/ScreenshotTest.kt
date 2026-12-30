@@ -193,7 +193,7 @@ open class ScreenshotTest {
     fun settingsSoundSection() = shoot("settings-sound") { openSettingsOn(SettingsGroup.SOUND, "music_volume") }
 
     @Test
-    fun settingsLibrarySection() = shoot("settings-library", folder = FOLDER_URI) { openSettingsOn(SettingsGroup.GAMES, FolderSettingsKeys.GAMES) }
+    fun settingsLibrarySection() = shoot("settings-library", folder = FOLDER_URI) { openSettingsOn(SettingsGroup.FOLDERS, FolderSettingsKeys.GAMES) }
 
     @Test
     fun settingsConnectionsSection() = shoot("settings-connections") { openSettingsOn(SettingsGroup.CONNECTIONS, ConnectionKeys.row(ConnectionKeys.ROMM)) }

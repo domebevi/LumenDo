@@ -123,13 +123,6 @@ class FakeLibraryRepository(initial: List<GameEntry>) : LibraryRepository, Libra
         roms.value = null
     }
 
-    /** LumenDo: each platform's own saves folder. */
-    override val saveFolders = MutableStateFlow(dev.odinportal.lumen.core.library.PlatformFolders())
-
-    override suspend fun setPlatformSavesFolder(system: String, treeUri: String?) {
-        saveFolders.value = saveFolders.value.let { it.copy(chosen = if (treeUri == null) it.chosen - system else it.chosen + (system to treeUri)) }
-    }
-
     val library = MutableStateFlow<String?>(null)
     override val libraryFolder: StateFlow<String?> = library
 

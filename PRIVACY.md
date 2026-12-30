@@ -50,7 +50,7 @@ downloads altogether, in Settings > Art and Downloads.
   when the art cache is cleared. Choosing "Next ... from SteamGridDB" asks SteamGridDB (or Lumen's artwork server) for
   that game's pictures as the automatic art does. The emulator (and RetroArch core) you pick for each system or game
   is kept as its package name, on the device and in your backups.
-- **Folders you pick** (LumenDo: the main, Roms, Systems and BIOS folders, and a games or saves folder chosen for a platform) are
+- **Folders you pick** (LumenDo: the ROMS, SYSTEMS and BIOS folders) are
   kept as Android folder permissions on the device.
 - **Your Google account's address** (LumenDo), with Google Drive connected: kept to show whose Drive it is. The sign-in
   itself is held by Google Play services, not LumenDo. Disconnect removes both; the saves on your Drive stay.

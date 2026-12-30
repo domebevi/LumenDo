@@ -145,12 +145,10 @@ class RomMLibrary(
         systemId: String,
         title: String,
         romsTree: String?,
-        // LumenDo: the platform's own games folder, when one is chosen: the game goes straight into it
-        platformTree: String? = null,
     ): String? =
         withContext(Dispatchers.IO) {
             val cfg = current() ?: return@withContext "Set up your RomM server in Game sources first."
-            val tree = (platformTree ?: romsTree)?.let(Uri::parse) ?: return@withContext "Choose a ROMs folder in Game sources first: games from RomM are saved there."
+            val tree = romsTree?.let(Uri::parse) ?: return@withContext "Choose a ROMs folder in Game sources first: games from RomM are saved there."
             val system = Emulation.system(systemId) ?: return@withContext "Lumen doesn't play $systemId games."
             val resolver = context.contentResolver
             val treeUri = SafLocation.grantUri(tree)
@@ -159,7 +157,7 @@ class RomMLibrary(
             var partial: Uri? = null
             mutable.update { it.copy(downloading = title, progress = 0f) }
             try {
-                val folderId = (if (platformTree != null) rootId else childFolder(treeUri, rootId, system.folders.first()))
+                val folderId = childFolder(treeUri, rootId, system.folders.first())
                     ?: return@withContext "Lumen can't save in your ROMs folder. Choose it again in Game sources."
                 val folderUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, folderId)
                 // a partial file left by a download that stopped goes first

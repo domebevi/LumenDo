@@ -36,13 +36,10 @@ import dev.odinportal.lumen.home.shell.formatBytes
 import dev.odinportal.lumen.home.shell.pickGameNativeFolder
 import dev.odinportal.lumen.home.shell.pickRomsFolder
 import dev.odinportal.lumen.home.shell.pickBiosFolder
-import dev.odinportal.lumen.home.shell.pickMainFolder
 import dev.odinportal.lumen.home.shell.pickSavesFolder
 import dev.odinportal.lumen.home.shell.pickWallpapersFolder
 import dev.odinportal.lumen.home.shell.reportProblem
 import dev.odinportal.lumen.home.shell.restoreSettings
-import dev.odinportal.lumen.home.shell.setAutoPlatformFolders
-import dev.odinportal.lumen.home.shell.setAutoSaveFolders
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.SeleneWallpapers
 import dev.odinportal.lumen.home.theme.baseColour
@@ -62,7 +59,7 @@ import dev.odinportal.lumen.privileged.PrivilegedState
 internal fun settingsItems(controller: ShellController, open: (SettingsGroup) -> Unit): List<SettingsItem> {
     val settings by controller.deps.uiSettings.collectAsStateWithLifecycle()
     return lookItems(controller, settings, open) +
-        gamesItems(controller) +
+        gamesItems(controller, open) +
         controllersItems(controller, settings) +
         savesPlaceItems(controller) +
         connectionRows(rememberConnections(controller)) { key -> controller.navigate(Destination.Connections(key)) } +
@@ -221,7 +218,7 @@ private fun backgroundTile(background: HomeBackground, picture: String?): Choice
 private const val GAME_ART_SAMPLE = "file:///android_asset/third_party/sample/expedition33-hero.jpg"
 
 @Composable
-private fun gamesItems(controller: ShellController): List<SettingsItem> {
+private fun gamesItems(controller: ShellController, open: (SettingsGroup) -> Unit): List<SettingsItem> {
     val deps = controller.deps
     val library = deps.libraryActions
     val games by deps.library.games.collectAsStateWithLifecycle()
@@ -229,12 +226,9 @@ private fun gamesItems(controller: ShellController): List<SettingsItem> {
     val removed by library.removedGames.collectAsStateWithLifecycle()
     val romsFolder by library.romsFolder.collectAsStateWithLifecycle()
     val savesFolder by library.savesFolder.collectAsStateWithLifecycle()
-    val mainFolder by library.mainFolder.collectAsStateWithLifecycle()
     val biosFolder by library.biosFolder.collectAsStateWithLifecycle()
     val gameNativeFolder by library.gameNativeFolder.collectAsStateWithLifecycle()
     val steamFolder by library.droidDeckFolder.collectAsStateWithLifecycle()
-    val platformFolders by library.platformFolders.collectAsStateWithLifecycle()
-    val saveFolders by library.saveFolders.collectAsStateWithLifecycle()
     val emulatorChoices by library.emulatorChoices.collectAsStateWithLifecycle()
     val collections by controller.collections.all.collectAsStateWithLifecycle()
     val collectionOrder by deps.preferences.collectionOrder.collectAsStateWithLifecycle()
@@ -246,7 +240,13 @@ private fun gamesItems(controller: ShellController): List<SettingsItem> {
     var installedApps by remember { mutableStateOf(deps.sourceApps.installedSources()) }
     var installedEmulators by remember { mutableStateOf(emulators()) }
     var launchCoverOn by remember { mutableStateOf(deps.launchCover.isTurnedOn()) }
+    var visits by remember { mutableIntStateOf(0) }
+    // a folder renamed or deleted while another screen was up
+    val gone by produceState(emptySet<String>(), romsFolder, savesFolder, biosFolder, visits) {
+        value = listOfNotNull(romsFolder, savesFolder, biosFolder).filterNot { library.isThere(it) }.toSet()
+    }
     OnResume {
+        visits++
         installedApps = deps.sourceApps.installedSources()
         installedEmulators = emulators()
         launchCoverOn = deps.launchCover.isTurnedOn()
@@ -255,14 +255,17 @@ private fun gamesItems(controller: ShellController): List<SettingsItem> {
     LaunchedEffect(serviceChecks) { launchCoverOn = deps.launchCover.isTurnedOn() }
     val dim = Lumen.colors.ink70
     val openPlatform = { system: String -> controller.navigate(Destination.Platform(system)) }
-    return listOfNotNull(
-        steamPlatformRow(games, openPlatform).takeIf { GameSource.DROIDDECK in installedApps || steamFolder != null },
-        *platformRows(
-            listedPlatforms(games, platformFolders, installedEmulators),
+    val platforms = listOfNotNull(steamPlatformRow(games, openPlatform).takeIf { GameSource.DROIDDECK in installedApps || steamFolder != null }) +
+        platformRows(
+            listedPlatforms(games, installedEmulators),
             games,
             emulatorOf = { system -> platformEmulatorName(installedEmulators[system].orEmpty(), emulatorChoices.systems[system]) },
             open = openPlatform,
-        ).toTypedArray(),
+        )
+    return listOfNotNull(
+        pageRow(SettingsGroup.PLATFORMS, open, platforms.size.toString()).takeIf { platforms.isNotEmpty() },
+        *platforms.toTypedArray(),
+        pageRow(SettingsGroup.FOLDERS, open, "Not found".takeIf { gone.isNotEmpty() } ?: "Not set".takeIf { romsFolder == null }),
         SettingsItem.Action(
             key = SettingsKeys.TAB_ORDER,
             // LumenDo: the tabs' order, and which to hide (user, 2026-12-12)
@@ -292,22 +295,16 @@ private fun gamesItems(controller: ShellController): List<SettingsItem> {
             FolderState(
                 games = romsFolder,
                 saves = savesFolder,
-                main = mainFolder,
                 bios = biosFolder,
                 gameNative = gameNativeFolder,
                 gameNativeInstalled = GameSource.GAMENATIVE in installedApps,
-                matchByName = platformFolders.auto && saveFolders.auto,
+                gone = gone,
             ),
             FolderActions(
-                chooseMain = controller::pickMainFolder,
                 chooseGames = controller::pickRomsFolder,
                 chooseSaves = controller::pickSavesFolder,
                 chooseBios = controller::pickBiosFolder,
                 openEmulators = { controller.navigate(Destination.EmulatorFolders) },
-                setMatchByName = { on ->
-                    controller.setAutoPlatformFolders(on)
-                    controller.setAutoSaveFolders(on)
-                },
                 chooseGameNative = controller::pickGameNativeFolder,
                 rescan = controller::refreshLibrary,
             ),

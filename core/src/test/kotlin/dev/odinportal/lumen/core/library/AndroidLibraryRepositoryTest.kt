@@ -336,43 +336,23 @@ class AndroidLibraryRepositoryTest {
         }
     }
 
-    /** LumenDo (user, 2026-12-30): Roms, Systems and BIOS come from one choice; nothing is made, and a renamed Saves is found again. */
+    /** LumenDo (user, 2026-12-30): a chosen folder that was renamed or deleted is told from an empty one. */
     @Test
-    fun theMainFolderGivesRomsSystemsAndBios() = runBlocking {
+    fun aFolderThatIsGoneIsToldFromAnEmptyOne() = runBlocking {
         val app = RuntimeEnvironment.getApplication()
-        val settings = DataStoreUiSettingsRepository(app)
         val storage = Robolectric.buildContentProvider(FolderProvider::class.java)
             .create(ProviderInfo().apply { authority = SafLocation.EXTERNAL_STORAGE_AUTHORITY; exported = true; grantUriPermissions = true }).get()
-        storage.folder = "primary:Games"
-        val tree = DocumentsContract.buildTreeDocumentUri(SafLocation.EXTERNAL_STORAGE_AUTHORITY, "primary:Games")
-        fun inside(name: String) = SafLocation.folderInside(tree, "primary:Games/$name").toString()
-        settings.setHeldGrantsAdopted(true)
-        try {
-            val repo = repository()
-            assertFalse("nothing to use there", repo.setMainFolder(tree).any)
-            assertNull(settings.currentAppPreferences().mainTreeUri)
-            assertTrue("and no access kept", app.contentResolver.persistedUriPermissions.none { it.uri == tree })
-
-            storage.made += listOf("Roms", "Saves", "Movies")
-            assertEquals(MainFolderSetup(roms = true, systems = true, bios = false), repo.setMainFolder(tree))
-            with(settings.currentAppPreferences()) {
-                assertEquals(listOf(tree.toString(), inside("Roms"), inside("Saves"), null), listOf(mainTreeUri, romsTreeUri, savesTreeUri, biosTreeUri))
-            }
-            assertNull("no ps2 folder is made in it", repo.savesLocation("ps2"))
-            assertEquals(listOf("Roms", "Saves", "Movies"), storage.made)
-
-            storage.made -= "Saves"
-            storage.made += listOf("Systems", "BIOS")
-            repo.refresh()
-            with(settings.currentAppPreferences()) {
-                assertEquals(listOf(inside("Roms"), inside("Systems"), inside("BIOS")), listOf(romsTreeUri, savesTreeUri, biosTreeUri))
-            }
-        } finally {
-            settings.setMainTreeUri(null)
-            settings.setRomsTreeUri(null)
-            settings.setSavesTreeUri(null)
-            settings.setBiosTreeUri(null)
-        }
+        storage.folder = "primary:SYSTEMS"
+        val systems = DocumentsContract.buildTreeDocumentUri(SafLocation.EXTERNAL_STORAGE_AUTHORITY, "primary:SYSTEMS")
+        val repo = repository()
+        assertEquals(emptyList<FolderEntry>(), repo.listFolder(systems.toString()))
+        storage.made += "RetroArch"
+        assertEquals(
+            listOf(FolderEntry(SafLocation.folderInside(systems, "primary:SYSTEMS/RetroArch").toString(), "RetroArch", isDirectory = true)),
+            repo.listFolder(systems.toString()),
+        )
+        assertNull(repo.listFolder("content://nobody.answers.here/tree/primary%3ASaves"))
+        assertTrue(app.contentResolver.persistedUriPermissions.isEmpty())
     }
 
     /** A change in what Lumen knows GameNative installed rescans GameNative only (it may happen with a game in front). */

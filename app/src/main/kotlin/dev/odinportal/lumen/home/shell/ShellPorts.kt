@@ -534,57 +534,29 @@ interface LibraryActions {
     suspend fun setRomsFolder(treeUri: String)
     suspend fun clearRomsFolder()
 
-    /** LumenDo: each platform's games folder, found by name or chosen (user, 2026-12-20). */
-    val platformFolders: StateFlow<dev.odinportal.lumen.core.library.PlatformFolders>
-        get() = NO_PLATFORM_FOLDERS
-
-    /** LumenDo: [system]'s own games folder, or null to find it by name in the ROMs folder again. */
-    suspend fun setPlatformFolder(system: String, treeUri: String?) {}
-
-    /** LumenDo: whether each platform's folder is found by its name in the ROMs folder. */
-    suspend fun setAutoPlatformFolders(on: Boolean) {}
-
     /** LumenDo: the ROMs folder's folders that stand for a system, by system id. */
     suspend fun systemFolderNames(): Map<String, String> = emptyMap()
-
-    /** LumenDo: the folder that holds Roms, Systems and BIOS (user, 2026-12-30). */
-    val mainFolder: StateFlow<String?>
-        get() = NO_SAVES_FOLDER
 
     val biosFolder: StateFlow<String?>
         get() = NO_SAVES_FOLDER
 
-    /** LumenDo: uses the Roms, Systems and BIOS folders found in [treeUri]; says which. */
-    suspend fun setMainFolder(treeUri: String) = dev.odinportal.lumen.core.library.MainFolderSetup(roms = false, systems = false, bios = false)
-
     suspend fun setBiosFolder(treeUri: String) {}
 
     /** LumenDo: where the picker opens for each; null when there is no better place than usual. */
-    suspend fun suggestedMainFolder(): String? = null
-
     suspend fun suggestedSystemsFolder(): String? = null
 
     suspend fun suggestedBiosFolder(): String? = null
 
-    /** LumenDo: the Systems folder, a folder per emulator (Saves before, a folder per system; user, 2026-12-30). */
+    /** LumenDo: whether [location], a folder chosen before, is still there. */
+    suspend fun isThere(location: String): Boolean = true
+
+    /** LumenDo: the SYSTEMS folder, a folder per emulator (user, 2026-12-30); called Saves when it was a folder per system. */
     val savesFolder: StateFlow<String?>
         get() = NO_SAVES_FOLDER
-
-    /** LumenDo: each platform's saves folder, found by name in the Saves folder or chosen. */
-    val saveFolders: StateFlow<dev.odinportal.lumen.core.library.PlatformFolders>
-        get() = NO_PLATFORM_FOLDERS
 
     suspend fun setSavesFolder(treeUri: String) {}
 
     suspend fun clearSavesFolder() {}
-
-    /** LumenDo: [system]'s own saves folder, or null to find it by name in the Saves folder again. */
-    suspend fun setPlatformSavesFolder(system: String, treeUri: String?) {}
-
-    suspend fun setAutoSaveFolders(on: Boolean) {}
-
-    /** LumenDo: the Saves folder's folders that stand for a system, by system id. */
-    suspend fun saveFolderNames(): Map<String, String> = emptyMap()
 
     /** Keeps access to the picked library folder and gives every source without a folder its folder in it. */
     suspend fun setLibraryFolder(treeUri: String): LibraryFolderSetup
@@ -834,8 +806,5 @@ object NoRomM : RomMPort {
     override suspend fun download(game: dev.odinportal.lumen.core.library.GameEntry): String? = "RomM isn't available."
 }
 
-/** LumenDo: no platform folders (tests, a build without a library). */
+/** LumenDo: no folder chosen (tests, a build without a library). */
 val NO_SAVES_FOLDER: StateFlow<String?> = kotlinx.coroutines.flow.MutableStateFlow(null)
-
-val NO_PLATFORM_FOLDERS: StateFlow<dev.odinportal.lumen.core.library.PlatformFolders> =
-    kotlinx.coroutines.flow.MutableStateFlow(dev.odinportal.lumen.core.library.PlatformFolders())

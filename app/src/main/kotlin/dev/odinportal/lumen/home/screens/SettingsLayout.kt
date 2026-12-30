@@ -17,6 +17,8 @@ enum class SettingsGroup(val label: String, val icon: LumenIcon, val parent: Set
     SYSTEM("System", LumenIcon.SETTINGS),
 
     PICTURE("Picture", LumenIcon.CAPTURES, LOOK),
+    PLATFORMS("Platforms", LumenIcon.EMULATION, GAMES),
+    FOLDERS("Folders", LumenIcon.FOLDER, GAMES),
     PROFILES("Profiles", LumenIcon.PERSON, SYSTEM),
     ACCESSIBILITY("Accessibility", LumenIcon.ACCESSIBILITY, SYSTEM),
     NOTIFICATIONS("Notifications", LumenIcon.NOTIFICATIONS, SYSTEM),
@@ -72,10 +74,19 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Pictures", emptyList(), prefix = SettingsKeys.PICTURES),
     ),
     SettingsGroup.GAMES to listOf(
-        SettingsSection("Platforms", listOf(PlatformKeys.row(PlatformKeys.STEAM)) + Emulation.systems.map { PlatformKeys.row(it.id) }),
+        SettingsSection("Library", listOf(SettingsGroup.PLATFORMS.pageKey, SettingsGroup.FOLDERS.pageKey)),
         SettingsSection("Home", listOf(SettingsKeys.TAB_ORDER, SettingsKeys.COLLECTIONS, SettingsKeys.COLLECTION_ORDER, SettingsKeys.HIDDEN_GAMES)),
-        SettingsSection("Folders", listOf(FolderSettingsKeys.MAIN, FolderSettingsKeys.GAMES, PlatformKeys.SAVES_ROOT, FolderSettingsKeys.BIOS, FolderSettingsKeys.EMULATORS, PlatformKeys.AUTO, FolderSettingsKeys.GAMENATIVE, FolderSettingsKeys.RESCAN)),
         SettingsSection("Launching", listOf("launch_cover")),
+    ),
+    SettingsGroup.PLATFORMS to listOf(SettingsSection(null, listOf(PlatformKeys.row(PlatformKeys.STEAM)) + Emulation.systems.map { PlatformKeys.row(it.id) })),
+    SettingsGroup.FOLDERS to listOf(
+        SettingsSection(
+            null,
+            listOf(
+                FolderSettingsKeys.GAMES, PlatformKeys.SAVES_ROOT, FolderSettingsKeys.BIOS, FolderSettingsKeys.EMULATORS,
+                FolderSettingsKeys.GAMENATIVE, FolderSettingsKeys.RESCAN,
+            ),
+        ),
     ),
     SettingsGroup.CONTROLLERS to listOf(
         SettingsSection("Players", listOf(SettingsKeys.PLAYERS)),

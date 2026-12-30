@@ -142,6 +142,7 @@ class EmulatorSettingsTest {
         assertEquals(tree, SafLocation.grantUri(inside))
         assertEquals("1234-ABCD:SAVE", SafLocation.documentId(EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/SAVE")!!))
         assertNull(EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/SAVES/x"))
+        assertEquals("Android doesn't tell them apart", "1234-ABCD:SAVE/GC", SafLocation.documentId(EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/Save/GC")!!))
         val card = Uri.parse("content://com.android.externalstorage.documents/tree/1234-ABCD%3A")
         assertEquals("1234-ABCD:PSP", SafLocation.documentId(EmulatorSettings.folderInside(card, "/storage/1234-ABCD/PSP")!!))
     }
@@ -177,5 +178,7 @@ class EmulatorSettingsTest {
         disk["/data/user/0/org.ppsspp.ppsspp/files/memstick_dir.txt"] = "/storage/1234-ABCD/Systems/PPSSPP"
         disk["/storage/1234-ABCD/Systems/PPSSPP/PSP/SYSTEM/ppsspp.ini"] = "[Graphics]\n"
         assertEquals(EmulatorFolders("/storage/1234-ABCD/Systems/PPSSPP/PSP"), folders("org.ppsspp.ppsspp"))
+        disk["/data/user/0/org.ppsspp.ppsspp/files/memstick_dir.txt"] = "/storage/1234-ABCD/Saves/PPSSPP"
+        assertEquals("the folder it names is gone", EmulatorFolders("/storage/1234-ABCD/Saves/PPSSPP/PSP", there = false), folders("org.ppsspp.ppsspp"))
     }
 }

@@ -2,9 +2,8 @@ package dev.odinportal.lumen.home.screens
 
 import dev.odinportal.lumen.home.ui.SettingsItem
 
-/** LumenDo: Settings > Games' Folders rows (user, 2026-12-13): every folder Lumen reads, in one place. */
+/** LumenDo: Settings > Games > Folders (user, 2026-12-30): ROMS, SYSTEMS and BIOS are all there is to choose. */
 object FolderSettingsKeys {
-    const val MAIN = "folders:main"
     const val GAMES = "folders:games"
     const val BIOS = "folders:bios"
     const val EMULATORS = "folders:emulators"
@@ -14,28 +13,25 @@ object FolderSettingsKeys {
 }
 
 internal const val GAMES_FOLDER_ABOUT = "One folder per system inside, and steam for the PC games."
-internal const val AUTO_BACKUP_ABOUT = "Once a day, to the lumendo folder in your Roms folder."
+internal const val AUTO_BACKUP_ABOUT = "Once a day, to the lumendo folder in your ROMS folder."
 
 /** Where the folders stand, as Settings reads them. */
 internal class FolderState(
     val games: String?,
     val saves: String?,
-    val main: String?,
     val bios: String?,
     val gameNative: String?,
     val gameNativeInstalled: Boolean,
-    /** Each platform's games and saves folders are found by name. */
-    val matchByName: Boolean,
+    /** The ones chosen that aren't there any more. */
+    val gone: Set<String> = emptySet(),
 )
 
 /** What the rows do. */
 internal class FolderActions(
-    val chooseMain: () -> Unit,
     val chooseGames: () -> Unit,
     val chooseSaves: () -> Unit,
     val chooseBios: () -> Unit,
     val openEmulators: () -> Unit,
-    val setMatchByName: (Boolean) -> Unit,
     val chooseGameNative: () -> Unit,
     val rescan: () -> Unit,
 )
@@ -49,46 +45,38 @@ internal fun steamIsInGamesFolder(games: String?, steam: String?): Boolean {
         (gamesPath == "Internal storage" && steamPath.equals("steam", ignoreCase = true))
 }
 
+private fun FolderState.label(location: String?): String = when (location) {
+    null -> "Not set"
+    in gone -> "Not found"
+    else -> treeFolderLabel(location)
+}
+
 internal fun folderItems(state: FolderState, actions: FolderActions): List<SettingsItem> = listOfNotNull(
     SettingsItem.Action(
-        key = FolderSettingsKeys.MAIN,
-        label = "Main folder",
-        about = "Holds Roms, Systems and BIOS. Android doesn't allow the top of a card or of the storage.",
-        onActivate = actions.chooseMain,
-        trailingText = state.main?.let(::treeFolderLabel) ?: "Not set",
-    ),
-    SettingsItem.Action(
         key = FolderSettingsKeys.GAMES,
-        label = "Roms folder",
+        label = "ROMS folder",
         about = GAMES_FOLDER_ABOUT,
         onActivate = actions.chooseGames,
-        trailingText = state.games?.let(::treeFolderLabel) ?: "Not set",
+        trailingText = state.label(state.games),
     ),
     SettingsItem.Action(
         key = PlatformKeys.SAVES_ROOT,
-        label = "Systems folder",
-        about = "A folder per emulator, with its saves. An older Saves folder works too.",
+        label = "SYSTEMS folder",
+        about = "A folder per emulator inside (RetroArch, ARMSX2...), with its saves and settings.",
         onActivate = actions.chooseSaves,
-        trailingText = state.saves?.let(::treeFolderLabel) ?: "Not set",
+        trailingText = state.label(state.saves),
     ),
     SettingsItem.Action(
         key = FolderSettingsKeys.BIOS,
         label = "BIOS folder",
         onActivate = actions.chooseBios,
-        trailingText = state.bios?.let(::treeFolderLabel) ?: "Not set",
+        trailingText = state.label(state.bios),
     ),
     SettingsItem.Action(
         key = FolderSettingsKeys.EMULATORS,
         label = "Emulators' folders",
-        about = "Where each one keeps its data.",
+        about = "Which ones use SYSTEMS and BIOS.",
         onActivate = actions.openEmulators,
-    ),
-    SettingsItem.Toggle(
-        key = PlatformKeys.AUTO,
-        label = "Match folders by name",
-        about = "Each platform uses the folder named for it (gc, ps2, snes...) in Roms and in Systems.",
-        checked = state.matchByName,
-        onToggle = actions.setMatchByName,
     ),
     SettingsItem.Action(
         key = FolderSettingsKeys.GAMENATIVE,
