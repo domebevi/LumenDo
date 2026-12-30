@@ -3,6 +3,7 @@ package dev.odinportal.lumen.home.shell
 import dev.odinportal.lumen.home.sound.UiSound
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.odinportal.lumen.core.emulators.EmulatorSettings
 import dev.odinportal.lumen.core.library.SafLocation
 import androidx.core.net.toUri
 import dev.odinportal.lumen.home.screens.treeFolderLabel
@@ -136,10 +137,32 @@ fun ShellController.clearSavesFolder() {
     runLibraryAction("Couldn't clear the folder") { deps.libraryActions.clearSavesFolder() }
 }
 
-/** LumenDo: picks [system]'s own saves folder (Dolphin's GC folder, say); opens on the one in use, else the Saves folder. */
-fun ShellController.pickPlatformSavesFolder(system: String) {
-    val start = (deps.libraryActions.saveFolders.value.chosen[system] ?: deps.libraryActions.savesFolder.value)?.let(::pickerStart)
+/** LumenDo: picks [system]'s own saves folder (Dolphin's GC folder, say); opens on the one in use, else [emulators] (a path), else the Saves folder. */
+fun ShellController.pickPlatformSavesFolder(system: String, emulators: String? = null) {
+    val start = deps.libraryActions.saveFolders.value.chosen[system]?.let(::pickerStart)
+        ?: emulators?.let(EmulatorSettings::pickerStart)?.toString()
+        ?: deps.libraryActions.savesFolder.value?.let(::pickerStart)
     pickFolder(start, refresh = false) { treeUri -> deps.libraryActions.setPlatformSavesFolder(system, treeUri) }
+}
+
+/**
+ * LumenDo: a platform without a saves folder takes the one its emulator keeps them in ([path]), when it is inside the Saves
+ * or Roms folder. Not while its saves sync: the folder isn't changed under them.
+ */
+internal suspend fun ShellController.useEmulatorSavesFolder(system: String, path: String) {
+    val actions = deps.libraryActions
+    val folders = actions.saveFolders.value
+    if (system in folders.chosen || system in deps.saveSync.systems.value) return
+    if (folders.auto && system in actions.saveFolderNames()) return
+    val folder = listOfNotNull(actions.savesFolder.value, actions.romsFolder.value)
+        .firstNotNullOfOrNull { EmulatorSettings.folderInside(it.toUri(), path) } ?: return
+    try {
+        actions.setPlatformSavesFolder(system, folder.toString())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        // not there yet, or no access: the page keeps saying Not set
+    }
 }
 
 fun ShellController.clearPlatformSavesFolder(system: String) {

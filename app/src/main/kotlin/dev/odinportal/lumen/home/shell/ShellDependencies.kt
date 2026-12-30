@@ -101,6 +101,8 @@ class ShellDependencies(
     val retro: dev.odinportal.lumen.core.retro.RetroAchievements = dev.odinportal.lumen.core.retro.NoRetroAchievements,
     /** LumenDo: the RetroAchievements login carried to the emulators. */
     val emulatorLogins: dev.odinportal.lumen.core.retro.EmulatorLogins = dev.odinportal.lumen.core.retro.NoEmulatorLogins,
+    /** LumenDo: the emulators' own settings (resolution, shape, saves folder); null in tests. */
+    val emulatorSettings: dev.odinportal.lumen.core.emulators.EmulatorSettings? = null,
     /** Settings > Report a problem's build, device and log details. */
     val problemReport: dev.odinportal.lumen.home.report.ProblemReportSource = dev.odinportal.lumen.home.report.NoProblemReportSource,
     /** PC streaming (Sunshine, Apollo): the host's games imported and launched through Moonlight. */

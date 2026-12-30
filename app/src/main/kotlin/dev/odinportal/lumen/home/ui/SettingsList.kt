@@ -203,6 +203,8 @@ fun SettingsScreenFrame(
     focus: ScreenFocus,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    /** A, or a tap, on a choice. */
+    onOpenChoice: (SettingsItem.Choice) -> Unit = {},
 ) {
     val type = Lumen.typography
     Box(modifier.fillMaxSize()) {
@@ -246,7 +248,7 @@ fun SettingsScreenFrame(
                     contentPadding = PaddingValues(top = LumenSpacing.S6.su, bottom = (LumenSpacing.HINT_BAR_HEIGHT + LumenSpacing.S40).su),
                     verticalArrangement = Arrangement.spacedBy(LumenSpacing.S8.su),
                 ) {
-                    items(items, key = { it.key }) { item -> SettingsRow(item, focus, glide = glide) }
+                    items(items, key = { it.key }) { item -> SettingsRow(item, focus, onOpenChoice = onOpenChoice, glide = glide) }
                 }
             }
         }
