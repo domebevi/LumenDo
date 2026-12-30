@@ -1002,7 +1002,16 @@ class RunningGames(private val shell: ShellController) {
         }
         val failed = gone?.takeIf { it.quickExit }?.let { deps.library.game(it.id) }
         if (failed != null && gone != null) {
-            shell.showNotice(failed.title, GameExit.closedEarlyHint(failed.source, failed.packageName), art = shell.tileArtOf(failed))
+            deps.scope.launch {
+                // LumenDo: why, for an emulator (a crash, no memory, a file that is no game)
+                val exit = if (failed.source == GameSource.EMULATION) {
+                    withTimeoutOrNull(LEFTOVER_MILLIS) { deps.processes.lastExit(failed.packageName) }
+                } else {
+                    null
+                }
+                Log.i(TAG, "${failed.packageName} closed early: launched ${gone.launchedAt}, last exit $exit")
+                shell.showNotice(failed.title, GameExit.closedEarlyHint(failed.source, failed.packageName, exit, gone.launchedAt), art = shell.tileArtOf(failed))
+            }
             deps.scope.launch { deps.sessionTracker.onLaunchFailed(failed.id, gone.launchedAt - LAUNCH_CLOCK_SLACK_MILLIS) }
             return
         }

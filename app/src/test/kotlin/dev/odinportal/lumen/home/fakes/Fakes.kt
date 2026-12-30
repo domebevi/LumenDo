@@ -842,6 +842,11 @@ class FakeGameProcesses(var clock: Long = 1_000_000L) : dev.odinportal.lumen.hom
         return leftover
     }
 
+    /** LumenDo: how each emulator's process last ended. */
+    val lastExits = mutableMapOf<String, dev.odinportal.lumen.privileged.AppExit>()
+
+    override suspend fun lastExit(packageName: String): dev.odinportal.lumen.privileged.AppExit? = lastExits[packageName]
+
     var gameNativeContainer: String? = null
 
     override suspend fun gameNativeContainer(): String? = gameNativeContainer

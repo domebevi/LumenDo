@@ -1,7 +1,9 @@
 package dev.odinportal.lumen.home.shell
 
+import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.library.Integrations
+import dev.odinportal.lumen.privileged.AppExit
 import dev.odinportal.lumen.privileged.PackageRunState
 
 /**
@@ -61,6 +63,23 @@ object GameExit {
         source == GameSource.MOONLIGHT -> "Moonlight closed it"
         source == GameSource.EMULATION -> "The emulator closed it"
         else -> "Closed before it started"
+    }
+
+    /**
+     * LumenDo: [closedEarlyHint] for an emulator's game launched at [launchedAt], with how its process last ended
+     * ([exit]). One that didn't end since was closed by the emulator itself: Eden does that at once with a file that holds
+     * no game (an update, a DLC) or that it can't read, and shows an error to dismiss for anything else.
+     */
+    fun closedEarlyHint(source: GameSource, packageName: String, exit: AppExit?, launchedAt: Long): String {
+        if (source != GameSource.EMULATION || exit == null) return closedEarlyHint(source, packageName)
+        val name = Emulation.emulatorName(packageName)
+        val since = exit.atMillis >= launchedAt
+        return when {
+            since && exit.outOfMemory -> "$name ran out of memory"
+            since && exit.crashed -> "$name crashed"
+            !since && Emulation.needsFreshProcess(packageName) -> "$name can't open this file. Is it an update or a DLC?"
+            else -> closedEarlyHint(source, packageName)
+        }
     }
 
     /** A game gone this soon after its launch didn't start properly (a crash, a failed core). */

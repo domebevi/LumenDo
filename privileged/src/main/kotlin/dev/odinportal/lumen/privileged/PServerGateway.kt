@@ -212,6 +212,11 @@ class PServerGateway internal constructor(
         return AppLeftover.parse(execRaw(PServerExecCommand.endLeftover(packageName)))
     }
 
+    override suspend fun lastExit(packageName: String): AppExit? {
+        if (!AppFreezePolicy.isValidPackageName(packageName)) return null
+        return AppExitLookup.parse(execRaw(PServerExecCommand.lastExit(packageName)))
+    }
+
     /** GameNative's open game's container, read as root ([GameNativeContainer]); null without a connection. */
     override suspend fun gameNativeContainer(): String? = GameNativeContainer.parse(execRaw(PServerExecCommand.gameNativeContainer()))
 

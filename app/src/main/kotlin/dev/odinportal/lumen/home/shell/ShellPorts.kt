@@ -214,6 +214,9 @@ interface GameProcesses {
     suspend fun endLeftover(packageName: String): dev.odinportal.lumen.privileged.LeftoverEnd =
         dev.odinportal.lumen.privileged.LeftoverEnd.UNKNOWN
 
+    /** LumenDo: how [packageName]'s process last ended (root); null when it can't be read. */
+    suspend fun lastExit(packageName: String): dev.odinportal.lumen.privileged.AppExit? = null
+
     /** The container of the game GameNative has open (`STEAM_1145360`), read as root; null when it can't be read. */
     suspend fun gameNativeContainer(): String? = null
 }

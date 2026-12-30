@@ -132,6 +132,9 @@ interface PrivilegedGateway {
     /** LumenDo: ends the process [packageName] keeps with no task of its own left; one with a task is never touched. */
     suspend fun endLeftover(packageName: String): LeftoverEnd = LeftoverEnd.UNKNOWN
 
+    /** LumenDo: how [packageName]'s process last ended; null when nothing can read it, or it never has. */
+    suspend fun lastExit(packageName: String): AppExit? = null
+
     /**
      * LumenDo: copies the files named in the `list` file of [EMULATOR_FOLDER] in Lumen's files as root ([EmulatorFileCopy]);
      * true when the list was gone through. A file that couldn't be copied shows only in what is there afterwards.

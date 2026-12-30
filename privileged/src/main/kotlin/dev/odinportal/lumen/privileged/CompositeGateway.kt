@@ -173,6 +173,8 @@ class CompositeGateway internal constructor(
 
     override suspend fun endLeftover(packageName: String): LeftoverEnd = rootOrNull()?.endLeftover(packageName) ?: LeftoverEnd.UNKNOWN
 
+    override suspend fun lastExit(packageName: String): AppExit? = rootOrNull()?.lastExit(packageName)
+
     override suspend fun copyEmulatorFiles(): Boolean = rootOrNull()?.copyEmulatorFiles() == true
 
     override suspend fun grantQuickSettings(): Boolean = rootOrNull()?.grantQuickSettings() == true

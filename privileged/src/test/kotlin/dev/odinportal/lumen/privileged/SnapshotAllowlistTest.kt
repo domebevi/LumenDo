@@ -65,7 +65,7 @@ class SnapshotAllowlistTest {
         )
         // ADR-0019: a package name, validated inside the service (AppFreezePolicyTest, AppRunStatePolicyTest); never
         // sent to PServer
-        val packageNameOps = setOf("freezeApp", "unfreezeApp", "runState", "readRunState", "taskIdOf", "endLeftover")
+        val packageNameOps = setOf("freezeApp", "unfreezeApp", "runState", "readRunState", "taskIdOf", "endLeftover", "lastExit")
         for (surface in surfaces) {
             val methods = surface.declaredMethods.filter { !Modifier.isPrivate(it.modifiers) && !it.isSynthetic }
             for (method in methods) {

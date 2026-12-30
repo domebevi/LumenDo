@@ -8,6 +8,7 @@ import dev.odinportal.lumen.core.library.Integrations
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.ui.GameView
+import dev.odinportal.lumen.privileged.AppExit
 import dev.odinportal.lumen.privileged.PackageRunState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -126,6 +127,19 @@ class LaunchClosedEarlyTest {
         assertEquals("Game 1", first?.title)
         assertEquals("Closed before it started", first?.body)
         assertEquals(1, failedCalls().size)
+    }
+
+    /** LumenDo: Zelda and Mario Kart in Eden came straight back with no reason (user, 2026-12-30). */
+    @Test
+    fun anEmulatorsGameSaysWhyItClosed() {
+        val eden = "dev.eden.eden_emulator"
+        fun hint(reason: Int, at: Long, packageName: String = eden) =
+            GameExit.closedEarlyHint(GameSource.EMULATION, packageName, AppExit(reason, at), launchedAt = 1_000)
+        assertEquals("Eden crashed", hint(AppExit.CRASH_NATIVE, 2_000))
+        assertEquals("Eden ran out of memory", hint(AppExit.LOW_MEMORY, 2_000))
+        assertEquals("Eden can't open this file. Is it an update or a DLC?", hint(AppExit.CRASH_NATIVE, 500))
+        assertEquals("The emulator closed it", hint(AppExit.CRASH_NATIVE, 500, "com.joeyos.dolphinemu"))
+        assertEquals("The emulator closed it", GameExit.closedEarlyHint(GameSource.EMULATION, eden, null, 1_000))
     }
 
     @Test

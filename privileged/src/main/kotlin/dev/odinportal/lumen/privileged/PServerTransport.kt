@@ -26,6 +26,7 @@ internal class PServerExecCommand private constructor(val text: String) {
         fun resolveCgroup(packageName: String) = PServerExecCommand(AppCgroupFreeze.resolveCommand(packageName))
         fun taskOf(packageName: String) = PServerExecCommand(AppTaskLookup.command(packageName))
         fun endLeftover(packageName: String) = PServerExecCommand(AppLeftover.command(packageName))
+        fun lastExit(packageName: String) = PServerExecCommand(AppExitLookup.command(packageName))
         fun gameNativeContainer() = PServerExecCommand(GameNativeContainer.COMMAND)
         fun freeze(uid: String, freeze: Boolean) = PServerExecCommand(AppCgroupFreeze.freezeCommand(uid, freeze))
         fun controllerSeat(paths: ControllerSeatCommand.Paths, pid: Int) = ControllerSeatCommand.start(paths, pid)?.let(::PServerExecCommand)

@@ -430,6 +430,16 @@ class EmulationSource(
             skip: Set<String> = emptySet(),
             children: (String) -> List<SafTree.Document>,
         ): List<Pair<EmuSystem, SafTree.Document>> {
+            val (switch, others) = scanAll(rootId, platform, skip, children).partition { (system, _) -> system.id == "switch" }
+            return others + SwitchExtras.removed(switch) { (_, doc) -> doc.id }
+        }
+
+        private fun scanAll(
+            rootId: String,
+            platform: EmuSystem?,
+            skip: Set<String>,
+            children: (String) -> List<SafTree.Document>,
+        ): List<Pair<EmuSystem, SafTree.Document>> {
             platform?.let { system -> return collect(children, rootId, system, depth = 0).map { system to it } }
             Emulation.fileNameOf(rootId)?.let(Emulation::systemForFolder)?.takeIf { it.id !in skip }?.let { system ->
                 return collect(children, rootId, system, depth = 0).map { system to it }
