@@ -137,7 +137,7 @@ private fun SettingsListScreen(controller: ShellController, entry: BackStackEntr
             InputAction.CONFIRM -> focus.activateFocused()
             InputAction.LEFT, InputAction.RIGHT -> {
                 val slider = items.firstOrNull { it.key == focus.focusedKey } as? SettingsItem.Choice
-                slider?.stepped(if (action == InputAction.RIGHT) 1 else -1)?.let { next ->
+                slider?.takeIf { it.slider }?.stepped(if (action == InputAction.RIGHT) 1 else -1)?.let { next ->
                     slider.onSelect(next)
                     controller.sounds.play(UiSound.MOVE)
                 }

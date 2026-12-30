@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,8 +96,8 @@ sealed interface SettingsItem {
     }
 
     /**
-     * One of [options], [selected] now; [onSelect] takes the index chosen. A [slider] (a number) moves with Left / Right;
-     * the others open Selene's list of them on A.
+     * One of [options], [selected] now; [onSelect] takes the index chosen. Left / Right go along them in Settings; a
+     * [slider] (a number) draws as a line, the others open Selene's list of them on A.
      */
     data class Choice(
         override val key: String,
@@ -106,11 +107,45 @@ sealed interface SettingsItem {
         val selected: Int,
         val onSelect: (Int) -> Unit,
         val slider: Boolean = false,
+        /** What each option looks like; given, they all show under the name and A goes to the next one. */
+        val tiles: List<ChoiceTile>? = null,
     ) : SettingsItem {
         val value: String get() = options.getOrElse(selected) { "" }
 
-        /** The slider moved [step] along, or null at its end (or not a slider). */
-        fun stepped(step: Int): Int? = (selected + step).takeIf { slider && it in options.indices }
+        /** The value [step] along, or null past either end. */
+        fun stepped(step: Int): Int? = (selected + step).takeIf { it in options.indices }
+
+        /** The next option, round to the first. */
+        fun next(): Int = (selected + 1) % options.size.coerceAtLeast(1)
+    }
+
+    /**
+     * One row of the pictures' grid: Left / Right move along it, A uses the picture. [column] is shared by the grid's rows,
+     * so Up / Down stay in the same column. [chosen] is the picture in use, if it is any of the grid's.
+     */
+    data class Pictures(
+        override val key: String,
+        val pictures: List<PictureTile>,
+        val chosen: String?,
+        val column: MutableIntState,
+        val onSelect: (String?) -> Unit,
+    ) : SettingsItem {
+        /** The picture the focus is on: a short last row keeps it on its last one. */
+        val focusedIndex: Int get() = column.intValue.coerceIn(0, (pictures.size - 1).coerceAtLeast(0))
+
+        /** Left / Right: false at either end. */
+        fun move(step: Int): Boolean {
+            val next = focusedIndex + step
+            if (next !in pictures.indices) return false
+            column.intValue = next
+            return true
+        }
+
+        fun use(index: Int) {
+            val picture = pictures.getOrNull(index) ?: return
+            column.intValue = index
+            onSelect(picture.path)
+        }
     }
 
     data class Toggle(
@@ -147,7 +182,7 @@ val SettingsItem.rowLabel: String?
         is SettingsItem.Choice -> label
         is SettingsItem.Toggle -> label
         is SettingsItem.Action -> label
-        is SettingsItem.Header, is SettingsItem.Text -> null
+        is SettingsItem.Header, is SettingsItem.Text, is SettingsItem.Pictures -> null
     }
 
 /** A row's short description, if it has one. */
@@ -156,7 +191,7 @@ val SettingsItem.rowAbout: String?
         is SettingsItem.Choice -> about
         is SettingsItem.Toggle -> about
         is SettingsItem.Action -> about
-        is SettingsItem.Header, is SettingsItem.Text -> null
+        is SettingsItem.Header, is SettingsItem.Text, is SettingsItem.Pictures -> null
     }
 
 
@@ -170,7 +205,7 @@ fun SettingsScreenFrame(
     listState: LazyListState = rememberLazyListState(),
 ) {
     val type = Lumen.typography
-    Box(modifier.fillMaxSize().background(Lumen.colors.scrimAt(SETTINGS_SCRIM))) {
+    Box(modifier.fillMaxSize()) {
         Column(
             Modifier
                 .align(Alignment.TopCenter)
@@ -412,13 +447,14 @@ internal fun SettingsRow(
     val activate: (() -> Unit)? = when (item) {
         // a tap on a number goes one along, round to the start (Selene's Cycle); on a choice it opens the list
         is SettingsItem.Choice -> if (item.slider) {
-            { item.onSelect((item.selected + 1) % item.options.size.coerceAtLeast(1)); playSound(UiSound.MOVE) }
+            { item.onSelect(item.next()); playSound(UiSound.MOVE) }
         } else {
             { onOpenChoice(item) }
         }
         is SettingsItem.Toggle -> { { item.onToggle(!item.checked); playSound(UiSound.KEY) } }
         // every row that does something sounds Confirm (one that plays its own sound too is heard once: UiSounds)
         is SettingsItem.Action -> item.onActivate?.let { run -> { playSound(UiSound.CONFIRM); run() } }
+        is SettingsItem.Pictures -> { { item.use(item.focusedIndex); playSound(UiSound.CONFIRM) } }
         is SettingsItem.Text, is SettingsItem.Header -> null
     }
     val isText = item is SettingsItem.Text
@@ -459,6 +495,11 @@ internal fun SettingsRow(
                 maxLines = Int.MAX_VALUE,
                 color = if (item.strong) colors.ink else colors.ink82,
             )
+            is SettingsItem.Pictures -> PictureTiles(item, focused) { i ->
+                focus.focus(item.key)
+                item.use(i)
+                playSound(UiSound.CONFIRM)
+            }
             else -> {
                 val label = item.rowLabel.orEmpty()
                 Column(
@@ -466,7 +507,17 @@ internal fun SettingsRow(
                         .weight(1f)
                         .then(if (reduced || !captionOnFocus) Modifier else Modifier.animateContentSize(tween(CAPTION_GROW_MILLIS, easing = LumenEasing.CubicOut))),
                 ) {
-                    LText(label, type.bodyStrong)
+                    val tiled = (item as? SettingsItem.Choice)?.takeIf { it.tiles != null }
+                    if (tiled == null) {
+                        LText(label, type.bodyStrong)
+                    } else {
+                        // the value beside the name, so the tiles have the row's whole width
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            LText(label, type.bodyStrong, Modifier.weight(1f))
+                            Spacer(Modifier.width(LumenSpacing.S22.su))
+                            ChoiceValue(tiled, Modifier.popOnChange(tiled.value), arrows = captionOnFocus, focused = focused)
+                        }
+                    }
                     if ((focused || !captionOnFocus) && !about.isNullOrEmpty()) {
                         Spacer(Modifier.height(LumenSpacing.S2.su))
                         // the caption fades in and rises a little as the row opens for it (user, 2026-12-07: it popped)
@@ -485,6 +536,13 @@ internal fun SettingsRow(
                             maxLines = 3,
                         )
                     }
+                    tiled?.let { choice ->
+                        ChoiceTiles(choice) { i ->
+                            focus.focus(choice.key)
+                            choice.onSelect(i)
+                            playSound(UiSound.KEY)
+                        }
+                    }
                     (item as? SettingsItem.Action)?.progress?.let { progress ->
                         val fill by androidx.compose.animation.core.animateFloatAsState(
                             progress,
@@ -495,11 +553,17 @@ internal fun SettingsRow(
                         ProgressLine(fill, Modifier.fillMaxWidth().testTag(SETTINGS_PROGRESS_TAG))
                     }
                 }
+                if ((item as? SettingsItem.Choice)?.tiles != null) return@Row
                 Spacer(Modifier.width(LumenSpacing.S22.su))
                 when (item) {
                     is SettingsItem.Choice -> {
                         val bounds = if (onValueBounds == null) Modifier else Modifier.onGloballyPositioned { onValueBounds(it.boundsInRoot()) }
-                        if (item.slider) SliderValue(item, bounds) else ChoiceValue(item.value, bounds.popOnChange(item.value))
+                        if (item.slider) {
+                            SliderValue(item, bounds)
+                        } else {
+                            // Settings' focused choice shows where Left / Right can go
+                            ChoiceValue(item, bounds.popOnChange(item.value), arrows = captionOnFocus, focused = focused)
+                        }
                     }
                     is SettingsItem.Toggle -> SwitchVisual(item.checked)
                     is SettingsItem.Action -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -543,16 +607,37 @@ const val SETTINGS_PROGRESS_TAG = "settings_progress"
 private const val POP_FROM = 0.86f
 private const val POP_MILLIS = 220
 
-/** A choice's value (the PS5's dropdown rows): plain dim text at the row's right; A opens the list beside it. */
+/**
+ * A choice's value (the PS5's dropdown rows): plain dim text at the row's right; A opens the list beside it. With [arrows],
+ * the [focused] row has one on each side Left or Right can still go to (their room is always kept, so the value stays put).
+ */
 @Composable
-private fun ChoiceValue(value: String, modifier: Modifier) {
-    LText(
-        value,
-        Lumen.typography.label,
-        modifier.widthIn(max = LumenSpacing.SETTINGS_CHIP_MAX.su).testTag(CHOICE_VALUE_TAG),
-        color = Lumen.colors.ink60,
-        textAlign = TextAlign.End,
-    )
+private fun ChoiceValue(item: SettingsItem.Choice, modifier: Modifier, arrows: Boolean, focused: Boolean) {
+    val colors = Lumen.colors
+
+    @Composable
+    fun Arrow(step: Int) {
+        if (!arrows) return
+        val on = focused && item.stepped(step) != null
+        ChevronGlyph(
+            colors.ink70,
+            Modifier.graphicsLayer {
+                scaleX = step.toFloat()
+                alpha = if (on) 1f else 0f
+            },
+        )
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Arrow(-1)
+        LText(
+            item.value,
+            Lumen.typography.label,
+            modifier.padding(horizontal = if (arrows) LumenSpacing.S6.su else 0.su).widthIn(max = LumenSpacing.SETTINGS_CHIP_MAX.su).testTag(CHOICE_VALUE_TAG),
+            color = if (arrows && focused) colors.ink else colors.ink60,
+            textAlign = TextAlign.End,
+        )
+        Arrow(1)
+    }
 }
 
 /** A choice row's value text, for tests. */

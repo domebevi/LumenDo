@@ -1,5 +1,7 @@
 package dev.odinportal.lumen.home.shell
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
 import dev.odinportal.lumen.home.theme.LumenSpacing
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -27,6 +29,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.odinportal.lumen.core.settings.HomeBackground
 import dev.odinportal.lumen.home.theme.SeleneWallpapers
 import dev.odinportal.lumen.home.ui.SeleneBackdrop
 import dev.odinportal.lumen.home.ui.panelBlurSource
@@ -50,7 +53,6 @@ import dev.odinportal.lumen.home.screens.UpdateScreen
 import dev.odinportal.lumen.home.screens.WhoScreen
 import dev.odinportal.lumen.home.screens.ProfileEditScreen
 import dev.odinportal.lumen.home.screens.SurpriseScreen
-import dev.odinportal.lumen.home.screens.ThemePickerScreen
 import dev.odinportal.lumen.home.screens.GameOptionsScreen
 import dev.odinportal.lumen.home.screens.OnboardingScreen
 import dev.odinportal.lumen.home.screens.SearchScreen
@@ -102,7 +104,11 @@ fun LumenShell(controller: ShellController, systemReducedMotion: Boolean) {
     val panelHaze = remember { dev.chrisbanes.haze.HazeState() }
     val dispatch = remember(controller) { { action: dev.odinportal.lumen.home.input.InputAction -> controller.onAction(action, isRepeat = false) } }
 
-    LumenTheme(settings = settings, reducedMotion = reducedMotion) {
+    LumenTheme(
+        settings = settings,
+        reducedMotion = reducedMotion,
+        gameColour = if (settings.look.accent == dev.odinportal.lumen.core.settings.Accent.GAME) controller.gameColour else null,
+    ) {
         CompositionLocalProvider(
             // Battery saver rests the ambient motion (ring spin, glow pulse, Ken Burns) with the trailers and songs.
             LocalChrome provides ChromeState(
@@ -122,11 +128,12 @@ fun LumenShell(controller: ShellController, systemReducedMotion: Boolean) {
             // what the popup panels' frosted glass blurs (the art here, each screen's content there)
             dev.odinportal.lumen.home.ui.LocalPanelHaze provides panelHaze,
         ) {
-            // Settings > Theme > Background: Android's wallpaper (a live one too) seen through a clear window, a shade over it
-            val preview0 = controller.backdropPreview
-            val systemWallpaper = SeleneWallpapers.isSystem(
-                if (preview0 != null) preview0.wallpaper else SeleneWallpapers.resolve(settings.themeId, settings.wallpaper),
-            ) && !settings.oledBlack
+            // the home's background is the home's alone: every other screen shows the base behind its text
+            val onHomeScreen = controller.navigator.current.destination == Destination.Home
+            val background = settings.look.background
+            val picture = SeleneWallpapers.resolve(settings.look.picture)
+            // Android's wallpaper (a live one too) is seen through a clear window
+            val systemWallpaper = background == HomeBackground.PICTURE && SeleneWallpapers.isSystem(picture)
             val window = androidx.activity.compose.LocalActivity.current?.window
             androidx.compose.runtime.SideEffect {
                 window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (systemWallpaper) android.graphics.Color.TRANSPARENT else android.graphics.Color.BLACK))
@@ -134,19 +141,24 @@ fun LumenShell(controller: ShellController, systemReducedMotion: Boolean) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .then(if (systemWallpaper) Modifier else Modifier.background(Lumen.brushes.backdropBase).background(Lumen.brushes.backdrop))
                     .pointerInput(deps.idle) { wakeOnPointer(deps.idle) },
             ) {
-                if (!settings.oledBlack) Box(Modifier.fillMaxSize().panelBlurSource(dev.odinportal.lumen.home.ui.PANEL_SOURCE_BACKDROP)) {
-                    val onHomeArt = controller.homeArtShown && controller.navigator.current.destination == Destination.Home
-                    val preview = controller.backdropPreview
-                    SeleneBackdrop(
-                        if (preview != null) preview.wallpaper else SeleneWallpapers.resolve(settings.themeId, settings.wallpaper),
-                        visible = !onHomeArt,
-                        ambient = !reducedMotion && !controller.batterySaving && !idle.screenDimmed,
-                        // Selene's Calm when idle: after 45 s without input the video holds its frame; a press resumes it
-                        moving = idle.ambientActive,
-                    )
+                Box(Modifier.fillMaxSize().panelBlurSource(dev.odinportal.lumen.home.ui.PANEL_SOURCE_BACKDROP)) {
+                    if (!systemWallpaper || !onHomeScreen) Box(Modifier.fillMaxSize().background(Lumen.colors.base))
+                    val shown = animateFloatAsState(if (onHomeScreen) 1f else 0f, Lumen.motion.fade(Lumen.motion.screen), label = "homeBackground")
+                    when (background) {
+                        HomeBackground.GAME_ART -> Unit
+                        HomeBackground.COLOUR -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }.background(Lumen.brushes.colour))
+                        HomeBackground.PICTURE -> SeleneBackdrop(
+                            picture,
+                            visible = onHomeScreen,
+                            ambient = !reducedMotion && !controller.batterySaving && !idle.screenDimmed,
+                            modifier = Modifier.graphicsLayer { alpha = shown.value },
+                            // Selene's Calm when idle: after 45 s without input the video holds its frame; a press resumes it
+                            moving = idle.ambientActive,
+                            shade = Lumen.colors.artShadeShare(settings.library.backgroundShade / 100f),
+                        )
+                    }
                 }
                 // no button guide (Settings > Button guide: Off): the screens keep only a small foot instead of its room
                 val guideOff = settings.buttonGuide == dev.odinportal.lumen.core.settings.ButtonGuide.OFF
@@ -280,7 +292,6 @@ private fun DestinationHost(controller: ShellController, saveableStateHolder: Sa
                 Destination.Apps -> AppsScreen(controller, entry)
                 Destination.Activity -> ActivityScreen(controller, entry)
                 Destination.Surprise -> SurpriseScreen(controller, entry)
-                is Destination.ThemePicker -> ThemePickerScreen(controller, entry, destination.profileId)
                 Destination.AchievementsHub -> AchievementsHubScreen(controller, entry)
                 Destination.News -> NewsScreen(controller, entry)
                 Destination.NewsFeeds -> NewsFeedsScreen(controller, entry)
@@ -386,8 +397,7 @@ private fun viewerTransition(opening: Boolean, motion: dev.odinportal.lumen.home
 private const val PROFILE_STEP_SLIDE = 70f
 
 internal fun isProfileStep(destination: Destination): Boolean =
-    destination is Destination.ProfileEdit || destination is Destination.AvatarPicker ||
-        (destination is Destination.ThemePicker && destination.profileId != null)
+    destination is Destination.ProfileEdit || destination is Destination.AvatarPicker
 
 private fun profileStepTransition(forward: Boolean, slidePx: Int, motion: dev.odinportal.lumen.home.theme.LumenMotion): ContentTransform {
     if (motion.reduced) return fadeIn(motion.fade(motion.fast)) togetherWith fadeOut(motion.fade(motion.fast))

@@ -72,11 +72,10 @@ class CollectionOrderTest {
 
     @Test
     fun theSettingsSitWhereExpected() {
-        // shared by Library, Shelf and Art Book: in Home Screen's own section (user, 2026-12-07)
-        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.COLLECTION_ORDER))
+        assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.COLLECTION_ORDER))
         assertEquals("Home", settingsSectionOf(SettingsKeys.COLLECTION_ORDER))
-        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.COLLECTIONS))
-        assertEquals("Games shown", settingsSectionOf(SettingsKeys.COLLECTIONS))
+        assertEquals(SettingsGroup.GAMES, settingsGroupOf(SettingsKeys.COLLECTIONS))
+        assertEquals("Home", settingsSectionOf(SettingsKeys.COLLECTIONS))
     }
 
 }

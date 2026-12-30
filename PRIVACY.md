@@ -65,7 +65,7 @@ downloads altogether, in Settings > Art and Downloads.
   your play history (each session's game, app, start and end time). Restoring adds the sessions the device doesn't
   have and never removes any. Lumen is left out of Android's cloud backup; a device-to-device transfer can copy its data, but never your keys or sign-ins.
 - **Report a problem** (Settings > System) builds a short text report only when you choose it and puts it on the
-  clipboard; nothing is sent. It holds Lumen's version, the device model, Android version and screen, the theme and
+  clipboard; nothing is sent. It holds Lumen's version, the device model, Android version and screen, the colours and
   changed settings, how many games each source has, which sign-ins and permissions are on (yes/no), and Lumen's recent
   warnings and last crash. No names, accounts, keys, IDs, addresses, file paths or game titles.
 

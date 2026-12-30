@@ -74,6 +74,9 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
 | **Login RetroAchievements negli emulatori** (29/12, da provare): Connections > RetroAchievements > Sign in emulators chiede la password una volta, la scambia con il token (`dorequest.php?r=login2`, come rcheevos), tiene solo il token (cifrato) e lo scrive via PServer in RetroArch, PPSSPP, DolphinCS e ARMSX2. Solo a emulatore chiuso (`endLeftover`), con copia `.lumendo.bak` accanto a ogni file e rilettura: se non torna, ripristina. Un emulatore aperto o mai avviato riceve il login prima del suo prossimo gioco. Se gli achievement erano spenti li accende con hardcore spento (hardcore blocca i save state); se erano già accesi non tocca hardcore. Eden non supporta RetroAchievements | `core/.../retro/EmulatorProfiles.kt` (percorsi e formati), `EmulatorLogins.kt`, `privileged/EmulatorFileCopy.kt`, `EmulatorSignInScreen.kt`, test `EmulatorProfilesTest`, `EmulatorLoginsTest`, `EmulatorFileCopyTest`, `LumenDoEmulatorLoginTest` |
 | **Impostazioni degli emulatori** (30/12, solo la logica: nessuna schermata ancora, da provare): risoluzione (Original, 720p, 1080p), formato (Original, Widescreen, Fill) e cartella dei salvataggi letti e scritti nei file di DolphinCS, ARMSX2, PPSSPP, Eden e RetroArch (solo Mupen64Plus-Next, SwanStation, Flycast). Nessuna copia in LumenDo: vale quello che c'è nell'emulatore, e un valore senza nome (5x) resta del giocatore. Scrittura solo a emulatore chiuso, con copia `.lumendo.bak` e rilettura (`EmulatorFileEditor`, usato anche dal login RetroAchievements). DolphinCS: la risoluzione vale per GC e Wii, il formato solo per GC (`GameSettings/G.ini`). ARMSX2: vale `config.global` nelle preferenze dell'app, non `PCSX2-Android.ini`. Eden legge un valore solo con `\default=false` accanto | `core/.../emulators/`, test `EmulatorSettingsTest` |
 | **Platforms**: una pagina per piattaforma con cartella dei giochi, emulatore, cartella dei salvataggi, sync, logo; cartelle madri Roms e Saves con assegnazione automatica | `PlatformScreen.kt`, `PlatformFolders` in `core`, `shell/ShellFolders.kt`, `shell/ShellPlatforms.kt` |
+| **Impostazioni** (29/12): sei categorie sempre a sinistra (Look, Games, Controllers, Connections, Sound, System); ciò che si imposta una volta sta in pagine "Categoria › Pagina". Sx/Dx cambiano il valore, LB/RB la categoria, X mostra la home, Y cerca | `SettingsLayout.kt` (dove sta ogni voce), `SettingsRows.kt` e `SettingsMedia.kt` (le voci), `SettingsScreen.kt` (tasti), `SettingsKeys.kt`, `SettingsDefaults.kt` (reset) |
+| **Colori e sfondi** (29/12): Accent (fisso o dal gioco), Base (Black, Dark, Tinted) e Background (Game art, Colour, Picture) al posto dei 23 temi. Ogni profilo ha il suo `Look`; chi aveva un tema riceve l'accento più vicino (`Look.fromTheme`). Lo sfondo si vede solo nella home, le altre schermate mostrano la base | `core/.../settings/Look.kt`, `theme/LookColors.kt`, `theme/SeleneWallpapers.kt`, `ui/SettingsTiles.kt`, `shell/LookJson.kt` |
+| **Steam dentro Roms** (29/12): la cartella `steam` di Roms è quella di DroidDeck, senza una cartella PC a parte; una cartella scelta prima altrove resta valida | `AndroidLibraryRepository.kt` (`linkSteamFolder`), `PlatformScreen.kt` |
 | **Salvataggi con RomM** (20/12, non ancora provati sul dispositivo): invio a fine sessione, presa prima dell'avvio se sul server sono più nuovi, backup locale prima di sovrascrivere; se sono cambiati entrambi resta quello del dispositivo. I file di un gioco sono quelli cambiati nella cartella dei salvataggi mentre girava. Spenta di default, si accende per piattaforma | `core/.../saves` (`SaveSync`, `SaveSyncSessions`) |
 | Copertina sincronizzata nei due sensi con RomM; metadata riscaricati con R3 tenuto | `core/.../metadata/CoverSync.kt` |
 | Aggiornamenti dall'app, dalle release di questo repository | `update/` |
@@ -88,7 +91,7 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
 - **Rete in Lumen**: il traffico in chiaro è bloccato. `RomMClient` usa socket propri per l'HTTP in LAN; il client delle
   metadata accetta solo HTTPS verso host ammessi. Per questo i file di RomM passano dal client RomM (URL con prefisso
   `lumen-server:`).
-- Le credenziali RomM si inseriscono in Impostazioni > Game sources > RomM server; sono salvate cifrate sul dispositivo.
+- Le credenziali RomM si inseriscono in Impostazioni > Connections > RomM; sono salvate cifrate sul dispositivo.
 - I trailer di Lumen arrivano da Steam (se il gioco è su Steam) o da una ricerca YouTube.
 - Wave Launcher non è open source; Lumen originale non sincronizza i salvataggi.
 
@@ -110,8 +113,9 @@ e News esistono ma nessun pulsante le apre dal 12/12: si decide con Dome se rime
 
 ## Da fare
 
-1. Colori, sfondi e disposizione delle impostazioni: prima una proposta visiva, poi il codice.
-2. Dividere `SettingsScreen.kt` insieme al nuovo ordine delle impostazioni.
+1. Provare sul dispositivo le nuove impostazioni, i colori e gli sfondi.
+2. Le voci pensate ma non ancora mostrate, perché non funzionano: impostazioni dell'emulatore nella pagina della
+   piattaforma, "Sync saves with" (RomM o Google Drive) e "Last sync" in Connections.
 3. Configurazione completa degli emulatori.
 4. Sync dei salvataggi su Google Drive, in alternativa a RomM. Quella con RomM va provata sul dispositivo.
    - PS2: le memory card a file `.ps2` non si possono dividere per gioco, servono quelle **a cartella**.

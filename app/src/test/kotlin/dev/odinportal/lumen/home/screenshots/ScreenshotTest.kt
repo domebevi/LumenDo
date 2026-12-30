@@ -1,5 +1,8 @@
 package dev.odinportal.lumen.home.screenshots
 
+import dev.odinportal.lumen.core.settings.Look
+import dev.odinportal.lumen.core.settings.BaseTone
+import dev.odinportal.lumen.core.settings.Accent
 import dev.odinportal.lumen.home.shell.askClearMedia
 import dev.odinportal.lumen.home.shell.askStopMediaDownloads
 import android.app.Application
@@ -69,6 +72,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import dev.odinportal.lumen.home.screens.ConnectionKeys
+import dev.odinportal.lumen.home.screens.FolderSettingsKeys
 import dev.odinportal.lumen.home.screens.SettingsGroup
 import dev.odinportal.lumen.home.screens.SettingsPlace
 import dev.odinportal.lumen.home.screens.SettingsKeys
@@ -189,10 +194,13 @@ open class ScreenshotTest {
     fun settingsSoundSection() = shoot("settings-sound") { openSettingsOn(SettingsGroup.SOUND, "music_volume") }
 
     @Test
-    fun settingsLibrarySection() = shoot("settings-library", folder = FOLDER_URI) { openSettingsOn(SettingsGroup.GAMES, SettingsKeys.GAME_SOURCES) }
+    fun settingsLibrarySection() = shoot("settings-library", folder = FOLDER_URI) { openSettingsOn(SettingsGroup.GAMES, FolderSettingsKeys.GAMES) }
 
     @Test
-    fun settingsDownloadsSection() = shoot("settings-downloads", scrollToKey = "header:Downloads") { openSettingsOn(SettingsGroup.DOWNLOADS, DownloadSettingsKeys.STATUS) }
+    fun settingsConnectionsSection() = shoot("settings-connections") { openSettingsOn(SettingsGroup.CONNECTIONS, ConnectionKeys.row(ConnectionKeys.ROMM)) }
+
+    @Test
+    fun settingsDownloadsSection() = shoot("settings-downloads", scrollToKey = "header:Downloads") { openSettingsOn(SettingsGroup.MEDIA, DownloadSettingsKeys.STATUS) }
 
     @Test
     fun mediaConsent() = shoot("media-consent", downloads = MediaDownloads(consent = MediaConsent.UNASKED))
@@ -261,12 +269,12 @@ open class ScreenshotTest {
     }
 
     @Test
-    fun dialogThemedNord() = shoot("dialog-nord", settings = UiSettings(themeId = "nord"), afterSettle = listOf(InputAction.RIGHT)) {
+    fun dialogOnADarkBase() = shoot("dialog-dark", settings = UiSettings(look = Look(base = BaseTone.DARK)), afterSettle = listOf(InputAction.RIGHT)) {
         question(LumenIcon.ACCESSIBILITY, SERVICE_LOST_TITLE, SERVICE_LOST_BODY, "Turn on", "Not now", warning = false)
     }
 
     @Test
-    fun dialogThemedLatteDanger() = shoot("dialog-latte", settings = UiSettings(themeId = "catppuccin-latte"), afterSettle = listOf(InputAction.RIGHT)) {
+    fun dialogOnATintedBase() = shoot("dialog-tinted", settings = UiSettings(look = Look(Accent.RED, BaseTone.TINTED)), afterSettle = listOf(InputAction.RIGHT)) {
         question(LumenIcon.PERSON, "Remove Matt?", "Their favourites and playtime are deleted.", "Remove", "Keep")
     }
 
@@ -441,9 +449,6 @@ open class ScreenshotTest {
     fun profiles() = shoot("profiles") { navigate(Destination.Who()) }
 
     @Test
-    fun themePicker() = shoot("theme-picker") { navigate(Destination.ThemePicker()) }
-
-    @Test
     fun newsEmpty() = shoot("news-empty") { navigate(Destination.News) }
 
     @Test
@@ -569,10 +574,10 @@ open class ScreenshotTest {
     /** Three players, one of them a kid, the first signed in. */
     private fun sampleProfiles(askAtStart: Boolean) = dev.odinportal.lumen.home.shell.ProfileBook(
         listOf(
-            dev.odinportal.lumen.home.shell.Profile("matt", "Matt", "selene", emptySet()),
-            dev.odinportal.lumen.home.shell.Profile("alex", "Alexandra", "nord", emptySet()),
+            dev.odinportal.lumen.home.shell.Profile("matt", "Matt"),
+            dev.odinportal.lumen.home.shell.Profile("alex", "Alexandra"),
             dev.odinportal.lumen.home.shell.Profile(
-                "kid", "Sam", "selene", emptySet(),
+                "kid", "Sam",
                 kids = dev.odinportal.lumen.home.shell.KidsSettings(allowedGames = setOf("celeste", "stardew")),
             ),
         ),

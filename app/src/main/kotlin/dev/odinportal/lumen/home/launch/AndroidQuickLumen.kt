@@ -8,11 +8,11 @@ import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.provider.Settings
 import android.view.Display
+import dev.odinportal.lumen.core.settings.Accent
 import dev.odinportal.lumen.core.settings.HomeBackground
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.display.MainDisplayLaunch
 import dev.odinportal.lumen.home.shell.ShellPreferences
-import dev.odinportal.lumen.home.theme.SelenePalettes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -52,11 +52,10 @@ internal class AndroidQuickLumen(
     }
 
     // LumenDo: no Home layout row in the quick menu, the Shelf is the only home (user, 2026-12-12)
-    override fun homeBackground(): HomeBackground = settings.homeBackground
-    override fun setHomeBackground(background: HomeBackground) = update { it.copy(homeBackground = background) }
-    override fun themes(): List<Pair<String, String>> = SelenePalettes.all.map { it.id to it.name }
-    override fun themeId(): String = settings.themeId
-    override fun setTheme(id: String) = update { it.copy(themeId = id) }
+    override fun homeBackground(): HomeBackground = settings.look.background
+    override fun setHomeBackground(background: HomeBackground) = update { it.copy(look = it.look.copy(background = background)) }
+    override fun accent(): Accent = settings.look.accent
+    override fun setAccent(accent: Accent) = update { it.copy(look = it.look.copy(accent = accent)) }
     override fun reducedMotion(): Boolean = settings.reducedMotion
     override fun setReducedMotion(on: Boolean) = update { it.copy(reducedMotion = on) }
 

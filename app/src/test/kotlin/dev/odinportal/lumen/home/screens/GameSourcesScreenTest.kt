@@ -3,9 +3,6 @@ package dev.odinportal.lumen.home.screens
 import android.app.Application
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -103,29 +100,6 @@ class GameSourcesScreenTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitForIdle()
-    }
-
-    @Test
-    fun settingsShowsOneRowThatSummarisesAndOpensTheScreen() {
-        start(destination = Destination.Settings)
-        compose.showSettingsRow(SettingsKeys.GAME_SOURCES)
-        // the row, under the Game sources heading of the same name
-        compose.onNode(hasText("Game sources") and hasAnyAncestor(hasTestTag(SettingsKeys.GAME_SOURCES))).assertExists()
-        // GameNative needs no folder: Lumen finds its installed games itself
-        compose.onNodeWithText(GameSourcesStatus.SET_UP).assertDoesNotExist()
-        compose.onNodeWithText("Library folder").assertDoesNotExist()
-        compose.onNodeWithText("GameNative folder").assertDoesNotExist()
-
-        compose.runOnUiThread {
-            shell.library.folder.value = gameNativeFolder
-            shell.library.replaceAll((1..3).map { fakeGame(it, GameSource.GAMENATIVE) })
-        }
-        compose.waitForIdle()
-        compose.onNodeWithText("GameNative · 3 games").assertExists()
-
-        compose.onNodeWithTag(SettingsKeys.GAME_SOURCES).performClick()
-        compose.waitForIdle()
-        assertEquals(Destination.GameSources, controller.navigator.current.destination)
     }
 
     @Test

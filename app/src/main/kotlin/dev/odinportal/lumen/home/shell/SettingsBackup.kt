@@ -70,7 +70,6 @@ data class SettingsBackup(
             .put("uiSize", ui.uiSize.name)
             .put("textSize", ui.textSize.name)
             .put("reducedMotion", ui.reducedMotion)
-            .put("oledBlack", ui.oledBlack)
             .put("highContrast", ui.highContrast)
             .put("batteryPercent", ui.batteryPercent)
             .put("topBarClock", ui.topBarClock)
@@ -80,9 +79,7 @@ data class SettingsBackup(
             .put("stickLightWakeDelayMs", ui.stickLightWakeDelayMs)
             .put("clock24Hour", ui.clock24Hour ?: JSONObject.NULL)
             .put("buttonGuide", ui.buttonGuide.name)
-            .put("themeId", ui.themeId)
-            .put("wallpaper", ui.wallpaper.orEmpty())
-            .put("homeBackground", ui.homeBackground.name)
+            .putLook(ui.look)
             .put("shuffleWallpapers", ui.shuffleWallpapers)
             .put("startUpSound", ui.startUpSound)
             // (its own object since the settings were made: older backups and builds read it here)
@@ -171,7 +168,6 @@ data class SettingsBackup(
                     uiSize = enumOr(ui.optString("uiSize"), current.ui.uiSize),
                     textSize = enumOr(ui.optString("textSize"), current.ui.textSize),
                     reducedMotion = bool(ui, "reducedMotion", current.ui.reducedMotion),
-                    oledBlack = bool(ui, "oledBlack", current.ui.oledBlack),
                     highContrast = bool(ui, "highContrast", current.ui.highContrast),
                     batteryPercent = bool(ui, "batteryPercent", current.ui.batteryPercent),
                     topBarClock = bool(ui, "topBarClock", current.ui.topBarClock),
@@ -182,9 +178,7 @@ data class SettingsBackup(
                     clock24Hour = if (ui.has("clock24Hour")) ui.opt("clock24Hour") as? Boolean else current.ui.clock24Hour,
                     buttonGuide = ui.optString("buttonGuide").let { name -> dev.odinportal.lumen.core.settings.ButtonGuide.entries.firstOrNull { it.name == name } }
                         ?: if (ui.has("hintsAutoHide")) (if (ui.optBoolean("hintsAutoHide", true)) dev.odinportal.lumen.core.settings.ButtonGuide.AUTO_HIDE else dev.odinportal.lumen.core.settings.ButtonGuide.ALWAYS) else current.ui.buttonGuide,
-                    themeId = ui.optString("themeId").takeIf { it.isNotEmpty() } ?: current.ui.themeId,
-                    wallpaper = if (ui.has("wallpaper")) ui.optString("wallpaper").takeIf { it.isNotEmpty() } else current.ui.wallpaper,
-                    homeBackground = enumOr(ui.optString("homeBackground"), current.ui.homeBackground),
+                    look = ui.look(themeKey = "themeId", current = current.ui.look),
                     shuffleWallpapers = bool(ui, "shuffleWallpapers", current.ui.shuffleWallpapers),
                     startUpSound = bool(ui, "startUpSound", current.ui.startUpSound),
                     library = current.ui.library.let { l ->

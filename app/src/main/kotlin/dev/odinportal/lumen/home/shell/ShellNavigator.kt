@@ -94,9 +94,6 @@ sealed interface Destination {
     /** Selene's Surprise me. */
     data object Surprise : Destination
 
-    /** Selene's theme and background steps (the menu's Theme, Settings > Theme, a profile's Next), for the signed-in setup or (with [profileId]) one person's profile. */
-    data class ThemePicker(val profileId: String? = null) : Destination
-
     /** Find a game (Selene's search), View held on the home. */
     data object Search : Destination
 

@@ -1,5 +1,9 @@
 package dev.odinportal.lumen.home.shell
 
+import dev.odinportal.lumen.core.settings.Look
+import dev.odinportal.lumen.core.settings.HomeBackground
+import dev.odinportal.lumen.core.settings.BaseTone
+import dev.odinportal.lumen.core.settings.Accent
 import dev.odinportal.lumen.core.session.BackedUpSession
 import dev.odinportal.lumen.core.settings.MediaConsent
 import dev.odinportal.lumen.core.settings.MediaDownloads
@@ -47,7 +51,7 @@ class SettingsBackupTest {
 
             batterySaver = BatterySaver.ON,
             refreshPolicy = RefreshPolicy.ALWAYS_LOW,
-            ui = UiSettings(uiSize = UiSize.LARGE, textSize = TextSize.P130, reducedMotion = true, oledBlack = true, themeId = "gruvbox"),
+            ui = UiSettings(uiSize = UiSize.LARGE, textSize = TextSize.P130, reducedMotion = true, look = Look(Accent.GAME, BaseTone.DARK, HomeBackground.PICTURE, "gruvbox/5-leaves.jpg")),
             downloads = MediaDownloads(consent = MediaConsent.ALLOWED, trailers = false, paused = true),
             favourites = setOf("android:com.miHoYo.GenshinImpact", "gamenative:STEAM:1687950"),
             hidden = setOf("android:dev.nxnative.android.peanuts"),
@@ -172,7 +176,7 @@ class SettingsBackupTest {
         val partial = """{"lumenBackup":1,"shell":{"soundVolume":140,"homeMode":"NOT_A_MODE"},"ui":{"themeId":"kanagawa"}}"""
         val read = SettingsBackup.fromJson(partial, current)
         assertEquals("volumes are kept in range", 100, read.soundVolume)
-        assertEquals("kanagawa", read.ui.themeId)
+        assertEquals("a backup from the themes gives the nearest look", Look(Accent.WHITE, picture = "kanagawa/1-kanagawa.jpg"), read.ui.look)
         assertEquals(current.ui.uiSize, read.ui.uiSize)
         assertEquals(current.favourites, read.favourites)
     }

@@ -5,98 +5,106 @@ import dev.odinportal.lumen.home.ui.LumenIcon
 import dev.odinportal.lumen.home.ui.SettingsItem
 
 /**
- * Settings' groups (after Selene's `SettingsScreen.Listed` and its icons): the groups that hold Lumen settings, Home
- * first, then Recently Changed and Search.
+ * Settings' categories and pages (user, 2026-12-29: his approved design). The six categories are always on the left, what
+ * changes often first in each; a page ([parent] set) holds what is set once, behind one row of its category.
  */
-enum class SettingsGroup(val label: String, val icon: LumenIcon) {
-    // LumenDo: the categories the user agreed (2026-12-17): Home, Look, Sound, Platforms, Paths, Connections, Media,
-    // Notifications, Accessibility, Store, System. Names kept for saved places and tests.
-    // LumenDo (user, 2026-12-20): Paths went into Platforms
-    START_UP("Home", LumenIcon.HOME),
+enum class SettingsGroup(val label: String, val icon: LumenIcon, val parent: SettingsGroup? = null) {
     LOOK("Look", LumenIcon.THEME),
+    GAMES("Games", LumenIcon.COLLECTION),
+    CONTROLLERS("Controllers", LumenIcon.EMULATION),
+    CONNECTIONS("Connections", LumenIcon.WIFI),
     SOUND("Sound", LumenIcon.SOUND),
-    GAMES("Platforms", LumenIcon.EMULATION),
-    ACCOUNTS("Connections", LumenIcon.ACCOUNT),
-    DOWNLOADS("Media", LumenIcon.DOWNLOADING),
-    NOTIFICATIONS("Notifications", LumenIcon.NOTIFICATIONS),
-    ACCESSIBILITY("Accessibility", LumenIcon.ACCESSIBILITY),
-    STORE("Store", LumenIcon.STORE),
-    ADVANCED("System", LumenIcon.SETTINGS),
-    CHANGED("Recently Changed", LumenIcon.HISTORY),
-    SEARCH("Search", LumenIcon.SEARCH),
+    SYSTEM("System", LumenIcon.SETTINGS),
+
+    PICTURE("Picture", LumenIcon.CAPTURES, LOOK),
+    PROFILES("Profiles", LumenIcon.PERSON, SYSTEM),
+    ACCESSIBILITY("Accessibility", LumenIcon.ACCESSIBILITY, SYSTEM),
+    NOTIFICATIONS("Notifications", LumenIcon.NOTIFICATIONS, SYSTEM),
+    STORE("Store", LumenIcon.STORE, SYSTEM),
+    MEDIA("Game media", LumenIcon.DOWNLOADING, SYSTEM),
+    SETUP("Setup", LumenIcon.BUILD, SYSTEM),
+    BACKUPS("Backups", LumenIcon.HISTORY, SYSTEM),
     ;
 
-    /** A group of settings rows (not Search or Changed, which gather them). */
-    val holdsSettings: Boolean get() = this != SEARCH && this != CHANGED
+    /** The category on the left: itself, or the one its page belongs to. */
+    val category: SettingsGroup get() = parent ?: this
 
-    /** The group row's focus key (and test tag). */
+    /** The category row's focus key (and test tag). */
     val key: String get() = GROUP_KEY_PREFIX + name.lowercase()
+
+    /** The key of the row that opens this page, in its category. */
+    val pageKey: String get() = PAGE_KEY_PREFIX + name.lowercase()
 
     companion object {
         const val GROUP_KEY_PREFIX = "settings_group:"
+        const val PAGE_KEY_PREFIX = "settings_page:"
 
-        fun fromKey(key: String?): SettingsGroup? =
-            if (key == null || !key.startsWith(GROUP_KEY_PREFIX)) null else entries.firstOrNull { it.key == key }
+        val CATEGORIES: List<SettingsGroup> = entries.filter { it.parent == null }
+
+        /** The category whose row has [key]. */
+        fun fromKey(key: String?): SettingsGroup? = CATEGORIES.firstOrNull { it.key == key }
     }
 }
 
-/** A run of rows in a group under [title] (no heading when null), in Selene's order (`SettingsScreen.Sections`). */
-class SettingsSection(val title: String?, val keys: List<String>)
+/** A run of rows in a group under [title] (no heading when null): [keys], then any whose key starts with [prefix]. */
+class SettingsSection(val title: String?, val keys: List<String>, private val prefix: String? = null) {
+    fun has(key: String): Boolean = key in keys || (prefix != null && key.startsWith(prefix))
 
-/** Where every Lumen setting lives: its group, and the section within it. A row not listed here goes under Advanced > More. */
+    /** This section's rows of [items], in order. */
+    fun rows(items: List<SettingsItem>, byKey: Map<String, SettingsItem>): List<SettingsItem> =
+        keys.mapNotNull(byKey::get) + if (prefix == null) emptyList() else items.filter { it.key.startsWith(prefix) }
+}
+
+/** Where every setting lives: its group, and the section within it. A row not listed here goes under System > More. */
 val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
-    SettingsGroup.START_UP to listOf(
-        // LumenDo (user, 2026-12-20): Use LumenDo as home went to System, the collections to Platforms, Tab logos is gone
-        SettingsSection("Home", listOf(SettingsKeys.TAB_ORDER, SettingsKeys.COLLECTION_ORDER)),
-        // LumenDo: Hide games not installed is inside Hidden games (user, 2026-12-20)
-        SettingsSection("Games shown", listOf(SettingsKeys.HIDDEN_GAMES)),
-        SettingsSection("Top bar", listOf(SettingsKeys.TOP_BAR_CLOCK, SettingsKeys.CLOCK_24_HOUR, SettingsKeys.TOP_BAR_BATTERY, "battery_percent")),
-        SettingsSection("Profiles", listOf(SettingsKeys.PROFILES, SettingsKeys.PROFILE_EDIT, SettingsKeys.WHO_AT_START)),
-        SettingsSection("Start-up", listOf(SettingsKeys.START_UP_SOUND)),
-    ),
     SettingsGroup.LOOK to listOf(
-        SettingsSection(
-            "Theme",
-            // LumenDo: no UI size or Refresh rate rows (user, 2026-12-20)
-            listOf("theme", "oled_black", SettingsKeys.SECOND_SCREEN, SettingsKeys.HINTS_AUTO_HIDE),
-        ),
-        // LumenDo: the Shelf is the only home (user, 2026-12-12); its rows are named Info, before Background (user, 2026-12-20)
-        SettingsSection("Info", listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS)),
-        // LumenDo: the background's rows together, the shade and the trailers last (user, 2026-12-17)
-        SettingsSection(
-            "Background",
-            listOf(SettingsKeys.BACKGROUND, "wallpaper_picture", "wallpapers_clear", "shuffle_wallpapers", LibrarySettingsKeys.BACKGROUND_SHADE, "play_trailers", LibrarySettingsKeys.TRAILER_DELAY),
-        ),
+        SettingsSection("Colour", listOf(SettingsKeys.ACCENT, SettingsKeys.BASE)),
+        SettingsSection("Background", listOf(SettingsKeys.BACKGROUND, SettingsGroup.PICTURE.pageKey, LibrarySettingsKeys.BACKGROUND_SHADE)),
+        SettingsSection("Home", listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS, SettingsKeys.CLOCK, SettingsKeys.BATTERY)),
+        SettingsSection("Game page", listOf(SettingsKeys.PLAYS, LibrarySettingsKeys.TRAILER_DELAY)),
+        SettingsSection("Second screen", listOf(SettingsKeys.SECOND_SCREEN)),
     ),
-    SettingsGroup.SOUND to listOf(
-        SettingsSection("Music", listOf(SettingsKeys.TRAILER_SOUND, "music_volume", SettingsKeys.BACKGROUND_MUSIC)),
-        SettingsSection("Sound effects", listOf(SettingsKeys.INTERFACE_SOUNDS, SettingsKeys.SOUND_VOLUME)),
+    SettingsGroup.PICTURE to listOf(
+        SettingsSection(
+            "Your own",
+            listOf("wallpaper_picture", SettingsKeys.WALLPAPERS_FOLDER, "wallpapers_clear", "shuffle_wallpapers"),
+            prefix = SettingsKeys.OWN_PICTURES,
+        ),
+        SettingsSection("Pictures", emptyList(), prefix = SettingsKeys.PICTURES),
     ),
-    // LumenDo (user, 2026-12-20): the folders, then a page per platform (its folder, emulator and games), the collections
-    // under them
     SettingsGroup.GAMES to listOf(
-        SettingsSection("Folders", listOf(FolderSettingsKeys.GAMES, PlatformKeys.AUTO, PlatformKeys.SAVES_ROOT, PlatformKeys.SAVES_AUTO, FolderSettingsKeys.STEAM, FolderSettingsKeys.GAMENATIVE, "wallpapers_folder")),
-        SettingsSection("Platforms", Emulation.systems.map { PlatformKeys.row(it.id) }),
-        SettingsSection("Collections", listOf(SettingsKeys.COLLECTIONS)),
-        SettingsSection("Library", listOf(FolderSettingsKeys.RESCAN, FolderSettingsKeys.APP_DATA)),
+        SettingsSection("Platforms", listOf(PlatformKeys.row(PlatformKeys.STEAM)) + Emulation.systems.map { PlatformKeys.row(it.id) }),
+        SettingsSection("Home", listOf(SettingsKeys.TAB_ORDER, SettingsKeys.COLLECTIONS, SettingsKeys.COLLECTION_ORDER, SettingsKeys.HIDDEN_GAMES)),
+        SettingsSection("Folders", listOf(FolderSettingsKeys.GAMES, PlatformKeys.SAVES_ROOT, PlatformKeys.AUTO, FolderSettingsKeys.GAMENATIVE, FolderSettingsKeys.RESCAN)),
         SettingsSection("Launching", listOf("launch_cover")),
     ),
-    // LumenDo: one row per account or server, each opening the Connections panel (user, 2026-12-17)
-    SettingsGroup.ACCOUNTS to listOf(
-        SettingsSection("Servers", listOf(ConnectionKeys.row(ConnectionKeys.ROMM), ConnectionKeys.row(ConnectionKeys.ART_SERVER))),
-        SettingsSection("Accounts", listOf(ConnectionKeys.row(ConnectionKeys.STEAM), ConnectionKeys.row(ConnectionKeys.RETROACHIEVEMENTS), ConnectionKeys.row(ConnectionKeys.STEAMGRIDDB))),
-        SettingsSection("Streaming", listOf(ConnectionKeys.row(ConnectionKeys.PC))),
+    SettingsGroup.CONTROLLERS to listOf(
+        SettingsSection("Players", listOf(SettingsKeys.PLAYERS)),
+        SettingsSection("Buttons", listOf("swap_ab", SettingsKeys.HINTS_AUTO_HIDE)),
+        SettingsSection("Stick lights", listOf(SettingsKeys.STICK_LIGHT_FADE, SettingsKeys.STICK_LIGHT_DELAY)),
     ),
-    SettingsGroup.DOWNLOADS to listOf(
+    SettingsGroup.CONNECTIONS to listOf(
+        SettingsSection("Servers", listOf(ConnectionKeys.row(ConnectionKeys.ROMM), ConnectionKeys.row(ConnectionKeys.PC))),
+        SettingsSection("Accounts", listOf(ConnectionKeys.row(ConnectionKeys.STEAM), ConnectionKeys.row(ConnectionKeys.RETROACHIEVEMENTS))),
+        SettingsSection("Artwork", listOf(ConnectionKeys.row(ConnectionKeys.STEAMGRIDDB), ConnectionKeys.row(ConnectionKeys.ART_SERVER))),
+    ),
+    SettingsGroup.SOUND to listOf(
+        SettingsSection("Volume", listOf("music_volume", SettingsKeys.EFFECTS)),
+        SettingsSection("Menus", listOf(SettingsKeys.BACKGROUND_MUSIC, SettingsKeys.START_UP_SOUND)),
+    ),
+    SettingsGroup.SYSTEM to listOf(
         SettingsSection(
-            "Downloads",
-            listOf(
-                DownloadSettingsKeys.STATUS, DownloadSettingsKeys.MEDIA, DownloadSettingsKeys.PAUSE,
-                DownloadSettingsKeys.GAME_ART, DownloadSettingsKeys.TRAILERS, DownloadSettingsKeys.INSTALLED_ONLY,
-                DownloadSettingsKeys.TRAILER_CACHE, DownloadSettingsKeys.CLEAR,
-            ),
+            "You",
+            listOf(SettingsGroup.PROFILES.pageKey, SettingsGroup.ACCESSIBILITY.pageKey, SettingsGroup.NOTIFICATIONS.pageKey, SettingsGroup.STORE.pageKey),
         ),
+        SettingsSection(
+            "Device",
+            listOf("battery_saver", SettingsGroup.MEDIA.pageKey, "use_as_home", SettingsGroup.SETUP.pageKey, SettingsGroup.BACKUPS.pageKey),
+        ),
+        SettingsSection("LumenDo", listOf("check_updates", SettingsKeys.REPORT_PROBLEM, "about", SettingsKeys.RESET)),
     ),
+    SettingsGroup.PROFILES to listOf(SettingsSection(null, listOf(SettingsKeys.PROFILES, SettingsKeys.PROFILE_EDIT, SettingsKeys.WHO_AT_START))),
+    SettingsGroup.ACCESSIBILITY to listOf(SettingsSection(null, listOf("text_size", SettingsKeys.HIGH_CONTRAST, "reduced_motion"))),
     SettingsGroup.NOTIFICATIONS to listOf(
         SettingsSection(
             null,
@@ -106,56 +114,62 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
             ),
         ),
     ),
-    SettingsGroup.ACCESSIBILITY to listOf(
-        SettingsSection("Display", listOf("text_size", SettingsKeys.HIGH_CONTRAST, "reduced_motion")),
-        SettingsSection("Controller", listOf("swap_ab")),
-    ),
     SettingsGroup.STORE to listOf(
         SettingsSection(null, listOf(SettingsKeys.STORE_START_TAB, "store_trailers", SettingsKeys.STORE_HIDE_OWNED, SettingsKeys.STORE_ART_BACKGROUND, "store_currency")),
     ),
-    SettingsGroup.ADVANCED to listOf(
-        SettingsSection("Backups", listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore")),
-        SettingsSection("System software", listOf("check_updates", "about")),
-        // LumenDo: Use LumenDo as home here (user, 2026-12-20)
-        SettingsSection("Setup", listOf("use_as_home", "setup_check", "usage_access", SettingsKeys.SYSTEM_STATUS)),
-        SettingsSection("Power saving", listOf("battery_saver")),
-        SettingsSection("Stick lights", listOf(SettingsKeys.STICK_LIGHT_FADE, SettingsKeys.STICK_LIGHT_DELAY)),
-        SettingsSection("Help", listOf(SettingsKeys.REPORT_PROBLEM)),
-        SettingsSection("Reset", listOf(SettingsKeys.RESET)),
+    SettingsGroup.MEDIA to listOf(
+        SettingsSection(
+            "Downloads",
+            listOf(
+                DownloadSettingsKeys.STATUS, DownloadSettingsKeys.MEDIA, DownloadSettingsKeys.PAUSE,
+                DownloadSettingsKeys.GAME_ART, DownloadSettingsKeys.TRAILERS, DownloadSettingsKeys.INSTALLED_ONLY,
+            ),
+        ),
+        SettingsSection("Space", listOf(DownloadSettingsKeys.TRAILER_CACHE, DownloadSettingsKeys.CLEAR)),
     ),
+    SettingsGroup.SETUP to listOf(SettingsSection(null, listOf("setup_check", "usage_access", SettingsKeys.SYSTEM_STATUS))),
+    SettingsGroup.BACKUPS to listOf(SettingsSection(null, listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore"))),
 )
 
-private val LISTED_KEYS: Set<String> = SETTINGS_LAYOUT.values.flatMap { sections -> sections.flatMap { it.keys } }.toSet()
+private fun sectionOf(key: String): SettingsSection? = SETTINGS_LAYOUT.values.firstNotNullOfOrNull { sections -> sections.firstOrNull { it.has(key) } }
 
-/** The group a setting row lives in (Advanced for a row not listed). */
+/** The group a setting row lives in (System for a row not listed). */
 fun settingsGroupOf(key: String): SettingsGroup =
-    SETTINGS_LAYOUT.entries.firstOrNull { (_, sections) -> sections.any { key in it.keys } }?.key ?: SettingsGroup.ADVANCED
+    SETTINGS_LAYOUT.entries.firstOrNull { (_, sections) -> sections.any { it.has(key) } }?.key ?: SettingsGroup.SYSTEM
 
 /** The section a setting row lives in, if its group has sections. */
 fun settingsSectionOf(key: String): String? =
-    SETTINGS_LAYOUT.values.firstNotNullOfOrNull { sections -> sections.firstOrNull { key in it.keys } }?.title ?: if (key in LISTED_KEYS) null else MORE
+    sectionOf(key).let { if (it == null) MORE else it.title }
+
+/** Where [key] lives, as the player reads it: "System · Store", "Look · Colour". */
+internal fun settingsPlaceOf(key: String): String {
+    val group = settingsGroupOf(key)
+    return listOfNotNull(group.parent?.label, group.label, settingsSectionOf(key).takeIf { group.parent == null }).joinToString(" · ")
+}
 
 private const val MORE = "More"
 
-/**
- * [group]'s rows from [items] (every setting, no headings): each section's heading over the rows it has. Changed holds the
- * rows in [changed], under the name of the group each is in; Search has no rows.
- */
-fun settingsRowsFor(group: SettingsGroup, items: List<SettingsItem>, changed: Set<String> = emptySet()): List<SettingsItem> {
-    if (group == SettingsGroup.SEARCH) return emptyList()
-    if (group == SettingsGroup.CHANGED) {
-        if (changed.isEmpty()) return emptyList()
-        return SettingsGroup.entries.flatMap { home ->
-            val rows = if (home == SettingsGroup.CHANGED) emptyList() else settingsRowsFor(home, items).filter { it !is SettingsItem.Header && it.key in changed }
-            if (rows.isEmpty()) emptyList() else listOf(SettingsItem.Header(home.label)) + rows
-        }
-    }
+/** [group]'s rows from [items] (every setting, no headings): each section's heading over the rows it has. */
+fun settingsRowsFor(group: SettingsGroup, items: List<SettingsItem>): List<SettingsItem> {
     val byKey = items.associateBy { it.key }
     val rows = SETTINGS_LAYOUT[group].orEmpty().flatMap { section ->
-        val present = section.keys.mapNotNull(byKey::get)
+        val present = section.rows(items, byKey)
         if (present.isEmpty()) emptyList() else listOfNotNull(section.title?.let { SettingsItem.Header(it) }) + present
     }
-    if (group != SettingsGroup.ADVANCED) return rows
-    val unlisted = items.filter { it.key !in LISTED_KEYS && it !is SettingsItem.Header }
+    if (group != SettingsGroup.SYSTEM) return rows
+    val unlisted = items.filter { sectionOf(it.key) == null && it !is SettingsItem.Header }
     return if (unlisted.isEmpty()) rows else rows + SettingsItem.Header(MORE) + unlisted
+}
+
+/** Where Settings was left (Selene's lastGroup and lastKey), kept in `ShellController.lastSettingsKey` as `GROUP/row`. */
+internal data class SettingsPlace(val group: SettingsGroup, val row: String?) {
+    fun encode(): String = group.name + "/" + row.orEmpty()
+
+    companion object {
+        fun decode(value: String?): SettingsPlace? {
+            val name = value?.substringBefore('/', missingDelimiterValue = "") ?: return null
+            val group = SettingsGroup.entries.firstOrNull { it.name == name } ?: return null
+            return SettingsPlace(group, value.substringAfter('/').ifEmpty { null })
+        }
+    }
 }

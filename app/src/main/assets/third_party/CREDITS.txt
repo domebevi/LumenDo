@@ -16,7 +16,7 @@ Wallpapers: third_party/wallpapers come from the theme collection of Omarchy (ht
 - "Inner Levels" by DVAULTZ - `last-horizon/4-new-horizons.jpg`
 - "Yoru Swirl Buck" by Maxteabag - `tokyo-night/2-swirl-buck.jpg`
 
-Sample home: third_party/sample holds Steam store art, used only in the theme and background previews to show what a home looks like (as Selene does): Clair Obscur: Expedition 33 (background, cover, logo; (c) Sandfall Interactive / Kepler Interactive) and the covers of Hades II (Supergiant Games), Hollow Knight: Silksong (Team Cherry), Baldur's Gate 3 (Larian Studios), Elden Ring (FromSoftware / Bandai Namco) and Cyberpunk 2077 (CD PROJEKT RED). All rights belong to their owners; not covered by Lumen's license. Any of them is removed on request.
+Sample art: third_party/sample/expedition33-hero.jpg is Steam store art, used only to show what the Game art background looks like: Clair Obscur: Expedition 33 ((c) Sandfall Interactive / Kepler Interactive). All rights belong to its owners; not covered by Lumen's license. Removed on request.
 
 Icons: Material Symbols Rounded by Google (https://github.com/google/material-design-icons), Apache License 2.0 (licenses/Apache-2.0.txt), as res/drawable/ic_sym_*.xml. The screenshot, Do Not Disturb, Wi-Fi and Bluetooth icons (ic_sym_screenshot, ic_sym_do_not_disturb, ic_sym_wifi, ic_sym_wifi_off, ic_sym_bluetooth) are the Android Open Source Project's own system icons (frameworks/base), Copyright The Android Open Source Project, Apache License 2.0 (licenses/Apache-2.0.txt).
 

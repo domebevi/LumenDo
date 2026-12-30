@@ -63,8 +63,8 @@ class BackRestoresPlaceTest {
     @Test
     fun whoComesBackToTheProfileWhoseStepsWereOpened() {
         runBlocking {
-            controller.profiles.add("Two", "selene")
-            controller.profiles.add("Three", "selene") // signed in: Who opens on them
+            controller.profiles.add("Two")
+            controller.profiles.add("Three") // signed in: Who opens on them
         }
         val first = controller.profiles.book.profiles.first()
         controller.navigate(Destination.Who())
@@ -94,10 +94,8 @@ class BackRestoresPlaceTest {
         controller.navigate(Destination.Settings)
         compose.setContent { LumenShell(controller, systemReducedMotion = false) }
         compose.waitForIdle()
-        val group = settingsGroupOf(SettingsKeys.HIDDEN_GAMES)
-        repeat(SettingsGroup.entries.size) { if (focusedTag() != group.key) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        repeat(40) { if (focusedTag() != SettingsKeys.HIDDEN_GAMES) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        compose.showSettingsRow(SettingsKeys.HIDDEN_GAMES)
+        compose.focusSettingsRow(SettingsKeys.HIDDEN_GAMES)
         assertEquals(SettingsKeys.HIDDEN_GAMES, focusedTag())
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { router.onKeyDown(KeyEvent.KEYCODE_BUTTON_A); router.onKeyUp(KeyEvent.KEYCODE_BUTTON_A) }

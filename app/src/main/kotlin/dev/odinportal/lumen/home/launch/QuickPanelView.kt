@@ -1047,7 +1047,7 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
     QuickItem.HAPTICS -> RowLook(LumenIcon.VIBRATION, "Touch vibration", switchOn = state.haptics == true)
     QuickItem.OPEN_PULSE -> RowLook(LumenIcon.PERFORMANCE, "CPU and GPU", "PULSE")
     QuickItem.HOME_BACKGROUND -> RowLook(LumenIcon.CAPTURES, "Background", HOME_BACKGROUNDS.labelOf(state.homeBackground?.ordinal))
-    QuickItem.THEME -> RowLook(LumenIcon.THEME, "Theme", state.themes.firstOrNull { it.first == state.themeId }?.second)
+    QuickItem.ACCENT -> RowLook(LumenIcon.THEME, "Accent", state.accent?.label)
     QuickItem.REDUCED_MOTION -> RowLook(LumenIcon.ACCESSIBILITY, "Reduce motion", switchOn = state.reducedMotion == true)
     QuickItem.SECOND_SCREEN -> RowLook(LumenIcon.TV, "Second screen", switchOn = state.secondScreen == true)
     QuickItem.NOTIFICATION_ACCESS -> RowLook(LumenIcon.NOTIFICATIONS, "Notifications", ALLOW, why = "Lets LumenDo show and clear your notifications here.")

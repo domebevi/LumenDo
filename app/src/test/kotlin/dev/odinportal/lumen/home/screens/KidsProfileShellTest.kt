@@ -60,8 +60,8 @@ class KidsProfileShellTest {
             write(
                 ProfileBook(
                     listOf(
-                        Profile("parent", "Parent", "selene", emptySet()),
-                        Profile("kid", "Kid", "selene", emptySet(), kids = kids),
+                        Profile("parent", "Parent"),
+                        Profile("kid", "Kid", kids = kids),
                     ),
                     activeId = if (kidsSignedIn) "kid" else "parent",
                     askAtStart = false,
@@ -155,7 +155,7 @@ class KidsProfileShellTest {
         // the menu has no Edit profile, Apps or Theme
         val keys = ControlCenter(controller).items().map { it.key }
         assertFalse(keys.contains("apps"))
-        assertFalse(keys.contains("theme"))
+        assertFalse(keys.contains("look"))
         assertFalse(keys.contains("editProfile"))
         assertTrue(keys.contains("settings"))
     }

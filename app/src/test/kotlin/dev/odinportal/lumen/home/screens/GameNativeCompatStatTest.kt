@@ -16,7 +16,6 @@ import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
-import dev.odinportal.lumen.home.theme.LumenColors
 import dev.odinportal.lumen.home.ui.GameView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -122,7 +121,7 @@ class GameNativeCompatStatTest {
 
     @Test
     fun eachToneHasItsThemeColour() {
-        val colors = LumenColors.Selene
+        val colors = dev.odinportal.lumen.home.theme.lumenColors(dev.odinportal.lumen.core.settings.Look())
         assertEquals(colors.success, compatColor(CompatTone.GOOD, colors))
         assertEquals(colors.fixed.gold, compatColor(CompatTone.FAIR, colors))
         assertEquals(colors.warning, compatColor(CompatTone.BAD, colors))

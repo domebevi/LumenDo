@@ -125,6 +125,7 @@ class AndroidLibraryRepository(
         withContext(ioDispatcher) {
             refreshMutex.withLock {
                 adoptHeldGrantsOnce()
+                linkSteamFolderIfUnset()
                 val results = sources.map { refreshSource(it) }
                 lastRefreshState.value = RefreshReport(clock(), results)
                 try {
@@ -181,22 +182,40 @@ class AndroidLibraryRepository(
      * under one folder (user, 2026-12-13). Rescans when it is set.
      */
     suspend fun useSteamFolder(): SteamFolderResult {
-        val result = withContext(ioDispatcher) {
-            val roms = settings.currentAppPreferences().romsTreeUri?.let(Uri::parse) ?: return@withContext SteamFolderResult.NO_GAMES_FOLDER
-            val tree = SafTree(context, roms)
-            if (!tree.hasReadGrant()) return@withContext SteamFolderResult.NO_ACCESS
-            val subfolders = runCatching { tree.children(tree.rootId, "games") }.getOrNull()
-                ?.filter { it.isDirectory }?.map { LibraryFolders.Folder(it.id, it.name) }
-                ?: return@withContext SteamFolderResult.NO_ACCESS
-            val id = LibraryFolders.steamFolderIn(subfolders)?.id ?: createFolder(tree, LibraryFolders.STEAM) ?: return@withContext SteamFolderResult.CANT_CREATE
-            val previous = settings.currentAppPreferences().droidDeckTreeUri
-            val location = SafLocation.folderInside(roms, id).toString()
-            settings.setDroidDeckTreeUri(location)
-            if (previous != null && previous != location) releaseReadGrantIfUnused(Uri.parse(previous))
-            SteamFolderResult.SET
-        }
+        val result = withContext(ioDispatcher) { linkSteamFolder() }
         if (result == SteamFolderResult.SET) refresh()
         return result
+    }
+
+    private suspend fun linkSteamFolder(): SteamFolderResult {
+        val roms = settings.currentAppPreferences().romsTreeUri?.let(Uri::parse) ?: return SteamFolderResult.NO_GAMES_FOLDER
+        val tree = SafTree(context, roms)
+        if (!tree.hasReadGrant()) return SteamFolderResult.NO_ACCESS
+        val subfolders = runCatching { tree.children(tree.rootId, "games") }.getOrNull()
+            ?.filter { it.isDirectory }?.map { LibraryFolders.Folder(it.id, it.name) }
+            ?: return SteamFolderResult.NO_ACCESS
+        val id = LibraryFolders.steamFolderIn(subfolders)?.id ?: createFolder(tree, LibraryFolders.STEAM) ?: return SteamFolderResult.CANT_CREATE
+        val previous = settings.currentAppPreferences().droidDeckTreeUri
+        val location = SafLocation.folderInside(roms, id).toString()
+        settings.setDroidDeckTreeUri(location)
+        if (previous != null && previous != location) releaseReadGrantIfUnused(Uri.parse(previous))
+        return SteamFolderResult.SET
+    }
+
+    /**
+     * LumenDo: with DroidDeck installed and no folder of its own, its games are in the ROMs folder's `steam`, as every
+     * platform's are in theirs (user, 2026-12-29). A folder chosen elsewhere stays as it is: its games never go missing.
+     */
+    private suspend fun linkSteamFolderIfUnset() {
+        try {
+            val prefs = settings.currentAppPreferences()
+            if (prefs.droidDeckTreeUri != null || prefs.romsTreeUri == null) return
+            if (Integrations.isInstalled(context.packageManager, Integrations.DROIDDECK_PACKAGE)) linkSteamFolder()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // never in the way of a refresh; tried again next time
+        }
     }
 
     /**
@@ -224,7 +243,13 @@ class AndroidLibraryRepository(
     }
 
     /** The ROMs folder (a folder per system), picked with `ACTION_OPEN_DOCUMENT_TREE`. */
-    suspend fun setRomsFolder(uri: Uri) = setFolder(uri, { it.romsTreeUri }, settings::setRomsTreeUri)
+    suspend fun setRomsFolder(uri: Uri) = setFolder(uri, { it.romsTreeUri }) { chosen ->
+        // LumenDo: the old folder's own `steam` goes with it, and the new one's is linked as it is read
+        val prefs = settings.currentAppPreferences()
+        val steamWasInside = prefs.droidDeckTreeUri != null && prefs.romsTreeUri != chosen && SafLocation.sameGrant(prefs.droidDeckTreeUri, prefs.romsTreeUri)
+        settings.setRomsTreeUri(chosen)
+        if (steamWasInside) settings.setDroidDeckTreeUri(null)
+    }
 
     suspend fun clearRomsFolder() = clearFolder({ it.romsTreeUri }, settings::setRomsTreeUri)
 

@@ -35,7 +35,6 @@ import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.LumenSpacing
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.LText
-import dev.odinportal.lumen.home.ui.SETTINGS_SCRIM
 import dev.odinportal.lumen.home.ui.SettingsItem
 import dev.odinportal.lumen.home.ui.TextEntry
 import dev.odinportal.lumen.home.ui.TextEntryField
@@ -62,11 +61,10 @@ fun findSettings(items: List<SettingsItem>, query: String): List<SettingHit> {
         .filter { it.isFocusable && it.rowLabel != null }
         .mapNotNull { item ->
             val label = item.rowLabel ?: return@mapNotNull null
-            val group = settingsGroupOf(item.key)
-            val section = settingsSectionOf(item.key)
-            val hay = listOfNotNull(label, item.rowAbout, group.label, section).joinToString(" ").lowercase()
+            val where = settingsPlaceOf(item.key)
+            val hay = listOfNotNull(label, item.rowAbout, where).joinToString(" ").lowercase()
             if (!words.all { it in hay }) return@mapNotNull null
-            SettingHit(item.key, label, group.label + (section?.let { " · $it" } ?: ""))
+            SettingHit(item.key, label, where)
         }
         .sortedBy { hit ->
             when {
@@ -108,7 +106,7 @@ fun SettingsSearchView(
     val k = minOf(1f, (scale.viewHeightSu - 104f) / (1080f - 140f))
     // the system keyboard covers the lower half: the field and the matches move up clear of it
     val top by animateFloatAsState(if (field.keyboardUp) IME_TOP else 90f, Lumen.motion.tween(220), label = "settingsSearchTop")
-    Box(Modifier.fillMaxSize().background(colors.scrimAt(SETTINGS_SCRIM))) {
+    Box(Modifier.fillMaxSize()) {
         Column(Modifier.align(Alignment.TopCenter).padding(top = (top * k).su), horizontalAlignment = Alignment.CenterHorizontally) {
             LText("Find a setting", type.screenTitle.copy(fontSize = scale.sp(40f * k)), Modifier.padding(bottom = (24f * k).su))
             TextEntryField(

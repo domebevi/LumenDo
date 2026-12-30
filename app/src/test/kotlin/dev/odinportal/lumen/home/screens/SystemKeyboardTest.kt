@@ -290,9 +290,7 @@ class SystemKeyboardTest {
 
     private fun openSettingsSearch() {
         go(Destination.Settings)
-        // Settings opens on Home Screen, the first group; Search is the last (user, 2026-12-07)
-        repeat(SettingsGroup.entries.size - 1) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        press(KeyEvent.KEYCODE_BUTTON_A)
+        press(KeyEvent.KEYCODE_BUTTON_Y)
         compose.onNodeWithText("Find a setting").assertExists()
     }
 
@@ -301,15 +299,15 @@ class SystemKeyboardTest {
         openSettingsSearch()
         compose.onNodeWithTag(SettingsSearchKeys.FIELD).assertIsFocused()
         assertTrue(ime.visible.value)
-        type(SettingsSearchKeys.FIELD, "oled")
-        compose.onNodeWithTag(SettingsSearchKeys.hit("oled_black")).assertExists()
+        type(SettingsSearchKeys.FIELD, "high")
+        compose.onNodeWithTag(SettingsSearchKeys.hit(SettingsKeys.HIGH_CONTRAST)).assertExists()
         compose.onNodeWithTag(SettingsSearchKeys.FIELD).performImeAction()
         compose.waitForIdle()
         assertFalse(ime.visible.value)
 
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithText("Find a setting").assertDoesNotExist()
-        compose.onNodeWithTag("oled_black").assertIsFocused()
+        compose.onNodeWithTag(SettingsKeys.HIGH_CONTRAST).assertIsFocused()
     }
 
     @Test
@@ -320,7 +318,7 @@ class SystemKeyboardTest {
         assertFalse(ime.visible.value)
         press(KeyEvent.KEYCODE_BUTTON_B)
         compose.onNodeWithText("Find a setting").assertDoesNotExist()
-        compose.onNodeWithTag(SettingsGroup.SEARCH.key).assertIsFocused()
+        compose.onNodeWithTag(SettingsGroup.LOOK.key).assertIsFocused()
     }
 
     // A profile's name

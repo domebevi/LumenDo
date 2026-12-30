@@ -7,7 +7,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import dev.odinportal.lumen.core.settings.NoticeTime
 import dev.odinportal.lumen.core.settings.NotificationSettings
 import dev.odinportal.lumen.core.settings.TrailerDelay
@@ -79,11 +78,9 @@ class ShelfAndNotificationSettingsRowsTest {
     private val ui: UiSettings get() = shell.settings.state.value
 
     private fun openGroup(group: SettingsGroup) {
-        // the groups stop at their ends: up to the top, then down to it
-        repeat(SettingsGroup.entries.size) { if (focused() != group.key) press(KeyEvent.KEYCODE_DPAD_UP) }
-        repeat(SettingsGroup.entries.size) { if (focused() != group.key) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        assertEquals(group.key, focused())
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        compose.showSettingsRow(group.pageKey)
+        compose.focusSettingsRow(group.pageKey)
+        press(KeyEvent.KEYCODE_BUTTON_A)
     }
 
     private fun down(expected: String) {
@@ -132,17 +129,22 @@ class ShelfAndNotificationSettingsRowsTest {
     }
 
     @Test
-    fun theStartUpSoundSitsInStartUp() {
-        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.START_UP_SOUND))
-        openGroup(SettingsGroup.START_UP)
-        repeat(30) { if (focused() != SettingsKeys.START_UP_SOUND) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        assertEquals(SettingsKeys.START_UP_SOUND, focused())
-        press(KeyEvent.KEYCODE_BUTTON_A)
+    fun theStartUpSoundSitsInSoundAndLeftAndRightSwitchIt() {
+        assertEquals(SettingsGroup.SOUND, settingsGroupOf(SettingsKeys.START_UP_SOUND))
+        compose.showSettingsRow(SettingsKeys.START_UP_SOUND)
+        compose.focusSettingsRow(SettingsKeys.START_UP_SOUND)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertTrue("already on", ui.startUpSound)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
         assertFalse(ui.startUpSound)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        assertFalse(ui.startUpSound)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertTrue(ui.startUpSound)
     }
 
     @Test
-    fun changedListsTheNewRowsAndResetPutsThemBack() {
+    fun changedNamesTheRowsAndResetPutsThemBack() {
         compose.runOnUiThread {
             shell.settings.state.value = ui.copy(
                 startUpSound = false,
@@ -158,27 +160,21 @@ class ShelfAndNotificationSettingsRowsTest {
             ),
             changedShelfAndNotifications(ui),
         )
-        // Settings opens on Home Screen; Changed is at the foot, above Search (user, 2026-12-07)
-        repeat(SettingsGroup.entries.size) { if (focused() != SettingsGroup.CHANGED.key) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        assertEquals(SettingsGroup.CHANGED.key, focused())
-        compose.onNodeWithTag(LibrarySettingsKeys.TRAILER_DELAY).assertExists()
-
         compose.runOnUiThread { resetLumenSettings(controller) }
         compose.waitForIdle()
         assertEquals(dev.odinportal.lumen.core.settings.LibrarySettings(), ui.library)
         assertEquals(NotificationSettings(), ui.notifications)
         assertTrue(ui.startUpSound)
-        compose.onNodeWithText("Nothing changed yet.").assertExists()
     }
 
     @Test
     fun whoIsPlayingShowsOnceTwoPeoplePlayAndTurnsTheQuestionOff() {
-        // with the profiles in Users and Accounts (user, 2026-12-07)
-        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(SettingsKeys.WHO_AT_START))
-        openGroup(SettingsGroup.ACCOUNTS)
+        // with the profiles
+        assertEquals(SettingsGroup.PROFILES, settingsGroupOf(SettingsKeys.WHO_AT_START))
+        openGroup(SettingsGroup.PROFILES)
         compose.onNodeWithTag(SettingsKeys.WHO_AT_START).assertDoesNotExist()
 
-        compose.runOnUiThread { kotlinx.coroutines.runBlocking { controller.profiles.add("Player 2", "selene") } }
+        compose.runOnUiThread { kotlinx.coroutines.runBlocking { controller.profiles.add("Player 2") } }
         compose.waitForIdle()
         assertTrue(controller.profiles.askAtStart)
         repeat(6) { if (focused() != SettingsKeys.WHO_AT_START) press(KeyEvent.KEYCODE_DPAD_DOWN) }
@@ -209,7 +205,7 @@ class ShelfAndNotificationSettingsRowsTest {
             SettingsItem.Toggle(NotificationSettingsKeys.SOUND, "Notification sound", checked = true, onToggle = {}),
         )
         assertEquals(listOf(LibrarySettingsKeys.GENRES), findSettings(items, "genres").map { it.key })
-        assertEquals("Look · Info", findSettings(items, "genres").single().where)
-        assertEquals("Notifications", findSettings(items, "notification sound").single().where)
+        assertEquals("Look · Home", findSettings(items, "genres").single().where)
+        assertEquals("System · Notifications", findSettings(items, "notification sound").single().where)
     }
 }

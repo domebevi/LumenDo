@@ -1,14 +1,15 @@
 package dev.odinportal.lumen.home.ui
 
+import dev.odinportal.lumen.core.settings.Look
 import dev.odinportal.lumen.home.theme.LumenShapes
-import dev.odinportal.lumen.home.theme.SelenePalettes
+import dev.odinportal.lumen.home.theme.lumenColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** User, 2026-12-07: sharp corners everywhere but Spotlight's cards; PS5 buttons (translucent, solid ink when focused). */
 class SharpLookTest {
-    private val colors = SelenePalettes.all.first().colors
+    private val colors = lumenColors(Look())
 
     @Test
     fun tilesGoSharpButCirclesAndSpotlightCardsKeepTheirCorner() {

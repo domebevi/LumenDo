@@ -1,8 +1,10 @@
 package dev.odinportal.lumen.home.screens
 
 import android.app.Application
+import dev.odinportal.lumen.core.settings.LibrarySettings
 import dev.odinportal.lumen.core.settings.MediaDownloads
 import dev.odinportal.lumen.core.settings.SourceLogos
+import dev.odinportal.lumen.core.settings.TrailerDelay
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.display.RefreshPolicy
 import dev.odinportal.lumen.home.fakes.FakeShell
@@ -45,31 +47,34 @@ class TopBarChoicesTest {
         )
 
     @Test
-    fun trailerAudioDefaultsToGameMusicAndEachChoiceReadsBack() {
-        assertEquals(TrailerAudio.GAME_MUSIC, TrailerAudio.of(d.TRAILER_SOUND, d.GAME_SONGS))
-        for (audio in TrailerAudio.entries) assertEquals(audio, TrailerAudio.of(audio.trailerSound, audio.gameSongs))
-        // trailer sound on wins, as the player hears it today
-        assertEquals(TrailerAudio.TRAILER_SOUND, TrailerAudio.of(trailerSound = true, gameSongs = false))
-        assertEquals(listOf("Game music", "Trailer sound", "Muted"), TrailerAudio.entries.map { it.label })
-    }
-
-    @Test
-    fun trailerAudioIsOneRowUnderMusicAndCountsAsChangedOnce() {
-        assertEquals(SettingsGroup.SOUND, settingsGroupOf(SettingsKeys.TRAILER_SOUND))
-        assertEquals("Music", settingsSectionOf(SettingsKeys.TRAILER_SOUND))
+    fun whatTheGamePagePlaysIsOneChoiceOverLumensSwitches() {
+        assertEquals(GamePagePlays.TRAILER_WITH_MUSIC, GamePagePlays.of(UiSettings(), d.GAME_SONGS))
+        for (plays in GamePagePlays.entries) {
+            val set = withPlays(UiSettings(), plays)
+            assertEquals(plays, GamePagePlays.of(set, gameSongs = plays.music))
+        }
+        assertEquals(listOf("Trailer", "Trailer with music", "Music only", "Nothing"), GamePagePlays.entries.map { it.label })
+        // the old "Never" delay reads as no trailer, and choosing one gives it a delay to start after
+        val never = UiSettings(library = LibrarySettings(trailerDelay = TrailerDelay.NEVER))
+        assertEquals(GamePagePlays.MUSIC, GamePagePlays.of(never, gameSongs = true))
+        assertTrue(withPlays(never, GamePagePlays.TRAILER).library.trailerDelay != TrailerDelay.NEVER)
+        assertEquals("Game page", settingsSectionOf(SettingsKeys.PLAYS))
         assertTrue(changed().isEmpty())
-        assertEquals(setOf(SettingsKeys.TRAILER_SOUND), changed(trailerSound = true))
-        assertEquals(setOf(SettingsKeys.TRAILER_SOUND), changed(gameSongs = false))
-        // trailer sound with songs off is still just "Trailer sound"
-        assertEquals(setOf(SettingsKeys.TRAILER_SOUND), changed(trailerSound = true, gameSongs = false))
+        assertEquals(setOf(SettingsKeys.PLAYS), changed(gameSongs = false))
     }
 
     @Test
-    fun sourceLogosSitUnderTopBarAndCountAsChanged() {
-        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.SOURCE_LOGOS))
-        assertEquals("Top bar", settingsSectionOf(SettingsKeys.SOURCE_LOGOS))
-        assertEquals(SourceLogos.ALWAYS, UiSettings().sourceLogos)
-        assertEquals(setOf(SettingsKeys.SOURCE_LOGOS), changed(UiSettings(sourceLogos = SourceLogos.HIDDEN)))
+    fun theClockIsOffTwelveOrTwentyFourHours() {
+        assertEquals(ClockChoice.H24, clockChoice(UiSettings(), androidIs24Hour = true))
+        assertEquals("as Android has it until chosen", ClockChoice.H12, clockChoice(UiSettings(), androidIs24Hour = false))
+        for (choice in ClockChoice.entries) for (android in listOf(true, false)) {
+            assertEquals(choice, clockChoice(withClock(UiSettings(), choice), android))
+        }
+    }
+
+    @Test
+    fun theBatteryIsOffAnIconOrAPercentage() {
+        for (choice in BatteryChoice.entries) assertEquals(choice, batteryChoice(withBattery(UiSettings(), choice)))
     }
 
     @Test

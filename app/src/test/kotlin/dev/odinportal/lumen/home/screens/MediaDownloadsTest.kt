@@ -374,12 +374,12 @@ class MediaDownloadsTest {
 
     /** Every Downloads row is listed under Downloads (an unlisted one fell to Advanced > More, user 2026-12-07). */
     @Test
-    fun everyDownloadsRowSitsUnderDownloads() {
+    fun everyDownloadsRowSitsUnderGameMedia() {
         val keys = DownloadSettingsKeys::class.java.declaredFields
             .filter { java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == String::class.java }
             .map { it.get(null) as String }
         assertTrue(DownloadSettingsKeys.INSTALLED_ONLY in keys)
-        keys.forEach { assertEquals(it, "Downloads", settingsSectionOf(it)) }
+        keys.forEach { assertEquals(it, SettingsGroup.MEDIA, settingsGroupOf(it)) }
     }
 
     /** The Status row's bar: how far the pass is while it runs or is held, nothing when up to date. */

@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import dev.odinportal.lumen.core.settings.Accent
 import dev.odinportal.lumen.core.settings.UiSettings
 
 private object NoIndication : IndicationNodeFactory {
@@ -37,9 +38,13 @@ fun LumenTheme(
     settings: UiSettings,
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
-    colors: LumenColors = SelenePalettes.byId(settings.themeId).colors,
+    /** The selected game's own colour (ARGB), for the accent taken from the game. */
+    gameColour: Int? = null,
     content: @Composable () -> Unit,
 ) {
+    val look = settings.look
+    val shownColour = gameColour.takeIf { look.accent == Accent.GAME }
+    val colors = remember(look.accent, look.base, shownColour) { lumenColors(look, shownColour) }
     val themed = if (settings.highContrast) remember(colors) { colors.withHighContrast() } else colors
     LumenThemeWith(settings, reducedMotion, modifier, themed, content)
 }
@@ -81,7 +86,7 @@ private fun LumenThemeWith(
         val scale = remember(widthPx, heightPx, density.density, uiScale, settings.textSize) {
             LumenScale.from(widthPx, heightPx, density.density, uiScale, settings.textSize.multiplier)
         }
-        val brushes = remember(colors, settings.oledBlack) { LumenBrushes(colors, settings.oledBlack) }
+        val brushes = remember(colors) { LumenBrushes(colors) }
         val typography = remember(scale, colors) { LumenTypography(scale, colors) }
         val shapes = remember(scale) { LumenShapes(scale) }
         val strokes = remember(scale, colors.highContrast) { LumenStrokes(scale, colors.highContrast) }

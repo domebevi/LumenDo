@@ -32,7 +32,7 @@ class HighContrastTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val palette = SelenePalettes.byId("catppuccin-latte").colors
+    private val palette = lumenColors(dev.odinportal.lumen.core.settings.Look(accent = dev.odinportal.lumen.core.settings.Accent.BLUE))
     private val high = palette.withHighContrast()
 
     @Test
@@ -140,6 +140,6 @@ class HighContrastTest {
         assertEquals(setOf(SettingsKeys.HIGH_CONTRAST), changed(UiSettings(highContrast = true)))
         assertTrue(changed(UiSettings()).isEmpty())
         assertEquals(SettingsGroup.ACCESSIBILITY, settingsGroupOf(SettingsKeys.HIGH_CONTRAST))
-        assertEquals("Display", settingsSectionOf(SettingsKeys.HIGH_CONTRAST))
+        assertEquals(null, settingsSectionOf(SettingsKeys.HIGH_CONTRAST))
     }
 }

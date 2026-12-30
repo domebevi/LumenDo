@@ -12,6 +12,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -81,7 +82,8 @@ class LumenColors(
     val overlay: Color,
     val controlTrack: Color,
     val controlDark: Color,
-    val backdropStops: List<Pair<Float, Color>>,
+    /** What is behind everything ([dev.odinportal.lumen.core.settings.BaseTone]); [scrim] is the same colour, so art fades into it. */
+    val base: Color,
     val fixed: FixedColors = FixedColors(),
     /** Settings > Look > High contrast: pure white ink, brighter secondary ink, opaque shades and glass, a white focus. */
     val highContrast: Boolean = false,
@@ -104,7 +106,7 @@ class LumenColors(
         focus = Color.White, onFocus = Color.Black, ink = Color.White,
         scrim = scrim, glass = glass, success = success, warning = warning,
         overlay = overlay.copy(alpha = 1f), controlTrack = controlTrack, controlDark = controlDark,
-        backdropStops = backdropStops, fixed = fixed, highContrast = true,
+        base = base, fixed = fixed, highContrast = true,
     )
 
     val ink90: Color get() = inkAt(LumenAlpha.INK90)
@@ -135,24 +137,6 @@ class LumenColors(
     /** The glass of a panel over other controls ([LumenAlpha.PANEL_GLASS_OVER_CONTROLS]); opaque with high contrast. */
     val panelGlassOverControls: Color get() = glassAt(LumenAlpha.PANEL_GLASS_OVER_CONTROLS)
 
-    companion object {
-        val Selene = LumenColors(
-            accent = Color(0xFF9CCBFF),
-            accentLight = Color(0xFFEAF3FF),
-            accentInk = Color(0xFF9CCBFF),
-            focus = Color(0xFFFFFFFF),
-            onFocus = Color(0xFF111111),
-            ink = Color(0xFFFFFFFF),
-            scrim = Color(0xFF000000),
-            glass = Color(0xFF14181F),
-            success = Color(0xFF3DDC84),
-            warning = Color(0xFFFF6B6B),
-            overlay = Color(0xCC03081A),
-            controlTrack = Color(0xFF1A2A4A),
-            controlDark = Color(0xFF0A142C),
-            backdropStops = listOf(0f to Color(0xFF17244A), 0.45f to Color(0xFF0C142C), 1f to Color(0xFF05080F)),
-        )
-    }
 }
 
 /** High contrast's alpha curves (Settings > Look > High contrast). */
@@ -171,17 +155,14 @@ private fun scrimStops(colors: LumenColors, vararg stops: Pair<Float, Int>): Arr
     stops.map { (offset, alphaByte) -> offset to colors.scrimAt(alphaByte / 255f) }.toTypedArray()
 
 @Immutable
-class LumenBrushes(colors: LumenColors, oledBlack: Boolean) {
-    val backdrop: Brush = if (oledBlack) {
-        Brush.linearGradient(
-            colorStops = arrayOf(0f to colors.accent.copy(alpha = 0.06f), 0.45f to Color.Black, 1f to Color.Black),
-            start = Offset.Zero,
-            end = Offset.Infinite,
-        )
-    } else {
-        Brush.linearGradient(colorStops = colors.backdropStops.toTypedArray(), start = Offset.Zero, end = Offset.Infinite)
-    }
-    val backdropBase: Color = if (oledBlack) Color.Black else colors.backdropStops.last().second
+class LumenBrushes(colors: LumenColors) {
+    /** The home's Colour background: the accent at the top left, fading into the base. */
+    val colour: Brush = Brush.linearGradient(
+        0f to lerp(colors.base, colors.accent, 0.34f),
+        0.65f to colors.base,
+        start = Offset.Zero,
+        end = Offset.Infinite,
+    )
 
     val detailsVignetteLeft: Brush = Brush.horizontalGradient(colorStops = scrimStops(colors, 0f to 0xF2, 0.5f to 0xB3, 1f to 0x26))
     val detailsVignetteBottom: Brush = Brush.verticalGradient(colorStops = scrimStops(colors, 0.4f to 0x00, 1f to 0xE6))

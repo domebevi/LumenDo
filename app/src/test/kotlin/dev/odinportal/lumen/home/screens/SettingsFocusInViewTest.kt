@@ -75,7 +75,6 @@ class SettingsFocusInViewTest {
     private fun upAlwaysShowsTheFocusedRow(reduced: Boolean) {
         compose.setContent { LumenShell(controller, systemReducedMotion = reduced) }
         compose.waitForIdle()
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
         compose.onNodeWithTag(SettingsGroup.LOOK.key).assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         val first = focusedNode().config.getOrNull(SemanticsProperties.TestTag)

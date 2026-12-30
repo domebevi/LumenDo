@@ -36,9 +36,10 @@ class ClockFormatTest {
     }
 
     @Test
-    fun theSwitchSitsInLookUnderTopBar() {
-        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.CLOCK_24_HOUR))
-        assertEquals("Top bar", settingsSectionOf(SettingsKeys.CLOCK_24_HOUR))
-        assertEquals("Top bar", settingsSectionOf("battery_percent"))
+    fun theClockSitsInLookUnderHome() {
+        for (key in listOf(SettingsKeys.CLOCK, SettingsKeys.BATTERY)) {
+            assertEquals(key, SettingsGroup.LOOK, settingsGroupOf(key))
+            assertEquals(key, "Home", settingsSectionOf(key))
+        }
     }
 }
