@@ -342,7 +342,9 @@ class AppGraph(private val app: Application) {
             versionName = BuildConfig.VERSION_NAME,
             clock = SystemClock::uptimeMillis,
             launchCover = OverlayLaunchCover(app, uiSettings, privilegedGateway, gameOnMainDisplay = lumenDisplay::gameOnMainDisplay) { shellPreferences.swapConfirmBack.value },
-            processes = AndroidGameProcesses(app, privilegedGateway),
+            processes = AndroidGameProcesses(
+                app, privilegedGateway, dev.odinportal.lumen.core.emulators.EdenShaderCache(emulatorFiles, privilegedGateway::clearShaderCache),
+            ),
             sessionTracker = sessions,
             saveSync = object : dev.odinportal.lumen.home.shell.SaveSyncPort {
                 override val systems = uiSettingsRepository.appPreferences.map { it.saveSyncSystems }.stateIn(mainScope, SharingStarted.Eagerly, emptySet())
@@ -357,7 +359,9 @@ class AppGraph(private val app: Application) {
             },
             drive = drive,
             activity = { gameIdFor -> sessionTracker.activity(java.time.LocalDate.now(), java.time.ZoneId.systemDefault(), gameIdFor) },
-            closer = OverlayGameCloser(app, uiSettings),
+            closer = OverlayGameCloser(app, uiSettings, mainScope) { name ->
+                dev.odinportal.lumen.core.library.Emulation.needsFreshProcess(name) && privilegedGateway.endKeepingCaches(name)
+            },
             gamePause = gamePause,
             frontSignals = gamePause,
             songs = YouTubeSongSource(GameSongStore(java.io.File(app.filesDir, "game_songs.json"))),

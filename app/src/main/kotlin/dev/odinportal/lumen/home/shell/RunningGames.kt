@@ -7,9 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.odinportal.lumen.core.launch.LaunchResult
-import dev.odinportal.lumen.core.library.GameSource
+import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameCopies
 import dev.odinportal.lumen.core.library.GameEntry
+import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.session.EndedSession
 import dev.odinportal.lumen.core.library.InstallState
 import dev.odinportal.lumen.core.library.Integrations
@@ -18,6 +19,7 @@ import dev.odinportal.lumen.home.sound.UiSound
 import dev.odinportal.lumen.home.ui.GameView
 import dev.odinportal.lumen.home.ui.LumenIcon
 import dev.odinportal.lumen.home.ui.label
+import dev.odinportal.lumen.privileged.AppExit
 import dev.odinportal.lumen.privileged.PackageRunState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -1009,13 +1011,33 @@ class RunningGames(private val shell: ShellController) {
                 } else {
                     null
                 }
-                Log.i(TAG, "${failed.packageName} closed early: launched ${gone.launchedAt}, last exit $exit")
-                shell.showNotice(failed.title, GameExit.closedEarlyHint(failed.source, failed.packageName, exit, gone.launchedAt), art = shell.tileArtOf(failed))
+                val cleared = repairShaderCache(failed, exit, gone.launchedAt)
+                Log.i(TAG, "${failed.packageName} closed early: launched ${gone.launchedAt}, last exit $exit, shader cache cleared $cleared")
+                shell.showNotice(
+                    failed.title, GameExit.closedEarlyHint(failed.source, failed.packageName, exit, gone.launchedAt, cleared),
+                    art = shell.tileArtOf(failed),
+                )
             }
             deps.scope.launch { deps.sessionTracker.onLaunchFailed(failed.id, gone.launchedAt - LAUNCH_CLOCK_SLACK_MILLIS) }
             return
         }
         shell.showSessionEnded(ended)
+        // LumenDo: shaders can take a while to load, so a crash there may come after it counted as started
+        val game = gone?.let { deps.library.game(it.id) } ?: return
+        if (!Emulation.needsFreshProcess(game.packageName)) return
+        deps.scope.launch {
+            val exit = withTimeoutOrNull(LEFTOVER_MILLIS) { deps.processes.lastExit(game.packageName) }
+            if (repairShaderCache(game, exit, gone.launchedAt)) {
+                shell.showNotice(game.title, GameExit.shaderCacheCleared(game.packageName), art = shell.tileArtOf(game))
+            }
+        }
+    }
+
+    /** LumenDo: Eden's shader cache of [game] deleted if it crashed loading it ([exit]); true when it was. */
+    private suspend fun repairShaderCache(game: GameEntry, exit: AppExit?, launchedAt: Long): Boolean {
+        if (exit?.crashed != true || exit.atMillis - launchedAt !in 0..SHADER_LOAD_MILLIS) return false
+        if (!Emulation.needsFreshProcess(game.packageName)) return false
+        return withTimeoutOrNull(LEFTOVER_MILLIS) { deps.processes.repairShaderCache(game.packageName, launchedAt) } == true
     }
 
     /** Lumen is in front again: the launch is over. Returns whether the loading screen was still up (the player saw nothing of the game). */
@@ -1100,4 +1122,7 @@ private const val LAUNCH_CLOCK_SLACK_MILLIS = 2_000L
 internal const val PRIVILEGED_LOOK_MILLIS = 1_500L
 
 /** LumenDo: an emulator's leftover process not ended by then: the game starts as it is. */
-private const val LEFTOVER_MILLIS = 3_000L
+private const val LEFTOVER_MILLIS = 6_000L
+
+/** LumenDo: a crash later than this after a launch isn't its shader cache loading. */
+private const val SHADER_LOAD_MILLIS = 300_000L

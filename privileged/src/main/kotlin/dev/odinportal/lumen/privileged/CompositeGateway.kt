@@ -173,6 +173,11 @@ class CompositeGateway internal constructor(
 
     override suspend fun endLeftover(packageName: String): LeftoverEnd = rootOrNull()?.endLeftover(packageName) ?: LeftoverEnd.UNKNOWN
 
+    override suspend fun endKeepingCaches(packageName: String): Boolean = rootOrNull()?.endKeepingCaches(packageName) == true
+
+    override suspend fun clearShaderCache(packageName: String, titleId: Long): Boolean =
+        rootOrNull()?.clearShaderCache(packageName, titleId) == true
+
     override suspend fun lastExit(packageName: String): AppExit? = rootOrNull()?.lastExit(packageName)
 
     override suspend fun copyEmulatorFiles(): Boolean = rootOrNull()?.copyEmulatorFiles() == true

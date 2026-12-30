@@ -5,7 +5,9 @@ import android.os.Looper
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
+import dev.odinportal.lumen.privileged.AppExit
 import dev.odinportal.lumen.privileged.LeftoverEnd
+import dev.odinportal.lumen.privileged.PackageRunState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -81,6 +83,44 @@ class LumenDoFreshEmulatorTest {
         idle()
         assertNull(controller.dialog)
         assertEquals(listOf(zelda), shell.launcher.resumed)
+    }
+
+    private fun crash(afterMillis: Long, reason: Int = AppExit.CRASH_NATIVE) {
+        shell.processes.leftover = LeftoverEnd.ENDED
+        shell.processes.shaderCacheRepaired = true
+        shell.frontSignals.seen = GameDeparture(homeSent = false, leftTo = LeftTo.LUMEN)
+        shell.processes.runStates[mario.packageName] = PackageRunState(hasTask = false, hasAppProcess = false, hasChildProcess = false)
+        controller.launch(mario)
+        idle()
+        controller.onLumenPaused()
+        controller.onLumenStopped()
+        shell.processes.clock += afterMillis
+        shell.processes.lastExits[mario.packageName] = AppExit(reason, shell.processes.clock)
+        controller.onLumenResumed()
+        idle()
+    }
+
+    /** A shader cache Eden left half written crashed Zelda and Mario Kart at every start (user, 2026-12-30). */
+    @Test
+    fun aCrashLoadingTheShadersClearsThem() {
+        crash(afterMillis = 5_000)
+        assertEquals(listOf(mario.packageName), shell.processes.shaderCacheRepairs)
+        assertEquals("Its shader cache crashed Eden. LumenDo cleared it: play it again", controller.notice?.body)
+    }
+
+    @Test
+    fun alsoWhenLoadingThemTookAWhile() {
+        crash(afterMillis = 60_000)
+        assertEquals(listOf(mario.packageName), shell.processes.shaderCacheRepairs)
+    }
+
+    @Test
+    fun aCrashFarIntoTheGameOrNoCrashLeavesThem() {
+        crash(afterMillis = 3_600_000)
+        assertTrue(shell.processes.shaderCacheRepairs.isEmpty())
+        // closed by the player
+        crash(afterMillis = 5_000, reason = 10)
+        assertTrue(shell.processes.shaderCacheRepairs.isEmpty())
     }
 
     @Test

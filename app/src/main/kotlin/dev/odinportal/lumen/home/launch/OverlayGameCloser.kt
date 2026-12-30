@@ -28,7 +28,9 @@ import dev.odinportal.lumen.home.theme.LumenEasing
 import dev.odinportal.lumen.home.theme.LumenTheme
 import dev.odinportal.lumen.home.ui.ClosingScreen
 import dev.odinportal.lumen.home.ui.GameView
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Selene's Close game on stock Android. No app may end another, so Lumen's loading-screen service does what a player
@@ -38,6 +40,9 @@ import kotlinx.coroutines.flow.StateFlow
 class OverlayGameCloser(
     private val context: Context,
     private val uiSettings: StateFlow<UiSettings>,
+    private val scope: CoroutineScope,
+    /** LumenDo: ends an emulator that must not be ended halfway through a write (Eden, as root); false: App info does it. */
+    private val endCleanly: suspend (packageName: String) -> Boolean,
 ) : GameCloserPort {
     private val main = Handler(Looper.getMainLooper())
     private var closing = false
@@ -96,31 +101,38 @@ class OverlayGameCloser(
             closing = false
         }
 
-        main.postDelayed({
+        val finish = { ok: Boolean ->
+            context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { home ->
+                runCatching {
+                    context.startActivity(
+                        home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                    )
+                }
+            }
+            main.postDelayed({
+                leaving = true
+                onDone(ok)
+            }, SETTLE_MS)
+            Unit
+        }
+
+        fun closeInAppInfo() {
             val appInfo = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
             if (runCatching { context.startActivity(appInfo, dev.odinportal.lumen.home.display.MainDisplayLaunch.options()) }.isFailure) {
                 leaving = true
                 onDone(false)
-                return@postDelayed
+                return
             }
             service.forceStop(packageName) { ok, backs ->
                 // App info (and its confirmation, when the button was found but not the OK) closes, and Lumen is in
                 // front again before the screen lifts: a failure never leaves Settings open on the player.
-                service.leaveSettings(backs) {
-                    context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { home ->
-                        runCatching {
-                            context.startActivity(
-                                home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION),
-                            )
-                        }
-                    }
-                    main.postDelayed({
-                        leaving = true
-                        onDone(ok)
-                    }, SETTLE_MS)
-                }
+                service.leaveSettings(backs) { finish(ok) }
             }
+        }
+
+        main.postDelayed({
+            scope.launch { if (endCleanly(packageName)) finish(true) else closeInAppInfo() }
         }, FADE_IN_MS.toLong())
     }
 

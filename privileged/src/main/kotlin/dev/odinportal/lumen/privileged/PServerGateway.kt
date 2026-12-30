@@ -209,8 +209,17 @@ class PServerGateway internal constructor(
 
     override suspend fun endLeftover(packageName: String): LeftoverEnd {
         if (!AppFreezePolicy.mayFreeze(packageName, ownPackage)) return LeftoverEnd.UNKNOWN
+        // it may still be writing its last game's shaders
+        execRaw(PServerExecCommand.awaitCaches(packageName))
         return AppLeftover.parse(execRaw(PServerExecCommand.endLeftover(packageName)))
     }
+
+    override suspend fun endKeepingCaches(packageName: String): Boolean =
+        AppFreezePolicy.mayFreeze(packageName, ownPackage) && ShaderCache.ended(execRaw(PServerExecCommand.endKeepingCaches(packageName)))
+
+    override suspend fun clearShaderCache(packageName: String, titleId: Long): Boolean =
+        AppFreezePolicy.mayFreeze(packageName, ownPackage) &&
+            ShaderCache.cleared(execRaw(PServerExecCommand.clearShaderCache(packageName, titleId)))
 
     override suspend fun lastExit(packageName: String): AppExit? {
         if (!AppFreezePolicy.isValidPackageName(packageName)) return null

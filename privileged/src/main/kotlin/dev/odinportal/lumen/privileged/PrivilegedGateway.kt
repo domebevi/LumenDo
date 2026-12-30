@@ -132,6 +132,12 @@ interface PrivilegedGateway {
     /** LumenDo: ends the process [packageName] keeps with no task of its own left; one with a task is never touched. */
     suspend fun endLeftover(packageName: String): LeftoverEnd = LeftoverEnd.UNKNOWN
 
+    /** LumenDo: force stops an emulator between two writes of its shader cache; false when nothing could. */
+    suspend fun endKeepingCaches(packageName: String): Boolean = false
+
+    /** LumenDo: deletes [packageName]'s shader cache of the game [titleId] if it crashed loading it; true when deleted. */
+    suspend fun clearShaderCache(packageName: String, titleId: Long): Boolean = false
+
     /** LumenDo: how [packageName]'s process last ended; null when nothing can read it, or it never has. */
     suspend fun lastExit(packageName: String): AppExit? = null
 

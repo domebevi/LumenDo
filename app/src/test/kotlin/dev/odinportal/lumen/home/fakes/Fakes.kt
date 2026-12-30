@@ -842,6 +842,15 @@ class FakeGameProcesses(var clock: Long = 1_000_000L) : dev.odinportal.lumen.hom
         return leftover
     }
 
+    /** LumenDo: whether a crashed game's shader cache was there to delete, and the emulators it was asked for. */
+    var shaderCacheRepaired = false
+    val shaderCacheRepairs = mutableListOf<String>()
+
+    override suspend fun repairShaderCache(packageName: String, launchedAtMillis: Long): Boolean {
+        shaderCacheRepairs += packageName
+        return shaderCacheRepaired
+    }
+
     /** LumenDo: how each emulator's process last ended. */
     val lastExits = mutableMapOf<String, dev.odinportal.lumen.privileged.AppExit>()
 
