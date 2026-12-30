@@ -23,6 +23,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.request.allowHardware
 import dev.odinportal.lumen.core.metadata.GameMetadata
+import dev.odinportal.lumen.core.settings.TrailerDelay
 import dev.odinportal.lumen.home.fakes.FakeMetadataRepository
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -266,6 +267,9 @@ class TranslucentMenuLookTest {
     private fun settingsChoice(name: String): Pair<Bitmap, List<Int>> {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val shell = FakeShell(games = listOf(fakeGame(1)), scope = scope)
+        // the first option is the current one, so the list opens with the focus on it, above the column
+        val settings = shell.settings.state.value
+        shell.settings.state.value = settings.copy(library = settings.library.copy(trailerDelay = TrailerDelay.S1))
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         controller.navigate(Destination.Settings)
         start(shell, controller)

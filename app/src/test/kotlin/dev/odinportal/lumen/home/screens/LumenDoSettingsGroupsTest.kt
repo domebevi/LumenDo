@@ -13,7 +13,7 @@ class LumenDoSettingsGroupsTest {
         // user, 2026-12-29
         assertEquals(listOf("Look", "Games", "Controllers", "Connections", "Sound", "System"), SettingsGroup.CATEGORIES.map { it.label })
         assertEquals(listOf("Picture"), pagesOf(SettingsGroup.LOOK))
-        assertEquals(listOf("Profiles", "Accessibility", "Notifications", "Store", "Game media", "Setup", "Backups"), pagesOf(SettingsGroup.SYSTEM))
+        assertEquals(listOf("Profiles", "Accessibility", "Notifications", "Game media", "Setup", "Backups"), pagesOf(SettingsGroup.SYSTEM))
         assertEquals("every group has its rows", SettingsGroup.entries.toSet(), SETTINGS_LAYOUT.keys)
         for (page in SettingsGroup.entries.filter { it.parent != null }) {
             assertEquals("${page.label}'s row is in its category", page.parent, settingsGroupOf(page.pageKey))
