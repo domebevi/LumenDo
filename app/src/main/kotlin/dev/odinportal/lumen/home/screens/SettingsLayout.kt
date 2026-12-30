@@ -83,7 +83,8 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Stick lights", listOf(SettingsKeys.STICK_LIGHT_FADE, SettingsKeys.STICK_LIGHT_DELAY)),
     ),
     SettingsGroup.CONNECTIONS to listOf(
-        SettingsSection("Servers", listOf(ConnectionKeys.row(ConnectionKeys.ROMM), ConnectionKeys.row(ConnectionKeys.PC))),
+        SettingsSection("Saves", listOf(ConnectionKeys.SAVES_PLACE)),
+        SettingsSection("Servers", listOf(ConnectionKeys.row(ConnectionKeys.ROMM), ConnectionKeys.row(ConnectionKeys.DRIVE), ConnectionKeys.row(ConnectionKeys.PC))),
         SettingsSection("Accounts", listOf(ConnectionKeys.row(ConnectionKeys.STEAM), ConnectionKeys.row(ConnectionKeys.RETROACHIEVEMENTS))),
         SettingsSection("Artwork", listOf(ConnectionKeys.row(ConnectionKeys.STEAMGRIDDB), ConnectionKeys.row(ConnectionKeys.ART_SERVER))),
     ),

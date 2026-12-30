@@ -2,12 +2,13 @@ package dev.odinportal.lumen.core.saves
 
 import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameEntry
-import dev.odinportal.lumen.core.romm.RomMSave
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -22,25 +23,41 @@ interface SavesFolder {
     suspend fun write(path: String, bytes: ByteArray): Boolean
 }
 
-/** The RomM server's side of the saves: one bundle per game ([SaveBundle.FILE_NAME] in the `lumendo` emulator folder). */
+/** A game's bundle where the saves are kept: its [id] there, and a [version] that changes with its contents. */
+data class RemoteSave(val id: String, val version: String)
+
+/** Where the saves are kept, the RomM server or Google Drive: one bundle per game. */
 interface SaveServer {
-    /** The server's ROM for [game]; null when the server doesn't have it or none is connected. */
-    suspend fun romId(game: GameEntry): Int?
-    suspend fun latest(romId: Int): RomMSave?
-    suspend fun send(romId: Int, bundle: ByteArray): RomMSave
-    suspend fun fetch(save: RomMSave): ByteArray
+    /** Which place this is ([ROMM], [DRIVE]): what is in step with one says nothing of the other. */
+    val place: String
+
+    /** What [game] goes by there; null when the place can't hold its saves (a ROM the RomM server doesn't have). */
+    suspend fun keyOf(game: GameEntry): String?
+    suspend fun latest(key: String): RemoteSave?
+    suspend fun send(key: String, bundle: ByteArray): RemoteSave
+    suspend fun fetch(save: RemoteSave): ByteArray
+
+    companion object {
+        const val ROMM = "romm"
+        const val DRIVE = "drive"
+
+        /** Settings > Connections > Sync saves with: Off. */
+        const val NOWHERE = "off"
+
+        fun nameOf(place: String): String = if (place == DRIVE) "Google Drive" else "RomM"
+    }
 }
 
 /** What one sync did. */
 enum class SaveSyncResult { NOTHING, SENT, FETCHED, KEPT_LOCAL, FAILED, OFF }
 
 /**
- * LumenDo (user, 2026-12-20): each game's saves kept in step with the RomM server, for the platforms the player turned it
- * on for. A game's saves are the files of its platform's saves folder that changed while it was played (any emulator:
+ * LumenDo (user, 2026-12-20): each game's saves kept in step with the RomM server or Google Drive ([SaveServer]), for the
+ * platforms the player turned it on for. A game's saves are the files of its platform's saves folder that changed while it was played (any emulator:
  * folder memory cards, Dolphin's GCI files, PSP SAVEDATA, RetroArch's `.srm`), learned session after session; they go
  * to the server as one zip when the game ends, and come back before it starts when the server has newer ones. Whatever a
  * fetch would overwrite is zipped into [backups] first; when both sides changed, this device's saves stay and the
- * server's are kept as a backup.
+ * server's are kept as a backup, as is anything newer there that a send would replace.
  */
 class SaveSync(
     private val stateFile: File,
@@ -52,11 +69,13 @@ class SaveSync(
 ) {
     private val lock = Mutex()
 
-    /** What is known of a game's saves: its files, their hash when last in step with the server, the server's version. */
+    /** A game's saves when last in step with a place: their hash here and their version there. */
+    data class Step(val hash: String, val version: String)
+
+    /** What is known of a game's saves: its files, and when they were last in step with each place. */
     data class Record(
         val paths: Set<String> = emptySet(),
-        val hash: String? = null,
-        val serverVersion: String? = null,
+        val steps: Map<String, Step> = emptyMap(),
         val launchedAt: Long? = null,
     )
 
@@ -113,53 +132,70 @@ class SaveSync(
         return games.filter { systemOf(it) == system }.count { game -> guarded { get(game, folder, force = true) } == SaveSyncResult.FETCHED }
     }
 
-    private suspend fun send(game: GameEntry, folder: SavesFolder, paths: Set<String>, force: Boolean): SaveSyncResult {
+    /** [serverKept]: what the server has was already dealt with; else anything newer there is backed up before it goes. */
+    private suspend fun send(game: GameEntry, folder: SavesFolder, paths: Set<String>, force: Boolean, serverKept: Boolean = false): SaveSyncResult {
         val files = readAll(folder, paths)
         if (files.isEmpty()) return SaveSyncResult.NOTHING
         val hash = SaveBundle.hash(files)
-        val record = lock.withLock { load()[game.id] }
-        if (!force && record?.hash == hash && record.serverVersion != null) return SaveSyncResult.NOTHING
         val remote = server() ?: return SaveSyncResult.FAILED
-        val romId = remote.romId(game) ?: return SaveSyncResult.NOTHING
-        val sent = remote.send(romId, SaveBundle.zip(files))
-        update(game.id) { it.copy(paths = it.paths + files.keys, hash = hash, serverVersion = sent.updatedAt) }
+        val step = lock.withLock { load()[game.id] }?.steps?.get(remote.place)
+        if (!force && step?.hash == hash) return SaveSyncResult.NOTHING
+        val key = remote.keyOf(game) ?: return SaveSyncResult.NOTHING
+        if (!serverKept) {
+            val latest = remote.latest(key)
+            if (latest != null && latest.version != step?.version) {
+                val theirs = SaveBundle.unzip(remote.fetch(latest))
+                if (theirs.isNotEmpty() && SaveBundle.hash(theirs) != hash) keepBackup(game.id, "server", theirs)
+            }
+        }
+        val sent = remote.send(key, SaveBundle.zip(files))
+        inStep(game, remote, files.keys, hash, sent)
         return SaveSyncResult.SENT
     }
 
     private suspend fun get(game: GameEntry, folder: SavesFolder, force: Boolean): SaveSyncResult {
         val remote = server() ?: return SaveSyncResult.FAILED
-        val romId = remote.romId(game) ?: return SaveSyncResult.NOTHING
+        val key = remote.keyOf(game) ?: return SaveSyncResult.NOTHING
         val record = lock.withLock { load()[game.id] } ?: Record()
+        val step = record.steps[remote.place]
         val local = readAll(folder, record.paths)
-        val localChanged = local.isNotEmpty() && SaveBundle.hash(local) != record.hash
-        val latest = remote.latest(romId)
-        if (latest == null || (latest.updatedAt == record.serverVersion && !force)) {
-            // the server has nothing newer: what changed here and wasn't sent (offline at the end) goes now
-            return if (localChanged && !force) send(game, folder, record.paths, force = false) else SaveSyncResult.NOTHING
+        val localHash = SaveBundle.hash(local)
+        val localChanged = local.isNotEmpty() && localHash != step?.hash
+        val latest = remote.latest(key)
+        if (latest == null) {
+            // nothing there: not sent yet, deleted there, or another account or server
+            return if (local.isNotEmpty() && !force) send(game, folder, record.paths, force = true, serverKept = true) else SaveSyncResult.NOTHING
         }
-        val bundle = remote.fetch(latest)
-        val incoming = SaveBundle.unzip(bundle)
+        if (latest.version == step?.version && !force) {
+            // the server has nothing newer: what changed here and wasn't sent (offline at the end) goes now
+            return if (localChanged) send(game, folder, record.paths, force = false, serverKept = true) else SaveSyncResult.NOTHING
+        }
+        val incoming = SaveBundle.unzip(remote.fetch(latest))
         if (incoming.isEmpty()) return SaveSyncResult.NOTHING
-        if (localChanged && !force) {
+        if (localChanged && !force && localHash != SaveBundle.hash(incoming)) {
             // both changed: this device's saves stay (and go up); the server's are kept here
             keepBackup(game.id, "server", incoming)
-            return send(game, folder, record.paths, force = true).let { if (it == SaveSyncResult.SENT) SaveSyncResult.KEPT_LOCAL else it }
+            return send(game, folder, record.paths, force = true, serverKept = true).let { if (it == SaveSyncResult.SENT) SaveSyncResult.KEPT_LOCAL else it }
         }
         val current = readAll(folder, incoming.keys)
         val paths = record.paths + incoming.keys
         if (current.isNotEmpty() && SaveBundle.hash(current) == SaveBundle.hash(incoming)) {
-            val hash = SaveBundle.hash(readAll(folder, paths))
-            update(game.id) { it.copy(paths = paths, hash = hash, serverVersion = latest.updatedAt) }
+            inStep(game, remote, paths, SaveBundle.hash(readAll(folder, paths)), latest)
             return SaveSyncResult.NOTHING
         }
         if (current.isNotEmpty()) keepBackup(game.id, "device", current)
-        for ((path, bytes) in incoming) {
-            if (!folder.write(path, bytes)) return SaveSyncResult.FAILED
+        // once begun it is finished, even if the launch stops waiting: half-written saves would pass for the player's own
+        return withContext(NonCancellable) {
+            for ((path, bytes) in incoming) {
+                if (!folder.write(path, bytes)) return@withContext SaveSyncResult.FAILED
+            }
+            inStep(game, remote, paths, SaveBundle.hash(readAll(folder, paths)), latest)
+            SaveSyncResult.FETCHED
         }
-        val hash = SaveBundle.hash(readAll(folder, paths))
-        update(game.id) { it.copy(paths = paths, hash = hash, serverVersion = latest.updatedAt) }
-        return SaveSyncResult.FETCHED
     }
+
+    private suspend fun inStep(game: GameEntry, remote: SaveServer, paths: Set<String>, hash: String, save: RemoteSave) =
+        update(game.id) { it.copy(paths = it.paths + paths, steps = it.steps + (remote.place to Step(hash, save.version))) }
 
     private suspend fun readAll(folder: SavesFolder, paths: Set<String>): Map<String, ByteArray> =
         paths.mapNotNull { path -> folder.read(path)?.let { path to it } }.toMap()
@@ -193,8 +229,7 @@ class SaveSync(
                 val paths = r.optJSONArray("paths") ?: JSONArray()
                 Record(
                     paths = (0 until paths.length()).mapNotNull { SaveBundle.safePath(paths.optString(it)) }.toSet(),
-                    hash = r.optString("hash").takeIf { it.isNotBlank() },
-                    serverVersion = r.optString("server").takeIf { it.isNotBlank() },
+                    steps = stepsOf(r),
                     launchedAt = r.optLong("launched", 0L).takeIf { it > 0 },
                 )
             }
@@ -205,6 +240,16 @@ class SaveSync(
         emptyMap()
     }
 
+    /** Each place's step; a file from before Google Drive has one `hash` and `server`, RomM's. */
+    private fun stepsOf(r: JSONObject): Map<String, Step> {
+        fun step(o: JSONObject, version: String): Step? {
+            val hash = o.optString("hash").takeIf { it.isNotBlank() } ?: return null
+            return Step(hash, o.optString(version).takeIf { it.isNotBlank() } ?: return null)
+        }
+        val steps = r.optJSONObject("steps") ?: return step(r, "server")?.let { mapOf(SaveServer.ROMM to it) }.orEmpty()
+        return steps.keys().asSequence().mapNotNull { place -> steps.optJSONObject(place)?.let { step(it, "version") }?.let { place to it } }.toMap()
+    }
+
     private fun save(all: Map<String, Record>) {
         val o = JSONObject()
         for ((id, r) in all) {
@@ -212,8 +257,12 @@ class SaveSync(
                 id,
                 JSONObject().apply {
                     put("paths", JSONArray(r.paths.sorted()))
-                    r.hash?.let { put("hash", it) }
-                    r.serverVersion?.let { put("server", it) }
+                    put(
+                        "steps",
+                        JSONObject().apply {
+                            for ((place, step) in r.steps) put(place, JSONObject().put("hash", step.hash).put("version", step.version))
+                        },
+                    )
                     r.launchedAt?.let { put("launched", it) }
                 },
             )

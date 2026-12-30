@@ -404,7 +404,7 @@ class RunningGames(private val shell: ShellController) {
                 try {
                     if (deps.saveSync.syncs(game)) {
                         when (withTimeoutOrNull(SAVE_FETCH_MILLIS) { deps.saveSync.beforeLaunch(game) }) {
-                            dev.odinportal.lumen.core.saves.SaveSyncResult.FETCHED -> shell.showNotice(game.title, "Saves from RomM", NoticeKind.DONE)
+                            dev.odinportal.lumen.core.saves.SaveSyncResult.FETCHED -> shell.showNotice(game.title, "Saves from ${dev.odinportal.lumen.core.saves.SaveServer.nameOf(deps.saveSync.place.value)}", NoticeKind.DONE)
                             dev.odinportal.lumen.core.saves.SaveSyncResult.KEPT_LOCAL -> shell.showNotice(game.title, "Kept this device's saves", NoticeKind.INFO)
                             else -> Unit
                         }

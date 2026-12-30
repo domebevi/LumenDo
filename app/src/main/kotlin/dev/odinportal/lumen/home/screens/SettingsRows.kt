@@ -62,6 +62,7 @@ internal fun settingsItems(controller: ShellController, open: (SettingsGroup) ->
     return lookItems(controller, settings, open) +
         gamesItems(controller) +
         controllersItems(controller, settings) +
+        savesPlaceItems(controller) +
         connectionRows(rememberConnections(controller)) { key -> controller.navigate(Destination.Connections(key)) } +
         soundItems(controller, settings) +
         youItems(controller, settings, open) +

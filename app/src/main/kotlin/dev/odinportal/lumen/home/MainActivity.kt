@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private val controllerDisconnects = dev.odinportal.lumen.home.input.ControllerDisconnects { if (::router.isInitialized) router.reset() }
     private lateinit var folderLauncher: ActivityResultLauncher<Uri?>
     private lateinit var pictureLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var googleLauncher: ActivityResultLauncher<androidx.activity.result.IntentSenderRequest>
     private lateinit var backupCreateLauncher: ActivityResultLauncher<String>
     private lateinit var backupOpenLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var avatarLauncher: ActivityResultLauncher<Array<String>>
@@ -93,6 +94,8 @@ class MainActivity : ComponentActivity() {
         graph.folderPicker.attach(folderLauncher)
         pictureLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { graph.picturePicker.onResult(it) }
         graph.picturePicker.attach(pictureLauncher)
+        googleLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { graph.googleScreen.onResult(it) }
+        graph.googleScreen.attach(googleLauncher)
         backupCreateLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { graph.backupFiles.onCreated(it) }
         backupOpenLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { graph.backupFiles.onOpened(it) }
         graph.backupFiles.attach(backupCreateLauncher, backupOpenLauncher)
@@ -204,6 +207,7 @@ class MainActivity : ComponentActivity() {
         controllerDisconnects.unregister(this)
         if (::folderLauncher.isInitialized) graph.folderPicker.detach(folderLauncher)
         if (::pictureLauncher.isInitialized) graph.picturePicker.detach(pictureLauncher)
+        if (::googleLauncher.isInitialized) graph.googleScreen.detach(googleLauncher)
         if (::backupCreateLauncher.isInitialized) graph.backupFiles.detach(backupCreateLauncher)
         if (::avatarLauncher.isInitialized) graph.avatarPictures.detach(avatarLauncher)
         if (::refreshVoter.isInitialized) {

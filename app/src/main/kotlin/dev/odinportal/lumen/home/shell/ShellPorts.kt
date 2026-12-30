@@ -769,11 +769,15 @@ interface PlatformLogos {
 }
 
 /**
- * LumenDo (user, 2026-12-20): each platform's saves kept in step with the RomM server
+ * LumenDo (user, 2026-12-20): each platform's saves kept in step with the RomM server or Google Drive
  * ([dev.odinportal.lumen.core.saves.SaveSync]), for the platforms it is turned on for.
  */
 interface SaveSyncPort {
     val systems: StateFlow<Set<String>>
+
+    /** Where the saves are kept, one of [dev.odinportal.lumen.core.saves.SaveServer]'s places. */
+    val place: StateFlow<String>
+    suspend fun setPlace(place: String) {}
     suspend fun setOn(system: String, on: Boolean) {}
 
     /** Whether [game]'s saves are looked at before it starts. */
@@ -787,6 +791,7 @@ interface SaveSyncPort {
 }
 
 object NoSaveSync : SaveSyncPort {
+    override val place: StateFlow<String> = kotlinx.coroutines.flow.MutableStateFlow(dev.odinportal.lumen.core.saves.SaveServer.ROMM)
     override val systems: StateFlow<Set<String>> = kotlinx.coroutines.flow.MutableStateFlow(emptySet())
 }
 

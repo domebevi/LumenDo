@@ -41,6 +41,10 @@ data class AppPreferences(
     val saveFolders: dev.odinportal.lumen.core.library.PlatformFolders = dev.odinportal.lumen.core.library.PlatformFolders(),
     /** LumenDo: the platforms whose saves sync with the RomM server (off until turned on). */
     val saveSyncSystems: Set<String> = emptySet(),
+    /** LumenDo: where saves are kept ([dev.odinportal.lumen.core.saves.SaveServer]'s places; user, 2026-12-29). */
+    val savesPlace: String = dev.odinportal.lumen.core.saves.SaveServer.ROMM,
+    /** LumenDo: the Google account whose Drive is connected (empty when Google doesn't say); null with none. */
+    val driveAccount: String? = null,
 ) {
     /** Every folder read for ROMs: the ROMs folder first, then the others. */
     // LumenDo: one ROMs folder (More ROM folders removed, user 2026-12-17); folders added before are no longer read
@@ -120,7 +124,17 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         }
     }
 
-    /** LumenDo: whether [system]'s saves sync with the RomM server. */
+    /** LumenDo: where saves are kept from now on. */
+    suspend fun setSavesPlace(place: String) {
+        store.edit { it[Keys.SAVES_PLACE] = place }
+    }
+
+    /** LumenDo: the Google account whose Drive is connected; null takes it away. */
+    suspend fun setDriveAccount(account: String?) {
+        store.edit { prefs -> if (account == null) prefs.remove(Keys.DRIVE_ACCOUNT) else prefs[Keys.DRIVE_ACCOUNT] = account }
+    }
+
+    /** LumenDo: whether [system]'s saves sync. */
     suspend fun setSaveSync(system: String, on: Boolean) {
         store.edit { prefs ->
             val now = prefs[Keys.SAVE_SYNC_SYSTEMS].orEmpty()
@@ -253,6 +267,8 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         ),
         savesTreeUri = this[Keys.SAVES_TREE_URI],
         saveSyncSystems = this[Keys.SAVE_SYNC_SYSTEMS].orEmpty(),
+        savesPlace = this[Keys.SAVES_PLACE] ?: dev.odinportal.lumen.core.saves.SaveServer.ROMM,
+        driveAccount = this[Keys.DRIVE_ACCOUNT],
         saveFolders = dev.odinportal.lumen.core.library.PlatformFolders(
             auto = this[Keys.AUTO_SAVE_FOLDERS] ?: true,
             chosen = dev.odinportal.lumen.core.library.PlatformFolders.decode(this[Keys.PLATFORM_SAVES_TREE_URIS]),
@@ -337,6 +353,8 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         val AUTO_PLATFORM_FOLDERS = booleanPreferencesKey("auto_platform_folders")
         val PLATFORM_ROMS_TREE_URIS = stringSetPreferencesKey("platform_roms_tree_uris")
         val SAVES_TREE_URI = stringPreferencesKey("saves_tree_uri")
+        val SAVES_PLACE = stringPreferencesKey("saves_place")
+        val DRIVE_ACCOUNT = stringPreferencesKey("drive_account")
         val SAVE_SYNC_SYSTEMS = stringSetPreferencesKey("save_sync_systems")
         val AUTO_SAVE_FOLDERS = booleanPreferencesKey("auto_save_folders")
         val PLATFORM_SAVES_TREE_URIS = stringSetPreferencesKey("platform_saves_tree_uris")

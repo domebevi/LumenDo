@@ -3,7 +3,6 @@ package dev.odinportal.lumen.core.saves
 import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameEntry
 import dev.odinportal.lumen.core.library.GameSource
-import dev.odinportal.lumen.core.romm.RomMSave
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
@@ -29,24 +28,24 @@ class SaveSyncTest {
         }
     }
 
-    private class Server : SaveServer {
-        var stored: RomMSave? = null
+    private class Server(override val place: String = SaveServer.ROMM) : SaveServer {
+        var stored: RemoteSave? = null
         var bytes: ByteArray? = null
         var sends = 0
         var clock = 0
-        override suspend fun romId(game: GameEntry) = 11
-        override suspend fun latest(romId: Int) = stored
-        override suspend fun send(romId: Int, bundle: ByteArray): RomMSave {
+        override suspend fun keyOf(game: GameEntry) = "11"
+        override suspend fun latest(key: String) = stored
+        override suspend fun send(key: String, bundle: ByteArray): RemoteSave {
             sends++
             bytes = bundle
-            return RomMSave(1, romId, SaveBundle.FILE_NAME, SaveBundle.EMULATOR, "v${++clock}", bundle.size.toLong()).also { stored = it }
+            return RemoteSave("1", "v${++clock}").also { stored = it }
         }
-        override suspend fun fetch(save: RomMSave) = bytes!!
+        override suspend fun fetch(save: RemoteSave) = bytes!!
     }
 
     private val dir: File = Files.createTempDirectory("savesync").toFile()
     private val folder = Folder()
-    private val server = Server()
+    private var server = Server()
     private var on = true
     private val sync = SaveSync(File(dir, "state.json"), File(dir, "backups"), { on }, { folder }, { server }, clock = { 42L })
 
@@ -82,7 +81,7 @@ class SaveSyncTest {
         sync.ended(game, 20_000)
         // another device sent newer saves
         server.bytes = SaveBundle.zip(mapOf("Card/a.gci" to byteArrayOf(2)))
-        server.stored = server.stored!!.copy(updatedAt = "v9")
+        server.stored = server.stored!!.copy(version = "v9")
         assertEquals(SaveSyncResult.FETCHED, sync.beforeLaunch(game))
         assertArrayEquals(byteArrayOf(2), folder.files["Card/a.gci"]!!.first)
         val backup = File(dir, "backups").walk().first { it.isFile }
@@ -99,7 +98,7 @@ class SaveSyncTest {
         // changed here (not sent: offline), and on the server
         folder.files["Card/a.gci"] = byteArrayOf(5) to 25_000L
         server.bytes = SaveBundle.zip(mapOf("Card/a.gci" to byteArrayOf(2)))
-        server.stored = server.stored!!.copy(updatedAt = "v9")
+        server.stored = server.stored!!.copy(version = "v9")
         assertEquals(SaveSyncResult.KEPT_LOCAL, sync.beforeLaunch(game))
         assertArrayEquals(byteArrayOf(5), folder.files["Card/a.gci"]!!.first)
         assertArrayEquals(byteArrayOf(5), SaveBundle.unzip(server.bytes!!)["Card/a.gci"])
@@ -113,6 +112,63 @@ class SaveSyncTest {
         folder.files["x"] = byteArrayOf(1) to 15_000L
         assertEquals(SaveSyncResult.OFF, sync.ended(game, 20_000))
         assertEquals(SaveSyncResult.OFF, sync.beforeLaunch(game))
+        assertEquals(0, server.sends)
+    }
+
+    @Test
+    fun anotherPlaceStartsAfreshAndTheFirstKeepsItsOwnStep() = runBlocking {
+        val romm = server
+        sync.launched(game, 10_000)
+        folder.files["Card/a.gci"] = byteArrayOf(1) to 15_000L
+        sync.ended(game, 20_000)
+        // now with Drive, which has nothing: the saves go though they didn't change since RomM got them
+        server = Server(SaveServer.DRIVE)
+        assertEquals(SaveSyncResult.SENT, sync.beforeLaunch(game))
+        assertArrayEquals(byteArrayOf(1), SaveBundle.unzip(server.bytes!!)["Card/a.gci"])
+        assertEquals(SaveSyncResult.NOTHING, sync.beforeLaunch(game))
+        // back with RomM: still in step
+        server = romm
+        assertEquals(SaveSyncResult.NOTHING, sync.beforeLaunch(game))
+        assertEquals(1, romm.sends)
+    }
+
+    @Test
+    fun theSameSavesOnAPlaceSeenForTheFirstTimeAreNoConflict() = runBlocking {
+        sync.launched(game, 10_000)
+        folder.files["Card/a.gci"] = byteArrayOf(1) to 15_000L
+        sync.ended(game, 20_000)
+        server = Server(SaveServer.DRIVE).apply {
+            bytes = SaveBundle.zip(mapOf("Card/a.gci" to byteArrayOf(1)))
+            stored = RemoteSave("1", "v5")
+        }
+        assertEquals(SaveSyncResult.NOTHING, sync.beforeLaunch(game))
+        assertEquals(0, server.sends)
+        assertTrue(File(dir, "backups").walk().none { it.isFile })
+    }
+
+    @Test
+    fun newerSavesThatASendReplacesAreBackedUp() = runBlocking {
+        sync.launched(game, 10_000)
+        folder.files["Card/a.gci"] = byteArrayOf(1) to 15_000L
+        sync.ended(game, 20_000)
+        // offline at the start, so another device's saves weren't seen; online again at the end
+        sync.launched(game, 30_000)
+        server.bytes = SaveBundle.zip(mapOf("Card/a.gci" to byteArrayOf(2)))
+        server.stored = server.stored!!.copy(version = "v9")
+        folder.files["Card/a.gci"] = byteArrayOf(3) to 35_000L
+        assertEquals(SaveSyncResult.SENT, sync.ended(game, 40_000))
+        val backup = File(dir, "backups").walk().first { it.name.endsWith("-server.zip") }
+        assertArrayEquals(byteArrayOf(2), SaveBundle.unzip(backup.readBytes())["Card/a.gci"])
+    }
+
+    @Test
+    fun aStateFromBeforeDriveIsRomMs() = runBlocking {
+        folder.files["Card/a.gci"] = byteArrayOf(1) to 15_000L
+        val hash = SaveBundle.hash(mapOf("Card/a.gci" to byteArrayOf(1)))
+        File(dir, "state.json").writeText("""{"${game.id}":{"paths":["Card/a.gci"],"hash":"$hash","server":"v1"}}""")
+        server.stored = RemoteSave("1", "v1")
+        assertEquals(mapOf(SaveServer.ROMM to SaveSync.Step(hash, "v1")), sync.record(game.id)!!.steps)
+        assertEquals(SaveSyncResult.NOTHING, sync.beforeLaunch(game))
         assertEquals(0, server.sends)
     }
 }

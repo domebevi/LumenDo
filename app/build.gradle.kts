@@ -132,6 +132,8 @@ dependencies {
     implementation(libs.media3.datasource)
     implementation(libs.media3.ui.compose)
     implementation(libs.zxing.core)
+    // LumenDo: the Google sign-in for saves on Google Drive
+    implementation(libs.play.services.auth)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 

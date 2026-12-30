@@ -85,8 +85,9 @@ class ShellDependencies(
     val romm: RomMPort = NoRomM,
     /** LumenDo: each platform's logo (Settings > Platforms). */
     val platformLogos: PlatformLogos = NoPlatformLogos,
-    /** LumenDo: the platforms' saves with the RomM server. */
+    /** LumenDo: the platforms' saves with the RomM server or Google Drive. */
     val saveSync: SaveSyncPort = NoSaveSync,
+    val drive: dev.odinportal.lumen.home.drive.DrivePort = dev.odinportal.lumen.home.drive.NoDrive,
     /** Selene's update check against the public repository's releases; null in tests. */
     val updates: dev.odinportal.lumen.home.update.UpdateCheck? = null,
     val updateInstaller: dev.odinportal.lumen.home.update.UpdateInstaller? = null,

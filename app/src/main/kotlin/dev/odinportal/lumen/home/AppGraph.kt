@@ -192,14 +192,29 @@ class AppGraph(private val app: Application) {
         )
     }
     val sessionTracker: RoomSessionTracker by lazy { RoomSessionTracker(database, UsageAccess.create(app)) }
-    /** LumenDo: each game's saves with the RomM server, for the platforms it is on for (user, 2026-12-20). */
+    /** Google's own screens, over whichever Lumen screen is open. */
+    val googleScreen = dev.odinportal.lumen.home.drive.GoogleScreen()
+    /** LumenDo: the player's Google Drive, for their saves (user, 2026-12-29). */
+    val drive: dev.odinportal.lumen.home.drive.AndroidDrive by lazy {
+        dev.odinportal.lumen.home.drive.AndroidDrive(app, googleScreen, uiSettingsRepository, mainScope)
+    }
+    /** LumenDo: each game's saves with the RomM server or Google Drive, for the platforms it is on for (user, 2026-12-20). */
     val saveSync: dev.odinportal.lumen.core.saves.SaveSync by lazy {
         dev.odinportal.lumen.core.saves.SaveSync(
             stateFile = File(app.noBackupFilesDir, "save-sync.json"),
             backups = File(app.filesDir, "save_backups"),
-            enabled = { system -> system in uiSettingsRepository.currentAppPreferences().saveSyncSystems },
+            enabled = { system ->
+                uiSettingsRepository.currentAppPreferences().let { system in it.saveSyncSystems && it.savesPlace != dev.odinportal.lumen.core.saves.SaveServer.NOWHERE }
+            },
             folderFor = { system -> libraryRepository.savesLocation(system)?.let { dev.odinportal.lumen.core.saves.AndroidSavesFolder(app, it) } },
-            server = { romm.saveServer() },
+            server = {
+                val prefs = uiSettingsRepository.currentAppPreferences()
+                when (prefs.savesPlace) {
+                    dev.odinportal.lumen.core.saves.SaveServer.DRIVE -> drive.saves.takeIf { prefs.driveAccount != null }
+                    dev.odinportal.lumen.core.saves.SaveServer.ROMM -> romm.saveServer()
+                    else -> null
+                }
+            },
         )
     }
     /** The sessions, with the saves sent as a game ends. */
@@ -332,11 +347,15 @@ class AppGraph(private val app: Application) {
             saveSync = object : dev.odinportal.lumen.home.shell.SaveSyncPort {
                 override val systems = uiSettingsRepository.appPreferences.map { it.saveSyncSystems }.stateIn(mainScope, SharingStarted.Eagerly, emptySet())
                 override suspend fun setOn(system: String, on: Boolean) = uiSettingsRepository.setSaveSync(system, on)
+                override val place = uiSettingsRepository.appPreferences.map { it.savesPlace }
+                    .stateIn(mainScope, SharingStarted.Eagerly, dev.odinportal.lumen.core.saves.SaveServer.ROMM)
+                override suspend fun setPlace(place: String) = uiSettingsRepository.setSavesPlace(place)
                 override suspend fun syncs(game: dev.odinportal.lumen.core.library.GameEntry) = saveSync.syncs(game)
                 override suspend fun beforeLaunch(game: dev.odinportal.lumen.core.library.GameEntry) = saveSync.beforeLaunch(game)
                 override suspend fun sendAll(system: String) = saveSync.sendAll(system, libraryRepository.games.value)
                 override suspend fun getAll(system: String) = saveSync.getAll(system, libraryRepository.games.value)
             },
+            drive = drive,
             activity = { gameIdFor -> sessionTracker.activity(java.time.LocalDate.now(), java.time.ZoneId.systemDefault(), gameIdFor) },
             closer = OverlayGameCloser(app, uiSettings),
             gamePause = gamePause,

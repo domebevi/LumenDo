@@ -32,7 +32,7 @@ class LumenDoSettingsGroupsTest {
         assertEquals(listOf("Colour", "Background", "Home", "Game page", "Second screen"), sections(SettingsGroup.LOOK))
         assertEquals(listOf("Platforms", "Home", "Folders", "Launching"), sections(SettingsGroup.GAMES))
         assertEquals(listOf("Players", "Buttons", "Stick lights"), sections(SettingsGroup.CONTROLLERS))
-        assertEquals(listOf("Servers", "Accounts", "Artwork"), sections(SettingsGroup.CONNECTIONS))
+        assertEquals(listOf("Saves", "Servers", "Accounts", "Artwork"), sections(SettingsGroup.CONNECTIONS))
         assertEquals(listOf("Volume", "Menus"), sections(SettingsGroup.SOUND))
         assertEquals(listOf("You", "Device", "LumenDo"), sections(SettingsGroup.SYSTEM))
     }

@@ -58,12 +58,39 @@ fun ShellController.useGameEmulatorForSystem(game: GameEntry, packageName: Strin
     }
 }
 
-/** LumenDo: whether [system]'s saves sync with the RomM server (user, 2026-12-20). */
+/** LumenDo: whether [system]'s saves sync (user, 2026-12-20). */
 fun ShellController.setSaveSync(system: String, on: Boolean) {
     deps.scope.launch { deps.saveSync.setOn(system, on) }
 }
 
-/** LumenDo: every game of [system] with saves here sends them to the RomM server now. */
+/** LumenDo: Settings > Connections > Sync saves with (user, 2026-12-29). */
+fun ShellController.setSavesPlace(place: String) {
+    deps.scope.launch { deps.saveSync.setPlace(place) }
+}
+
+/** LumenDo: Google's sign-in for the player's Drive; the saves go there from now on when no RomM server has them. */
+fun ShellController.connectDrive() {
+    sounds.play(UiSound.CONFIRM)
+    deps.scope.launch {
+        val problem = deps.drive.connect()
+        if (problem != null) {
+            showNotice("Google Drive", problem)
+            return@launch
+        }
+        if (deps.romm.state.value.address == null) deps.saveSync.setPlace(dev.odinportal.lumen.core.saves.SaveServer.DRIVE)
+        showNotice("Google Drive connected", "", NoticeKind.DONE)
+    }
+}
+
+/** LumenDo: LumenDo's leave to use Drive given back; the saves there stay. */
+fun ShellController.disconnectDrive() {
+    deps.scope.launch {
+        deps.drive.disconnect()
+        if (deps.saveSync.place.value == dev.odinportal.lumen.core.saves.SaveServer.DRIVE) deps.saveSync.setPlace(dev.odinportal.lumen.core.saves.SaveServer.ROMM)
+    }
+}
+
+/** LumenDo: every game of [system] with saves here sends them now. */
 fun ShellController.sendPlatformSaves(system: String) {
     sounds.play(UiSound.CONFIRM)
     showNotice("Sending saves", "", NoticeKind.INFO)
@@ -73,13 +100,13 @@ fun ShellController.sendPlatformSaves(system: String) {
     }
 }
 
-/** LumenDo: every game of [system] takes the RomM server's saves now (this device's are backed up first). */
+/** LumenDo: every game of [system] takes the saves kept there now (this device's are backed up first). */
 fun ShellController.getPlatformSaves(system: String) {
     sounds.play(UiSound.CONFIRM)
     showNotice("Getting saves", "", NoticeKind.INFO)
     deps.scope.launch {
         val got = deps.saveSync.getAll(system)
-        showNotice(if (got == 0) "No new saves" else "Saves from RomM", if (got == 0) "" else "$got ${if (got == 1) "game" else "games"}", NoticeKind.DONE)
+        showNotice(if (got == 0) "No new saves" else "Saves from ${dev.odinportal.lumen.core.saves.SaveServer.nameOf(deps.saveSync.place.value)}", if (got == 0) "" else "$got ${if (got == 1) "game" else "games"}", NoticeKind.DONE)
     }
 }
 

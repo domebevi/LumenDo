@@ -126,23 +126,24 @@ internal fun platformSavesItems(
 }
 
 /**
- * A platform page's RomM saves rows (user, 2026-12-20): sync on or off, then (on) send every game's saves now, or take
- * the server's now. Only with a RomM server and a saves folder.
+ * A platform page's saves sync rows (user, 2026-12-20): sync on or off, then (on) send every game's saves now, or take
+ * those kept in [place] now. Only with that place connected and a saves folder.
  */
-internal fun platformSaveSyncItems(on: Boolean, ready: Boolean, toggle: (Boolean) -> Unit, send: () -> Unit, get: () -> Unit): List<SettingsItem> {
+internal fun platformSaveSyncItems(place: String, on: Boolean, ready: Boolean, toggle: (Boolean) -> Unit, send: () -> Unit, get: () -> Unit): List<SettingsItem> {
     if (!ready) return emptyList()
+    val name = dev.odinportal.lumen.core.saves.SaveServer.nameOf(place)
     return listOfNotNull(
         SettingsItem.Toggle(
             key = PlatformKeys.SAVE_SYNC,
-            label = "Sync saves with RomM",
+            label = "Sync saves with $name",
             about = "Sent when a game closes, fetched before it starts when newer.",
             checked = on,
             onToggle = toggle,
         ),
-        SettingsItem.Action(key = PlatformKeys.SAVES_SEND, label = "Send saves to RomM", onActivate = send, chevron = false).takeIf { on },
+        SettingsItem.Action(key = PlatformKeys.SAVES_SEND, label = "Send saves to $name", onActivate = send, chevron = false).takeIf { on },
         SettingsItem.Action(
             key = PlatformKeys.SAVES_GET,
-            label = "Get saves from RomM",
+            label = "Get saves from $name",
             about = "Your saves here are backed up first.",
             onActivate = get,
             chevron = false,
@@ -315,6 +316,8 @@ private fun EmulatedPlatformScreen(controller: ShellController, entry: BackStack
     val logos by deps.platformLogos.logos.collectAsStateWithLifecycle()
     val romM by deps.romm.state.collectAsStateWithLifecycle()
     val syncing by deps.saveSync.systems.collectAsStateWithLifecycle()
+    val savesPlace by deps.saveSync.place.collectAsStateWithLifecycle()
+    val drive by deps.drive.state.collectAsStateWithLifecycle()
     val name = Emulation.system(system)?.name ?: system
     val colors = Lumen.colors
     val count = platformGames(system, games)
@@ -353,8 +356,9 @@ private fun EmulatedPlatformScreen(controller: ShellController, entry: BackStack
             reset = { controller.clearPlatformSavesFolder(system) },
         ).toTypedArray(),
         *platformSaveSyncItems(
+            place = savesPlace,
             on = system in syncing,
-            ready = romM.address != null && (saveFolders.chosen[system] != null || (saveFolders.auto && savesRoot != null)),
+            ready = savesPlace in savesPlaces(romM = romM.address != null, drive = drive.connected) && (saveFolders.chosen[system] != null || (saveFolders.auto && savesRoot != null)),
             toggle = { controller.setSaveSync(system, it) },
             send = { controller.sendPlatformSaves(system) },
             get = { controller.getPlatformSaves(system) },
