@@ -228,8 +228,11 @@ interface QuickLumen {
     /** Who plays now; null while nobody is given a player (turned off, or no game open). */
     fun controllerSeatState(): SeatState? = null
 
-    /** The controllers of two players change places. */
-    fun moveController(from: Int, to: Int) = Unit
+    /** The external controllers play in the order of [names]. */
+    fun arrangeControllers(names: List<String>) = Unit
+
+    /** Player 1 is the built-in controls alone. */
+    fun setBuiltInAlone(on: Boolean) = Unit
 
     /** A and B of a player's controller change places in this emulator, or go back. */
     fun swapAb(player: Int) = Unit
@@ -286,7 +289,8 @@ enum class QuickTab { GAME, SETTINGS, PERFORMANCE, BATTERY, APPEARANCE, EXTERNAL
 /** The panel's items, in their order on screen. */
 enum class QuickItem {
     // The game (LumenDo)
-    RESUME_GAME, GO_TO_LUMEN, EMULATOR_MENU, CONTROLLER_SEAT, PLAYER_1, PLAYER_2, PLAYER_3, PLAYER_4, CLOSE_GAME,
+    RESUME_GAME, GO_TO_LUMEN, EMULATOR_MENU, CONTROLLER_SEAT, BUILT_IN_ALONE, PLAYER_1, SWAP_AB_1, PLAYER_2, SWAP_AB_2,
+    PLAYER_3, SWAP_AB_3, PLAYER_4, SWAP_AB_4, CLOSE_GAME,
 
     // Settings
     SWITCH_GAME, VOLUME, MONO_AUDIO, WIFI, BLUETOOTH, DO_NOT_DISTURB, SCREENSHOT, SLEEP,
@@ -310,6 +314,9 @@ enum class QuickItem {
 
 /** LumenDo: the players' rows, Player 1's first. */
 internal val PLAYER_ROWS = listOf(QuickItem.PLAYER_1, QuickItem.PLAYER_2, QuickItem.PLAYER_3, QuickItem.PLAYER_4)
+
+/** LumenDo: under each player's row, its controller's A and B. */
+internal val SWAP_ROWS = listOf(QuickItem.SWAP_AB_1, QuickItem.SWAP_AB_2, QuickItem.SWAP_AB_3, QuickItem.SWAP_AB_4)
 
 /**
  * Quick settings' state: the page, its rows, the focused item and the values shown. Rows without a real control on this
@@ -515,18 +522,25 @@ class QuickPanelState(
         val now = lumen.controllerSeatState()
         if (now == seatState) return
         seatState = now
+        if (movingController !in now?.players?.values.orEmpty()) movingController = null
         if (tab != QuickTab.GAME) return
         // a row for each player there is
         rows = rowsOf(tab)
         if (focused !in items()) focused = QuickItem.CONTROLLER_SEAT.takeIf { it in items() } ?: items().firstOrNull() ?: focused
     }
 
-    /** LumenDo: a player's controller goes to [to], and the focus with it; the one there takes its place. */
-    private fun movePlayer(from: Int, to: Int) {
-        if (from !in seatState?.players.orEmpty() || to !in 1..SeatState.PLAYERS) return
-        lumen.moveController(from, to)
+    /** LumenDo: the controller picked up with A, moved with Up and Down until A puts it down; null when none is. */
+    var movingController: String? by mutableStateOf(null)
+        private set
+
+    /** The controller picked up goes one place along the order, and the focus with it. */
+    private fun moveController(name: String, step: Int) {
+        val order = seatState?.order.orEmpty()
+        val next = dev.odinportal.lumen.home.screens.movedTab(order, name, step)
+        if (next == order) return
+        lumen.arrangeControllers(next)
         refreshSeat()
-        PLAYER_ROWS[to - 1].takeIf { it in items() }?.let { focused = it }
+        seatState?.players?.entries?.firstOrNull { it.value == name }?.let { focused = PLAYER_ROWS[it.key - 1] }
         sound(UiSound.MOVE)
     }
 
@@ -556,8 +570,14 @@ class QuickPanelState(
                 if (menu.emulator) add(QuickItem.EMULATOR_MENU)
                 if (hasRoot && controllerSeat != null) {
                     add(QuickItem.CONTROLLER_SEAT)
-                    // Player 1 is always there: the built-in controls
-                    seatState?.let { seat -> PLAYER_ROWS.forEachIndexed { i, row -> if (i == 0 || i + 1 in seat.players) add(row) } }
+                    seatState?.let { seat ->
+                        if (seat.players.isNotEmpty()) add(QuickItem.BUILT_IN_ALONE)
+                        PLAYER_ROWS.forEachIndexed { i, row ->
+                            // Player 1 is always there: the built-in controls
+                            if (i == 0 || i + 1 in seat.players) add(row)
+                            if (i + 1 in seat.players) add(SWAP_ROWS[i])
+                        }
+                    }
                 }
                 add(QuickItem.CLOSE_GAME)
             }
@@ -635,6 +655,18 @@ class QuickPanelState(
     private fun items(): List<QuickItem> = rows.flatten()
 
     fun onAction(action: InputAction, isRepeat: Boolean) {
+        movingController?.let { name ->
+            when (action) {
+                InputAction.UP -> moveController(name, -1)
+                InputAction.DOWN -> moveController(name, 1)
+                InputAction.CONFIRM, InputAction.BACK -> if (!isRepeat) {
+                    movingController = null
+                    sound(UiSound.CONFIRM)
+                }
+                else -> Unit
+            }
+            return
+        }
         when (action) {
             InputAction.UP -> if (railFocused) moveTab(-1) else moveRow(-1)
             InputAction.DOWN -> if (railFocused) moveTab(1) else moveRow(1)
@@ -656,6 +688,8 @@ class QuickPanelState(
     /** A tap on [item]: it takes focus and does what A does. */
     fun tap(item: QuickItem) {
         if (item !in items()) return
+        // a tap elsewhere puts the controller down, one on it is the A that does
+        if (seatState?.players?.get(PLAYER_ROWS.indexOf(item) + 1) != movingController) movingController = null
         railFocused = false
         focused = item
         activate(item)
@@ -688,6 +722,7 @@ class QuickPanelState(
 
     private fun showTab(page: QuickTab) {
         if (page == tab) return
+        movingController = null
         if (focused in items()) tabFocus[tab] = focused
         tab = page
         armed = null
@@ -748,10 +783,6 @@ class QuickPanelState(
             }
             QuickItem.VIBRATION -> adjustVibration(step)
             QuickItem.LIGHT_BRIGHTNESS -> adjustLight(step)
-            in PLAYER_ROWS -> {
-                val player = PLAYER_ROWS.indexOf(focused) + 1
-                if (player in seatState?.players.orEmpty() && player + step <= SeatState.PLAYERS) movePlayer(player, player + step) else atEnd(step)
-            }
             else -> {
                 val choice = choiceRow(focused)
                 if (choice != null) stepChoice(step, choice.choices, choice.current, choice.set) else if (step > 0) enterRail()
@@ -828,11 +859,20 @@ class QuickPanelState(
                 lumen.setControllerSeat(controllerSeat != true)
                 readLumen()
             }
-            QuickItem.PLAYER_1, QuickItem.PLAYER_2, QuickItem.PLAYER_3, QuickItem.PLAYER_4 ->
-                if (PLAYER_ROWS.indexOf(item) + 1 in seatState?.players.orEmpty()) {
-                    lumen.swapAb(PLAYER_ROWS.indexOf(item) + 1)
-                    refreshSeat()
-                }
+            QuickItem.PLAYER_1, QuickItem.PLAYER_2, QuickItem.PLAYER_3, QuickItem.PLAYER_4 -> {
+                val seat = seatState
+                val name = seat?.players?.get(PLAYER_ROWS.indexOf(item) + 1)
+                // one alone has nowhere to go
+                movingController = name?.takeIf { it != movingController && seat.players.size > 1 }
+            }
+            QuickItem.SWAP_AB_1, QuickItem.SWAP_AB_2, QuickItem.SWAP_AB_3, QuickItem.SWAP_AB_4 -> {
+                lumen.swapAb(SWAP_ROWS.indexOf(item) + 1)
+                refreshSeat()
+            }
+            QuickItem.BUILT_IN_ALONE -> {
+                lumen.setBuiltInAlone(seatState?.builtInAlone != true)
+                refreshSeat()
+            }
             QuickItem.SWITCH_GAME -> switchTargets.getOrNull(switchIndex)?.let { actions.switchTo(it.gameId) }
             QuickItem.BRIGHTNESS -> if (!canSetBrightness && controls.openBrightnessAccess()) actions.close()
             QuickItem.AUTO_BRIGHTNESS -> if (canSetBrightness) {
@@ -1041,7 +1081,8 @@ class QuickPanelState(
         /** Items that do one thing and close the panel: the next opening starts on a control instead. */
         val ONE_OFF = setOf(
             QuickItem.RESUME_GAME, QuickItem.GO_TO_LUMEN, QuickItem.EMULATOR_MENU, QuickItem.CLOSE_GAME,
-            QuickItem.PLAYER_1, QuickItem.PLAYER_2, QuickItem.PLAYER_3, QuickItem.PLAYER_4,
+            QuickItem.BUILT_IN_ALONE, QuickItem.PLAYER_1, QuickItem.PLAYER_2, QuickItem.PLAYER_3, QuickItem.PLAYER_4,
+            QuickItem.SWAP_AB_1, QuickItem.SWAP_AB_2, QuickItem.SWAP_AB_3, QuickItem.SWAP_AB_4,
             QuickItem.SWITCH_GAME, QuickItem.SLEEP, QuickItem.SCREENSHOT, QuickItem.OPEN_PULSE, QuickItem.NOTIFICATION_ACCESS,
             QuickItem.RETURN_TO_ANDROID, QuickItem.RESTART, QuickItem.SHUT_DOWN, QuickItem.RESTART_LUMEN,
         )

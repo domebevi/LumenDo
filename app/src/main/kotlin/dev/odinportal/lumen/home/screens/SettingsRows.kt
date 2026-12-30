@@ -324,11 +324,11 @@ private fun controllersItems(controller: ShellController, settings: UiSettings):
     val deps = controller.deps
     val swap by deps.preferences.swapConfirmBack.collectAsStateWithLifecycle()
     return listOfNotNull(
-        playersItem(controller),
+        *playersItems(controller).toTypedArray(),
         SettingsItem.Toggle(
             key = "swap_ab",
             label = "Swap A and B",
-            about = "Leave off if Android already swaps them.",
+            about = "In LumenDo itself. Leave off if Android already swaps them.",
             checked = swap,
             onToggle = { on -> deps.preferences.setSwapConfirmBack(on) },
         ),
@@ -354,20 +354,28 @@ private fun ButtonGuide.label(): String = when (this) {
     ButtonGuide.OFF -> "Hidden"
 }
 
-/** Controllers as players: the in-game menu's switch, only where root can place them. */
+/** Controllers as players: the in-game menu's switch, and their order; only where root can place them. */
 @Composable
-private fun playersItem(controller: ShellController): SettingsItem? {
-    val players = controller.deps.controllerPlayers ?: return null
+private fun playersItems(controller: ShellController): List<SettingsItem> {
+    val players = controller.deps.controllerPlayers ?: return emptyList()
     val root by produceState(false) { value = controller.deps.privileged.deviceTuning() != null }
     val on by players.enabled.collectAsStateWithLifecycle()
     OnResume(players::refresh)
-    if (!root) return null
-    return SettingsItem.Toggle(
-        key = SettingsKeys.PLAYERS,
-        label = "Controllers as players",
-        about = "In games, external controllers play as Players 1 to 4. Their order is in the game's menu (Back).",
-        checked = on,
-        onToggle = players::setEnabled,
+    if (!root) return emptyList()
+    return listOf(
+        SettingsItem.Toggle(
+            key = SettingsKeys.PLAYERS,
+            label = "Controllers as players",
+            about = "In games, external controllers play as Players 1 to 4.",
+            checked = on,
+            onToggle = players::setEnabled,
+        ),
+        SettingsItem.Action(
+            key = SettingsKeys.PLAYERS_ORDER,
+            label = "Controllers' order",
+            about = "Who is Player 1 to 4, and A and B for each controller. Also in the game's menu.",
+            onActivate = { controller.navigate(Destination.ControllerOrder) },
+        ),
     )
 }
 

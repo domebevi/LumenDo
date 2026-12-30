@@ -49,6 +49,9 @@ sealed interface Destination {
     data object Capabilities : Destination
     data object HiddenGames : Destination
     data object TabOrder : Destination
+
+    /** LumenDo: which external controller plays as which player. */
+    data object ControllerOrder : Destination
     data object About : Destination
     data object Onboarding : Destination
 

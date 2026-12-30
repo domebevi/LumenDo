@@ -146,8 +146,11 @@ internal class AndroidQuickLumen(
         seat?.setEnabled(on)
     }
     override fun controllerSeatState(): SeatState? = seat?.takeIf { it.active }?.state
-    override fun moveController(from: Int, to: Int) {
-        seat?.move(from, to)
+    override fun arrangeControllers(names: List<String>) {
+        seat?.arrange(names)
+    }
+    override fun setBuiltInAlone(on: Boolean) {
+        seat?.setBuiltInAlone(on)
     }
     override fun swapAb(player: Int) {
         seat?.swapAb(player)

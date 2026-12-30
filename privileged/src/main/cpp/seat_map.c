@@ -226,14 +226,30 @@ void seat_swap_ab(struct seat *seat, bool on) {
     swap(&seat->key[seat->src_ab[0]], &seat->key[seat->src_ab[1]]);
 }
 
-bool names_have(const char *lines, const char *name) {
+int names_find(const char *lines, const char *name) {
     size_t size = strlen(name);
-    while (*lines) {
+    for (int n = 0; *lines; n++) {
         size_t len = strcspn(lines, "\n");
-        if (len == size && !memcmp(lines, name, len)) return true;
+        if (len == size && !memcmp(lines, name, len)) return n;
         lines += len + (lines[len] == '\n');
     }
-    return false;
+    return -1;
+}
+
+bool names_line(const char *lines, int n, char *name, size_t size) {
+    for (; n > 0 && *lines; n--) {
+        size_t len = strcspn(lines, "\n");
+        lines += len + (lines[len] == '\n');
+    }
+    size_t len = strcspn(lines, "\n");
+    if (!len || len >= size) return false;
+    memcpy(name, lines, len);
+    name[len] = 0;
+    return true;
+}
+
+bool names_have(const char *lines, const char *name) {
+    return names_find(lines, name) >= 0;
 }
 
 static int put(struct out *out, int count, int type, int code, int value) {

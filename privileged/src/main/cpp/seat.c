@@ -159,7 +159,7 @@ static int builtin_event = -1;
 static struct caps dst;
 static struct layout dst_layout;
 
-// The controller as it is now: after the kernel dropped events, and in another player's place.
+// The controller as it is now, after the kernel dropped events.
 static void resync(int index) {
     struct player *player = &players[index];
     unsigned long keys[KEY_CNT / WORD + 1] = {0};
@@ -264,6 +264,17 @@ static void leave_all(void) {
 
 enum taken { TAKEN, LATER, UNKNOWN, FAILED };
 
+// Two controllers of one name are told apart by a number, as LumenDo does before the game.
+static void name_apart(const char *name, char *into, size_t size) {
+    snprintf(into, size, "%s", name);
+    for (int n = 2; n <= PLAYERS; n++) {
+        bool used = false;
+        for (int p = 0; p < PLAYERS; p++) used |= players[p].taken && !strcmp(players[p].name, into);
+        if (!used) return;
+        snprintf(into, size, "%.120s (%d)", name, n);
+    }
+}
+
 // Makes [pad] a player. LATER: a button is held, which would stay down for Android.
 static enum taken take(const struct pad_entry *pads, int count, int pad, int builtin, int index, bool may_wait) {
     static struct caps src;
@@ -289,7 +300,10 @@ static enum taken take(const struct pad_entry *pads, int count, int pad, int bui
     player->event = pads[pad].event;
     player->dropped = false;
     player->count = 0;
-    snprintf(player->name, sizeof(player->name), "%s", pads[pad].name);
+    char name[sizeof(player->name)];
+    player->name[0] = 0;
+    name_apart(pads[pad].name, name, sizeof(name));
+    memcpy(player->name, name, sizeof(name));
     return TAKEN;
 refuse:;
     int why = errno;
@@ -315,25 +329,52 @@ static int first_player(void) {
     return read_file(path, text, sizeof(text)) && text[0] == '2' ? 1 : 0;
 }
 
-// LumenDo asks for two players to change places: "<player> <player>" in the "move" file.
-static void move_players(const struct pad_entry *builtin) {
+// What is held is let go, and counts again once pressed anew: the press that asked for a change would otherwise come back
+// from the new place and undo it.
+static void let_go(int index) {
+    if (players[index].taken) send(to[index], outs, seat_release(&players[index].seat, outs));
+}
+
+// LumenDo asks who each player is: the "place" file has a controller's name for each, or an empty line.
+static void place_players(const struct pad_entry *builtin) {
     static struct player other;
-    char path[300], text[32];
-    int a, b;
-    snprintf(path, sizeof(path), "%s/move", folder);
+    char path[300], text[1024], name[sizeof(other.name)];
+    snprintf(path, sizeof(path), "%s/place", folder);
     if (!read_file(path, text, sizeof(text))) return;
     unlink(path);
-    if (sscanf(text, "%d %d", &a, &b) != 2 || a < 1 || b < 1 || a > PLAYERS || b > PLAYERS || a == b) return;
-    a--;
-    b--;
-    if ((players[a].taken && !make_player(b, builtin)) || (players[b].taken && !make_player(a, builtin))) return;
-    if (players[a].taken) send(to[a], outs, seat_release(&players[a].seat, outs));
-    if (players[b].taken) send(to[b], outs, seat_release(&players[b].seat, outs));
-    other = players[a];
-    players[a] = players[b];
-    players[b] = other;
-    if (players[a].taken) resync(a);
-    if (players[b].taken) resync(b);
+    for (int a = 0; a < PLAYERS; a++) {
+        if (!names_line(text, a, name, sizeof(name))) continue;
+        int b = 0;
+        while (b < PLAYERS && !(players[b].taken && !strcmp(players[b].name, name))) b++;
+        if (b == PLAYERS || a == b) continue;
+        if (!make_player(a, builtin) || (players[a].taken && !make_player(b, builtin))) return;
+        let_go(a);
+        let_go(b);
+        other = players[a];
+        players[a] = players[b];
+        players[b] = other;
+    }
+}
+
+// The next controller to seat: the first in the player's order ("order" file), then any other; -1 for none.
+static int next_pad(const struct pad_entry *pads, int count, const bool *present, int builtin, const bool *skip) {
+    static char order[4096];
+    char path[300], name[128];
+    bool passed[64];
+    int best = -1, best_place = 0, pad;
+    snprintf(path, sizeof(path), "%s/order", folder);
+    if (!read_file(path, order, sizeof(order))) order[0] = 0;
+    memcpy(passed, skip, sizeof(passed));
+    while ((pad = pads_external(pads, count, present, builtin, passed)) >= 0) {
+        passed[pad] = true;
+        name_apart(pads[pad].name, name, sizeof(name));
+        int place = names_find(order, name);
+        if (place < 0) place = 4096;
+        if (best >= 0 && place >= best_place) continue;
+        best = pad;
+        best_place = place;
+    }
+    return best;
 }
 
 // The controllers whose A and B the player wants swapped, by name: the "swap" file's lines.
@@ -346,9 +387,8 @@ static void swap_buttons(void) {
         if (!players[p].taken) continue;
         bool on = names_have(text, players[p].name);
         if (players[p].seat.ab_swapped == on) continue;
-        send(to[p], outs, seat_release(&players[p].seat, outs));
+        let_go(p);
         seat_swap_ab(&players[p].seat, on);
-        resync(p);
     }
 }
 
@@ -385,9 +425,9 @@ static void look(void) {
         leave_all();
         builtin = -1;
     }
-    if (builtin >= 0) move_players(&pads[builtin]);
+    if (builtin >= 0) place_players(&pads[builtin]);
     int pad;
-    while (builtin >= 0 && (pad = pads_external(pads, count, present, builtin, skip)) >= 0) {
+    while (builtin >= 0 && (pad = next_pad(pads, count, present, builtin, skip)) >= 0) {
         int event = pads[pad].event;
         bool taken[PLAYERS];
         for (int p = 0; p < PLAYERS; p++) taken[p] = players[p].taken;
@@ -395,7 +435,11 @@ static void look(void) {
         if (index < 0) break;
         skip[pad] = true;
         enum taken result = take(pads, count, pad, builtin, index, waited[event] < HELD_WAIT_TICKS);
-        if (result == LATER) waited[event]++;
+        if (result == LATER) {
+            // the ones after it in the order wait too
+            waited[event]++;
+            break;
+        }
         if (result == FAILED) error = strerror(errno);
         if (result == UNKNOWN) refused[event] = true;
     }

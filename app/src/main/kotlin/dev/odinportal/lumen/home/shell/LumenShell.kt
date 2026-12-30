@@ -291,6 +291,7 @@ private fun DestinationHost(controller: ShellController, saveableStateHolder: Sa
                 is Destination.AvatarPicker -> dev.odinportal.lumen.home.screens.AvatarPickerScreen(controller, entry, destination.profileId)
                 Destination.Capabilities -> CapabilitiesScreen(controller, entry)
                 Destination.HiddenGames -> HiddenGamesScreen(controller, entry)
+                Destination.ControllerOrder -> dev.odinportal.lumen.home.screens.ControllerOrderScreen(controller, entry)
                 Destination.TabOrder -> dev.odinportal.lumen.home.screens.TabOrderScreen(controller, entry)
                 Destination.About -> AboutScreen(controller, entry)
                 Destination.Onboarding -> OnboardingScreen(controller, entry)

@@ -38,6 +38,7 @@ object SettingsKeys {
     const val PROFILES = "profiles"
     const val PROFILE_EDIT = "profile_edit"
     const val PLAYERS = "controllers_as_players"
+    const val PLAYERS_ORDER = "controllers_order"
     fun emulator(systemId: String) = "emulator:$systemId"
 }
 

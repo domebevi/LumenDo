@@ -16,18 +16,18 @@ data class SeatState(
     val error: String? = null,
     /** The controllers whose A and B are swapped in this emulator. */
     val abSwapped: Set<String> = emptySet(),
+    /** Player 1 is the built-in controls and nobody else. */
+    val builtInAlone: Boolean = false,
 ) {
-    /** Two players change places; an empty place is one too. */
-    fun swapped(from: Int, to: Int): SeatState {
-        val moved = players.entries.associate { (player, name) ->
-            when (player) {
-                from -> to
-                to -> from
-                else -> player
-            } to name
-        }
-        return copy(players = moved.toSortedMap())
-    }
+    /** The controllers in the player's order: from Player 2 when Player 1 is the built-in controls alone. */
+    val order: List<String>
+        get() = (0 until PLAYERS).mapNotNull { players[ControllerOrder.playerAt(it, builtInAlone)] }
+
+    /** [names] as the players, in that order. */
+    fun arranged(names: List<String>, alone: Boolean = builtInAlone): SeatState = copy(
+        players = names.mapIndexedNotNull { i, name -> ControllerOrder.playerAt(i, alone)?.let { it to name } }.toMap().toSortedMap(),
+        builtInAlone = alone,
+    )
 
     companion object {
         const val PLAYERS = 4
@@ -59,6 +59,7 @@ class ControllerSeat(
     private val folder: File,
     private val clock: () -> Long = android.os.SystemClock::uptimeMillis,
 ) {
+    private val order = ControllerOrder(prefs)
     private val on = File(folder, "on")
     private val stateFile = File(folder, "state")
     private var gameOpen = false
@@ -77,7 +78,7 @@ class ControllerSeat(
         get() = when {
             !active -> SeatState()
             startFailed -> SeatState(error = "no root")
-            else -> expected?.takeIf { clock() < expectedUntil } ?: read().copy(abSwapped = swaps())
+            else -> expected?.takeIf { clock() < expectedUntil } ?: read().copy(abSwapped = order.swapped(playedIn), builtInAlone = order.builtInAlone)
         }
 
     /** The players are the seat's now: it is on and a game is open. */
@@ -98,51 +99,70 @@ class ControllerSeat(
 
     /** A game Lumen started is open (in front or paused) in the app [packageName], or no longer. */
     fun gameOpen(open: Boolean, packageName: String? = null) {
-        val otherApp = open && packageName != playedIn
         playedIn = packageName
         if (open != gameOpen) {
             gameOpen = open
             update()
-        } else if (otherApp && active) {
+        } else if (active) {
+            // another app, or Settings changed something while the game waited
+            if (choices() == told) return
             expected = null
-            runCatching { write(File(folder, "swap"), swaps().joinToString("\n")) }
+            runCatching {
+                val now = state
+                val next = now.arranged(order.sorted(now.players.values.toList()))
+                writeOrder()
+                writeSwaps()
+                if (next.players != now.players) writePlaces(next)
+            }
         }
     }
 
-    private fun swapsKey() = "$KEY_SWAPS$playedIn"
-
-    private fun swaps(): Set<String> = prefs.getStringSet(swapsKey(), null).orEmpty().toSet()
-
-    /**
-     * A and B of [player]'s controller change places, or go back, in this game's app only: emulators disagree on which is
-     * which (user, 2026-12-29: right in the others, swapped in PPSSPP). Kept for the next time.
-     */
+    /** A and B of [player]'s controller change places, or go back, in this game's app only. Kept for the next time. */
     fun swapAb(player: Int) {
         val controller = state.players[player] ?: return
-        val now = swaps()
-        val next = if (controller in now) now - controller else now + controller
-        if (runCatching { write(File(folder, "swap"), next.joinToString("\n")) }.isFailure) return
-        prefs.edit().putStringSet(swapsKey(), next).apply()
-        expected = expected?.copy(abSwapped = next)
+        order.setSwapped(controller, playedIn, controller !in order.swapped(playedIn))
+        runCatching { writeSwaps() }
+        expected = expected?.copy(abSwapped = order.swapped(playedIn))
     }
 
-    /** The controllers of two players change places (one of them may have none). */
-    fun move(from: Int, to: Int) {
+    /** The controllers play in the order of [names] (as [SeatState.order]), now and in the next games. */
+    fun arrange(names: List<String>) = place(names, order.builtInAlone)
+
+    /** Player 1 is the built-in controls alone, and every controller moves on by one; or it is shared with the first. */
+    fun setBuiltInAlone(alone: Boolean) = place(state.order, alone)
+
+    private fun place(names: List<String>, alone: Boolean) {
         val now = state
-        if (from == to || from !in now.players || to !in 1..SeatState.PLAYERS) return
-        val next = now.swapped(from, to)
-        // the next game starts the same way: with the built-in controls to Player 1 alone, or shared
-        prefs.edit().putBoolean(KEY_BUILT_IN_ALONE, 1 !in next.players).apply()
+        if (!active || names.toSet() != now.players.values.toSet()) return
+        order.arrange(names)
+        order.builtInAlone = alone
+        val next = now.arranged(names, alone)
         val asked = runCatching {
-            write(on, firstPlayer())
-            write(File(folder, "move"), "$from $to")
+            writeOrder()
+            writePlaces(next)
         }.isSuccess
         if (!asked) return
         expected = next
         expectedUntil = clock() + MOVE_MS
     }
 
-    private fun firstPlayer() = if (prefs.getBoolean(KEY_BUILT_IN_ALONE, false)) "2" else "1"
+    /** What the program was last told, and what the player wants now. */
+    private var told: Any? = null
+    private fun choices(): Any = Triple(order.lines, order.builtInAlone, order.swapped(playedIn))
+
+    private fun writePlaces(seats: SeatState) =
+        write(File(folder, "place"), (1..SeatState.PLAYERS).joinToString("\n") { seats.players[it].orEmpty() })
+
+    private fun writeOrder() {
+        told = choices()
+        write(File(folder, "order"), order.lines)
+        write(on, if (order.builtInAlone) "2" else "1")
+    }
+
+    private fun writeSwaps() {
+        told = choices()
+        write(File(folder, "swap"), order.swapped(playedIn).joinToString("\n"))
+    }
 
     /** Whole or not at all: the program may read it at any time. */
     private fun write(file: File, text: String) {
@@ -161,9 +181,9 @@ class ControllerSeat(
         val ready = runCatching {
             folder.mkdirs()
             stateFile.delete()
-            File(folder, "move").delete()
-            write(File(folder, "swap"), swaps().joinToString("\n"))
-            write(on, firstPlayer())
+            File(folder, "place").delete()
+            writeSwaps()
+            writeOrder()
         }.isSuccess
         if (!ready) {
             startFailed = true
@@ -179,16 +199,19 @@ class ControllerSeat(
     companion object {
         const val PREFS = "controller_seat"
         internal const val KEY = "enabled"
-        private const val KEY_BUILT_IN_ALONE = "built_in_alone"
-        private const val KEY_SWAPS = "swap_ab:"
 
         /** The program looks for a move four times a second. */
         private const val MOVE_MS = 700L
     }
 }
 
-/** LumenDo: Settings' switch for [ControllerSeat]; the games opened from then on follow it. */
-class ControllerPlayers(private val prefs: SharedPreferences) {
+/** LumenDo: Settings' side of [ControllerSeat]: its switch, and the controllers' [order]; the games opened from then on follow. */
+class ControllerPlayers(
+    private val prefs: SharedPreferences,
+    /** The external controllers connected now, by name. */
+    val connected: () -> List<String> = ExternalControllers::names,
+) {
+    val order = ControllerOrder(prefs)
     private val state = MutableStateFlow(false)
 
     /** Read again each time Settings shows: the menu in a game has the same switch. */

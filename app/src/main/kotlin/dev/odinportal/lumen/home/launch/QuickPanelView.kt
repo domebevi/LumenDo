@@ -987,18 +987,34 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
     QuickItem.PLAYER_1, QuickItem.PLAYER_2, QuickItem.PLAYER_3, QuickItem.PLAYER_4 -> {
         val player = PLAYER_ROWS.indexOf(item) + 1
         val controller = state.seatState?.players?.get(player)
-        val swapped = controller != null && controller in state.seatState?.abSwapped.orEmpty()
+        val moving = controller != null && controller == state.movingController
         RowLook(
             LumenIcon.EMULATION,
             "Player $player",
-            value = controller ?: "Built-in controls",
+            value = if (moving) "$controller · Moving" else controller ?: "Built-in controls",
             why = when {
+                moving -> "Up / Down to move it, A to put it down."
                 controller == null -> null
-                swapped -> "A and B swapped in this emulator. Press A to undo, Left / Right to change player."
-                else -> "Press A to swap A and B in this emulator, Left / Right to change player."
+                state.seatState?.players.orEmpty().size > 1 -> "Press A to move it up or down the order."
+                else -> "Connect another controller to put them in order."
             },
         )
     }
+    QuickItem.SWAP_AB_1, QuickItem.SWAP_AB_2, QuickItem.SWAP_AB_3, QuickItem.SWAP_AB_4 -> {
+        val controller = state.seatState?.players?.get(SWAP_ROWS.indexOf(item) + 1)
+        RowLook(
+            LumenIcon.REFRESH,
+            "Swap A and B",
+            switchOn = controller in state.seatState?.abSwapped.orEmpty(),
+            why = "For ${controller ?: "this controller"}, in this emulator only.",
+        )
+    }
+    QuickItem.BUILT_IN_ALONE -> RowLook(
+        LumenIcon.EMULATION,
+        "Built-in controls as Player 1",
+        switchOn = state.seatState?.builtInAlone == true,
+        why = "On, external controllers start from Player 2. Off, the first one shares Player 1 with them.",
+    )
     QuickItem.CLOSE_GAME -> RowLook(
         LumenIcon.CLOSE,
         if (state.armed == item) "Press A again to close" else "Close game",

@@ -127,6 +127,10 @@ static void switch_pro(void) {
     CHECK("and back", seat_event(&seat, EV_KEY, 305, 1, out) == 1 && out[0].code == 304);
     CHECK("by its whole name", names_have("Pad\nPro Controller\n", "Pro Controller") && names_have("Pad", "Pad") &&
           !names_have("Pro Controller 2\n", "Pro Controller") && !names_have("", "Pad"));
+    char line[8];
+    CHECK("the order's places", names_find("Pad\nPro\n", "Pro") == 1 && names_find("Pad\nPro\n", "Pa") == -1);
+    CHECK("a line each", names_line("\nPro\n", 1, line, sizeof(line)) && !strcmp(line, "Pro") && !names_line("\nPro\n", 0, line, sizeof(line)) &&
+          !names_line("\nPro\n", 2, line, sizeof(line)) && !names_line("Too long a name", 0, line, sizeof(line)));
     CHECK("ZL is a button: it pulls the trigger",
           seat_event(&seat, EV_KEY, BTN_TL2, 1, out) == 2 && out[0].code == BTN_TL2 && out[1].code == ABS_BRAKE && out[1].value == 1023);
     CHECK("and lets it go", seat_event(&seat, EV_KEY, BTN_TL2, 0, out) == 2 && out[1].code == ABS_BRAKE && out[1].value == 0);

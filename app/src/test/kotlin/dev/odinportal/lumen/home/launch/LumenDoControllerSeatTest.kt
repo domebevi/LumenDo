@@ -90,25 +90,86 @@ class LumenDoControllerSeatTest {
     }
 
     @Test
-    fun playersChangePlacesAndTheNextGameStartsTheSameWay() {
+    fun theOrderIsKeptAndTheNextGameStartsTheSameWay() {
         val seat = seat()
+        val place = File(files.root, "seat/place")
         seat.setEnabled(true)
         seat.gameOpen(true)
         assertEquals("1", on.readText())
-        File(files.root, "seat/state").writeText("error\t\nplayer\t1\tPro Controller\n")
+        File(files.root, "seat/state").writeText("error\t\nplayer\t1\tPro Controller\nplayer\t2\tDualSense\n")
+        assertEquals(listOf("Pro Controller", "DualSense"), seat.state.order)
 
-        seat.move(2, 1)
-        assertFalse("Player 2 has no controller to move", File(files.root, "seat/move").exists())
-        seat.move(1, 2)
-        assertEquals("1 2", File(files.root, "seat/move").readText())
-        assertEquals("shown before the program has done it", mapOf(2 to "Pro Controller"), seat.state.players)
+        seat.arrange(listOf("DualSense", "Somebody else"))
+        assertFalse("only the ones there are", place.exists())
+        seat.arrange(listOf("DualSense", "Pro Controller"))
+        assertEquals("DualSense\nPro Controller\n\n", place.readText())
+        assertEquals("shown before the program has done it", listOf("DualSense", "Pro Controller"), seat.state.order)
         now += 1_000
-        assertEquals("then what it says", mapOf(1 to "Pro Controller"), seat.state.players)
+        assertEquals("then what it says", listOf("Pro Controller", "DualSense"), seat.state.order)
 
         seat.gameOpen(false)
         seat.gameOpen(true)
-        assertEquals("the built-in controls stay Player 1 alone", "2", on.readText())
-        assertFalse(File(files.root, "seat/move").exists())
+        assertEquals("DualSense\nPro Controller", File(files.root, "seat/order").readText())
+        assertFalse(place.exists())
+    }
+
+    @Test
+    fun theBuiltInControlsCanKeepPlayerOne() {
+        val seat = seat()
+        seat.setEnabled(true)
+        seat.gameOpen(true)
+        File(files.root, "seat/state").writeText("error\t\nplayer\t1\tPro Controller\nplayer\t2\tDualSense\n")
+        seat.setBuiltInAlone(true)
+        assertEquals("2", on.readText())
+        assertEquals("\nPro Controller\nDualSense\n", File(files.root, "seat/place").readText())
+        assertEquals(mapOf(2 to "Pro Controller", 3 to "DualSense"), seat.state.players)
+        assertEquals("the fourth shares it all the same", 1, ControllerOrder.playerAt(3, builtInAlone = true))
+        assertEquals(null, ControllerOrder.playerAt(4, builtInAlone = false))
+    }
+
+    @Test
+    fun whatSettingsChangesWhileTheGameWaitsIsFollowed() {
+        val seat = seat()
+        val order = ControllerOrder(prefs)
+        seat.setEnabled(true)
+        seat.gameOpen(true, "org.ppsspp.ppsspp")
+        File(files.root, "seat/state").writeText("error\t\nplayer\t1\tPro Controller\nplayer\t2\tDualSense\n")
+        order.arrange(listOf("DualSense", "Pro Controller"))
+        order.setSwapped("DualSense", null, true)
+        seat.gameOpen(true, "org.ppsspp.ppsspp")
+        assertEquals("DualSense\nPro Controller\n\n", File(files.root, "seat/place").readText())
+        assertEquals("DualSense", File(files.root, "seat/swap").readText())
+    }
+
+    @Test
+    fun aSwapInEveryGameCanBeUndoneInOneEmulator() {
+        val order = ControllerOrder(prefs)
+        order.setSwapped("Pad", null, true)
+        order.setSwapped("Pad", "org.ppsspp.ppsspp", false)
+        assertEquals(setOf("Pad"), order.swapped("dev.eden.eden_emulator"))
+        assertEquals(emptySet<String>(), order.swapped("org.ppsspp.ppsspp"))
+        order.setSwapped("Pad", "org.ppsspp.ppsspp", true)
+        assertEquals(setOf("Pad"), order.swapped("org.ppsspp.ppsspp"))
+    }
+
+    @Test
+    fun controllersOfOneNameAreToldApartAndNewOnesComeLast() {
+        val order = ControllerOrder(prefs)
+        order.arrange(listOf("Pad (2)", "Pad"))
+        assertEquals(listOf("Pad (2)", "Pad", "New"), order.sorted(listOf("New", "Pad", "Pad")))
+        order.arrange(listOf("New"))
+        assertEquals("the absent ones keep theirs", "New\nPad (2)\nPad", order.lines)
+    }
+
+    @Test
+    fun theBuiltInControlsAreNoExternalController() {
+        val own = ExternalControllers.Pad("Xbox Wireless Controller", 0x2020, 0x0112)
+        val pro = ExternalControllers.Pad("Pro Controller", 0x2020, 0x0111)
+        val seat = ExternalControllers.Pad("LumenDo Player 2", 0x2020, 0x0112)
+        assertEquals(listOf("Pro Controller"), ExternalControllers.external(listOf(seat, pro, own)))
+        assertEquals(emptyList<String>(), ExternalControllers.external(listOf(own)))
+        val odin = ExternalControllers.Pad("Odin Controller", 0x2020, 0x0111)
+        assertEquals("Odin mode", listOf("Pro Controller"), ExternalControllers.external(listOf(pro, odin)))
     }
 
     @Test
@@ -135,19 +196,22 @@ class LumenDoControllerSeatTest {
         assertEquals("", swap.readText())
     }
 
-    /** The menu: a row for each player there is, moved with Left and Right. */
+    /** The menu: each controller picked up with A and moved, its A and B under it. */
     @Test
     fun theGamePageShowsWhoPlaysAndMovesThem() {
         val lumen = object : QuickLumen {
             var on = false
-            var now = SeatState(players = mapOf(1 to "Pro Controller", 2 to "DualSense"))
+            var now = SeatState().arranged(listOf("Pro Controller", "DualSense"))
             override fun controllerSeat() = on
             override fun setControllerSeat(on: Boolean) {
                 this.on = on
             }
             override fun controllerSeatState() = now.takeIf { on }
-            override fun moveController(from: Int, to: Int) {
-                now = now.swapped(from, to)
+            override fun arrangeControllers(names: List<String>) {
+                now = now.arranged(names)
+            }
+            override fun setBuiltInAlone(on: Boolean) {
+                now = now.arranged(now.order, on)
             }
             override fun swapAb(player: Int) {
                 now = now.copy(abSwapped = now.abSwapped + now.players.getValue(player))
@@ -156,28 +220,43 @@ class LumenDoControllerSeatTest {
         val actions = FakeQuickActions().apply { menu = GameMenu(emulator = true, first = true) }
         val state = QuickPanelState(FakeQuickControls(root = true), actions, "Wind Waker", lumen = lumen, clock = { now })
         fun players() = state.rows.flatten().filter { it in PLAYER_ROWS }.map { rowLook(state, it).value }
+        fun press(action: InputAction) = state.onAction(action, isRepeat = false)
 
         assertEquals(emptyList<String>(), players())
         state.tap(QuickItem.CONTROLLER_SEAT)
         assertEquals(listOf("Pro Controller", "DualSense"), players())
         assertEquals("2 external controllers connected.", rowLook(state, QuickItem.CONTROLLER_SEAT).why)
 
+        state.tap(QuickItem.SWAP_AB_2)
+        assertEquals(true, rowLook(state, QuickItem.SWAP_AB_2).switchOn)
+        assertEquals("one controller's alone", false, rowLook(state, QuickItem.SWAP_AB_1).switchOn)
+
         state.tap(QuickItem.PLAYER_2)
-        assertEquals("A swaps its A and B", setOf("DualSense"), lumen.now.abSwapped)
-        assertTrue(rowLook(state, QuickItem.PLAYER_2).why!!.startsWith("A and B swapped in this emulator."))
-        assertFalse(rowLook(state, QuickItem.PLAYER_1).why!!.startsWith("A and B swapped"))
-        state.onAction(InputAction.LEFT, isRepeat = false)
-        assertEquals(listOf("DualSense", "Pro Controller"), players())
+        assertEquals(listOf("Pro Controller", "DualSense · Moving"), players())
+        press(InputAction.UP)
+        assertEquals(listOf("DualSense · Moving", "Pro Controller"), players())
         assertEquals(QuickItem.PLAYER_1, state.focused)
-        state.onAction(InputAction.RIGHT, isRepeat = false)
-        state.onAction(InputAction.RIGHT, isRepeat = false)
-        assertEquals("a free place", mapOf(1 to "Pro Controller", 3 to "DualSense"), lumen.now.players)
-        assertEquals(QuickItem.PLAYER_3, state.focused)
+        press(InputAction.UP)
+        press(InputAction.CONFIRM)
+        assertEquals(listOf("DualSense", "Pro Controller"), players())
+        assertEquals("its A and B go with it", true, rowLook(state, QuickItem.SWAP_AB_1).switchOn)
+        press(InputAction.DOWN)
+        assertEquals("put down, the focus moves alone", QuickItem.SWAP_AB_1, state.focused)
+
+        press(InputAction.UP)
+        press(InputAction.CONFIRM)
+        press(InputAction.BACK)
+        assertEquals("B puts it down and stays", null, state.movingController)
+        assertEquals(emptyList<String>(), actions.calls)
+
+        state.tap(QuickItem.BUILT_IN_ALONE)
+        assertEquals(listOf("Built-in controls", "DualSense", "Pro Controller"), players())
+        state.tap(QuickItem.PLAYER_1)
+        assertEquals("they stay there", null, state.movingController)
 
         lumen.now = SeatState()
         state.refreshSeat()
         assertEquals("both gone: the built-in controls still play", listOf("Built-in controls"), players())
-        assertEquals(QuickItem.CONTROLLER_SEAT, state.focused)
         assertEquals("No external controller connected.", rowLook(state, QuickItem.CONTROLLER_SEAT).why)
     }
 }

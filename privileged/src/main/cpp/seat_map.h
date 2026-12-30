@@ -99,6 +99,12 @@ bool seat_build(struct seat *seat, const struct caps *src, const struct layout *
 // A and B change places, or go back.
 void seat_swap_ab(struct seat *seat, bool on);
 
+// Which of [lines] [name] is, from 0; -1 when none.
+int names_find(const char *lines, const char *name);
+
+// Line [n] (from 0) of [lines] into [name]; false when there is none or it is empty.
+bool names_line(const char *lines, int n, char *name, size_t size);
+
 // Whether [name] is one of [lines].
 bool names_have(const char *lines, const char *name);
 

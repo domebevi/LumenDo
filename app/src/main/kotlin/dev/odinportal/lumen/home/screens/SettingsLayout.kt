@@ -89,7 +89,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         ),
     ),
     SettingsGroup.CONTROLLERS to listOf(
-        SettingsSection("Players", listOf(SettingsKeys.PLAYERS)),
+        SettingsSection("Players", listOf(SettingsKeys.PLAYERS, SettingsKeys.PLAYERS_ORDER)),
         SettingsSection("Buttons", listOf("swap_ab", SettingsKeys.HINTS_AUTO_HIDE)),
         SettingsSection("Stick lights", listOf(SettingsKeys.STICK_LIGHT_FADE, SettingsKeys.STICK_LIGHT_DELAY)),
     ),

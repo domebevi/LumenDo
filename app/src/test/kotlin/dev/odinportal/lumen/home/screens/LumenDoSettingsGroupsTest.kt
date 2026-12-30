@@ -50,6 +50,7 @@ class LumenDoSettingsGroupsTest {
         assertEquals("Controllers · Buttons", settingsPlaceOf("swap_ab"))
         assertEquals("Connections · Servers", settingsPlaceOf(ConnectionKeys.row(ConnectionKeys.ROMM)))
         assertEquals("Connections · Artwork", settingsPlaceOf(ConnectionKeys.row(ConnectionKeys.STEAMGRIDDB)))
+        assertEquals("Controllers · Players", settingsPlaceOf(SettingsKeys.PLAYERS_ORDER))
         assertEquals("System · Device", settingsPlaceOf("use_as_home"))
         assertEquals("System · Backups", settingsPlaceOf("back_up"))
         assertEquals("System · Profiles", settingsPlaceOf(SettingsKeys.PROFILES))
