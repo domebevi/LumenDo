@@ -1,5 +1,7 @@
 package dev.odinportal.lumen.core.retro
 
+import dev.odinportal.lumen.core.emulators.EmulatorEdit
+import dev.odinportal.lumen.core.emulators.EmulatorFileEditor
 import dev.odinportal.lumen.core.metadata.CredentialStore
 import dev.odinportal.lumen.privileged.LeftoverEnd
 import kotlinx.coroutines.CoroutineScope
@@ -92,6 +94,9 @@ interface EmulatorFiles {
  * The files there hold logins: they go as soon as each call is over.
  */
 class RootEmulatorFiles(private val folder: File, private val copyListed: suspend () -> Boolean) : EmulatorFiles {
+    /** One call at a time: they share the folder. */
+    private val lock = Mutex()
+
     override suspend fun read(paths: List<String>): List<ByteArray?>? = inFolder {
         val copies = paths.indices.map { File(folder, "$it") }
         // made here, so they are Lumen's to read whoever fills them
@@ -113,14 +118,16 @@ class RootEmulatorFiles(private val folder: File, private val copyListed: suspen
     }
 
     private suspend fun <T> inFolder(block: suspend () -> T?): T? = withContext(Dispatchers.IO) {
-        try {
-            folder.deleteRecursively()
-            folder.mkdirs()
-            block()
-        } catch (_: IOException) {
-            null
-        } finally {
-            folder.deleteRecursively()
+        lock.withLock {
+            try {
+                folder.deleteRecursively()
+                folder.mkdirs()
+                block()
+            } catch (_: IOException) {
+                null
+            } finally {
+                folder.deleteRecursively()
+            }
         }
     }
 
@@ -134,9 +141,8 @@ class RootEmulatorFiles(private val folder: File, private val copyListed: suspen
 
 /**
  * [EmulatorLogins] on the device. The token is kept encrypted in [credentials]; [record] holds only a hash per emulator of
- * the login it was given, so one the player signs out of by hand stays signed out. An emulator's files are written only
- * with the emulator closed ([endLeftover]), after a copy of each beside it (`.lumendo.bak`), then read back: files that
- * don't read as written go back to what they were.
+ * the login it was given, so one the player signs out of by hand stays signed out. The files are written by
+ * [EmulatorFileEditor].
  */
 class EmulatorLoginsManager(
     private val api: RetroAchievementsApi,
@@ -144,7 +150,7 @@ class EmulatorLoginsManager(
     private val account: StateFlow<RaAccountState>,
     private val root: StateFlow<Boolean>,
     private val files: EmulatorFiles,
-    private val endLeftover: suspend (String) -> LeftoverEnd,
+    endLeftover: suspend (String) -> LeftoverEnd,
     private val isInstalled: (String) -> Boolean,
     private val sdCard: () -> String?,
     private val record: File,
@@ -153,6 +159,7 @@ class EmulatorLoginsManager(
     private val mutableState = MutableStateFlow(EmulatorLoginsState())
     override val state: StateFlow<EmulatorLoginsState> = mutableState.asStateFlow()
     private val lock = Mutex()
+    private val editor = EmulatorFileEditor(files, endLeftover)
 
     /** The account's username and token, once read. */
     @Volatile private var login: Pair<String, String>? = null
@@ -228,42 +235,16 @@ class EmulatorLoginsManager(
         val profile = EmulatorProfile.of(packageName) ?: return EmulatorLogin.FAILED
         val settings = profile.settingsPath(packageName)?.let { path -> (files.read(listOf(path)) ?: return EmulatorLogin.FAILED).single() }
         val folder = profile.folder(packageName, settings?.toString(Charsets.UTF_8), sdCard()) ?: return EmulatorLogin.NOT_SET_UP
-        val paths = profile.files.map { "$folder/$it" }
-        val seen = files.read(paths) ?: return EmulatorLogin.FAILED
-        if (seen.first() == null) return EmulatorLogin.NOT_SET_UP
-        if (changes(profile, seen, user, token).isEmpty()) return EmulatorLogin.SIGNED_IN
-        when (endLeftover(packageName)) {
-            LeftoverEnd.ENDED -> Unit
-            LeftoverEnd.OPEN -> return EmulatorLogin.OPEN
-            LeftoverEnd.UNKNOWN -> return EmulatorLogin.FAILED
+        // each file by its name in the folder
+        val result = editor.edit(packageName, profile.files.map { "$folder/$it" }) { texts ->
+            profile.signedIn(texts.mapKeys { (path, _) -> path.removePrefix("$folder/") }, user, token).mapKeys { (name, _) -> "$folder/$name" }
         }
-        // again, now that it can't write them any more
-        val before = files.read(paths) ?: return EmulatorLogin.FAILED
-        if (before.first() == null) return EmulatorLogin.FAILED
-        val changes = changes(profile, before, user, token)
-        val originals = changes.keys.mapNotNull { name -> before[profile.files.indexOf(name)]?.let { "$folder/$name" to it } }
-        if (!backUp(originals)) return EmulatorLogin.FAILED
-        val wanted = changes.map { (name, text) -> "$folder/$name" to text.toByteArray(Charsets.ISO_8859_1) }
-        files.write(wanted)
-        if (reads(wanted)) return EmulatorLogin.SIGNED_IN
-        if (originals.isNotEmpty()) files.write(originals)
-        return EmulatorLogin.FAILED
-    }
-
-    private fun changes(profile: EmulatorProfile, bytes: List<ByteArray?>, user: String, token: String): Map<String, String> {
-        // byte by byte, so whatever else the files hold comes back as it was
-        val texts = profile.files.zip(bytes.map { it?.toString(Charsets.ISO_8859_1) }).toMap()
-        return profile.signedIn(texts, user, token).filter { (name, text) -> texts[name] != text }
-    }
-
-    private suspend fun backUp(originals: List<Pair<String, ByteArray>>): Boolean {
-        if (originals.isEmpty()) return true
-        return files.copy(originals.map { (path, _) -> path to path + BACKUP }) && reads(originals.map { (path, bytes) -> path + BACKUP to bytes })
-    }
-
-    private suspend fun reads(wanted: List<Pair<String, ByteArray>>): Boolean {
-        val found = files.read(wanted.map { it.first }) ?: return false
-        return wanted.indices.all { wanted[it].second.contentEquals(found[it]) }
+        return when (result) {
+            EmulatorEdit.DONE -> EmulatorLogin.SIGNED_IN
+            EmulatorEdit.OPEN -> EmulatorLogin.OPEN
+            EmulatorEdit.NOT_SET_UP -> EmulatorLogin.NOT_SET_UP
+            EmulatorEdit.FAILED -> EmulatorLogin.FAILED
+        }
     }
 
     private fun mark(login: Pair<String, String>): String =
@@ -283,9 +264,5 @@ class EmulatorLoginsManager(
         } catch (_: IOException) {
             // sent once more at the next start
         }
-    }
-
-    private companion object {
-        const val BACKUP = ".lumendo.bak"
     }
 }

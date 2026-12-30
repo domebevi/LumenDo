@@ -115,6 +115,9 @@ sealed interface Destination {
     /** LumenDo: one platform's page in Settings > Platforms (its games folder, emulator and games). */
     data class Platform(val system: String) : Destination
 
+    /** LumenDo: the settings of the emulator that plays [system], from its platform's page. */
+    data class EmulatorSettings(val system: String) : Destination
+
     /** LumenDo: the streaming PC's MAC address for Wake PC (Settings > Connections > PC streaming). */
     data object PcWake : Destination
 
