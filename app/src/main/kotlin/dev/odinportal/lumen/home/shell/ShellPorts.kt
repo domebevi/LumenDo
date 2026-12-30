@@ -214,6 +214,12 @@ interface GameProcesses {
     suspend fun endLeftover(packageName: String): dev.odinportal.lumen.privileged.LeftoverEnd =
         dev.odinportal.lumen.privileged.LeftoverEnd.UNKNOWN
 
+    /**
+     * LumenDo: after an emulator crashed loading the game started at [launchedAtMillis], deletes that game's shader cache
+     * (Eden's, root), so it starts again; true when it did.
+     */
+    suspend fun repairShaderCache(packageName: String, launchedAtMillis: Long): Boolean = false
+
     /** LumenDo: how [packageName]'s process last ended (root); null when it can't be read. */
     suspend fun lastExit(packageName: String): dev.odinportal.lumen.privileged.AppExit? = null
 

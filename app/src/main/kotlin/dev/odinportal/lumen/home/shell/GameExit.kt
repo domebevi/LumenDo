@@ -70,7 +70,8 @@ object GameExit {
      * ([exit]). One that didn't end since was closed by the emulator itself: Eden does that at once with a file that holds
      * no game (an update, a DLC) or that it can't read, and shows an error to dismiss for anything else.
      */
-    fun closedEarlyHint(source: GameSource, packageName: String, exit: AppExit?, launchedAt: Long): String {
+    fun closedEarlyHint(source: GameSource, packageName: String, exit: AppExit?, launchedAt: Long, cacheCleared: Boolean = false): String {
+        if (cacheCleared) return shaderCacheCleared(packageName)
         if (source != GameSource.EMULATION || exit == null) return closedEarlyHint(source, packageName)
         val name = Emulation.emulatorName(packageName)
         val since = exit.atMillis >= launchedAt
@@ -81,6 +82,9 @@ object GameExit {
             else -> closedEarlyHint(source, packageName)
         }
     }
+
+    /** LumenDo: the game crashed loading its shader cache, now deleted: playing it again is all there is to do. */
+    fun shaderCacheCleared(packageName: String): String = "Its shader cache crashed ${Emulation.emulatorName(packageName)}. LumenDo cleared it: play it again"
 
     /** A game gone this soon after its launch didn't start properly (a crash, a failed core). */
     const val QUICK_EXIT_MILLIS = 8_000L

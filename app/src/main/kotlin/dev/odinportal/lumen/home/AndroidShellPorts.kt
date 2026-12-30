@@ -696,6 +696,7 @@ class AndroidMediaStorage(
 class AndroidGameProcesses(
     private val context: Context,
     private val privileged: dev.odinportal.lumen.privileged.PrivilegedGateway? = null,
+    private val shaders: dev.odinportal.lumen.core.emulators.EdenShaderCache? = null,
 ) : GameProcesses {
     private val usageAccess = UsageAccess.create(context)
 
@@ -707,6 +708,9 @@ class AndroidGameProcesses(
 
     override suspend fun endLeftover(packageName: String): dev.odinportal.lumen.privileged.LeftoverEnd =
         privileged?.endLeftover(packageName) ?: dev.odinportal.lumen.privileged.LeftoverEnd.UNKNOWN
+
+    override suspend fun repairShaderCache(packageName: String, launchedAtMillis: Long): Boolean =
+        shaders?.repair(packageName, launchedAtMillis) == true
 
     override suspend fun lastExit(packageName: String): dev.odinportal.lumen.privileged.AppExit? = privileged?.lastExit(packageName)
 

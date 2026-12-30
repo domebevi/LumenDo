@@ -95,6 +95,7 @@ frame rate, CPU and GPU load, memory in use and temperatures for its Performance
 profile (its performance mode, fan and refresh rate) is stored on the device for that game only, with the values to put back
 when it closes. With Controllers as players on, while a game is open, that root service runs a small program of LumenDo's
 that reads external controllers' buttons and sticks and plays them as Players 1 to 4; nothing of them is stored.
+When Eden crashes loading a game's shader cache, it reads from Eden's folder which game that was and deletes that cache alone.
 It shows your profile's picture and the battery's time left, worked out from Android's battery readings.
 Nothing of this leaves the device.
 
