@@ -168,6 +168,9 @@ interface PrivilegedGateway {
      */
     suspend fun enableOwnAccessibilityService(): AccessibilityEnableResult = AccessibilityEnableResult.Unavailable(state.value)
 
+    /** LumenDo: switches Lumen's own accessibility service off and on again as root ([OwnAccessibilityRebind]); true once on. */
+    suspend fun rebindOwnAccessibilityService(): Boolean = false
+
     /** A game that may be frozen later is starting: a backend that needs time to connect may start now. */
     fun prepareAppFreeze() = Unit
 
