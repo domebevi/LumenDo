@@ -120,6 +120,31 @@ class ServiceLostPromptTest {
         assertEquals("LumenDo loading screen is off", controller.dialog?.title)
     }
 
+    /** LumenDo: on in Android's settings but not running after a crash: no menu in any game (user, 2026-12-31). */
+    @Test
+    fun aStuckServiceIsStartedAgainByItself() {
+        cover.stuck = true
+        cover.restarts = true
+        start()
+        assertEquals(1, cover.restartCalls)
+        controller.onLumenPaused()
+        controller.onLumenResumed()
+        assertEquals("it runs now", 1, cover.restartCalls)
+        assertNull(controller.notice)
+    }
+
+    @Test
+    fun aServiceThatStaysStuckIsToldAndNotTriedForEver() {
+        cover.stuck = true
+        start()
+        repeat(4) {
+            controller.onLumenPaused()
+            controller.onLumenResumed()
+        }
+        assertEquals(2, cover.restartCalls)
+        assertEquals("In-game menu isn't running", controller.notice?.title)
+    }
+
     @Test
     fun nothingIsAskedWhileTheServiceIsOn() {
         start()
@@ -284,6 +309,15 @@ class ServiceLostPromptTest {
             asked = true
         }
         override fun mayTurnOnItself(): Boolean = mayItself
+        var stuck = false
+        var restarts = false
+        var restartCalls = 0
+        override suspend fun serviceStuck(): Boolean = stuck
+        override suspend fun restartService(): Boolean {
+            restartCalls++
+            if (restarts) stuck = false
+            return restarts
+        }
         override suspend fun turnOn(): ServiceTurnOn {
             turnOnCalls++
             if (backend == ServiceTurnOn.ON) on = true

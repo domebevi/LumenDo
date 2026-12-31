@@ -43,6 +43,7 @@ class LoadingScreenService(private val shell: ShellController) {
         firstFrameDrawn = true
         serviceChance++
         keepServiceOn()
+        freeStuckService()
     }
 
     /** The service is being turned on: a launch waits for it. */
@@ -51,7 +52,32 @@ class LoadingScreenService(private val shell: ShellController) {
     /** Another chance to turn the service on (Lumen in front again, Shizuku connecting), once the first frame is drawn. */
     fun anotherChance() {
         serviceChance++
-        if (firstFrameDrawn) keepServiceOn()
+        if (firstFrameDrawn) {
+            keepServiceOn()
+            freeStuckService()
+        }
+    }
+
+    /** LumenDo: looking whether the service is stuck, and starting it again. */
+    private var rescue: Job? = null
+    private var rescues = 0
+
+    /**
+     * LumenDo: the service listed as on but not running (Android leaves it so after Lumen crashed) opened no menu in any
+     * game and said nothing (user, 2026-12-31). It is switched off and on again; when that can't be, the player is told how.
+     */
+    private fun freeStuckService() {
+        if (rescue?.isActive == true || rescues >= MAX_RESCUES || !deps.preferences.loadingScreen.value) return
+        rescue = deps.scope.launch {
+            val cover = deps.launchCover
+            if (restoring || !cover.serviceStuck()) return@launch
+            rescues++
+            if (cover.restartService()) {
+                serviceChecksFlow.value++
+            } else if (rescues == MAX_RESCUES) {
+                shell.showNotice("In-game menu isn't running", "Turn LumenDo off and on in Android's Accessibility settings")
+            }
+        }
     }
 
     /**
@@ -165,3 +191,6 @@ class LoadingScreenService(private val shell: ShellController) {
 private const val SHIZUKU_ALLOW_LOOK_MILLIS = 1_500L
 
 private const val SHIZUKU_ALLOW_LOOKS = 20
+
+/** LumenDo: a service that won't start again is tried this often per start, then left to the player. */
+private const val MAX_RESCUES = 2

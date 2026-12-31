@@ -103,7 +103,7 @@ Nel codice nuovo, i commenti indicano "LumenDo" dove il comportamento differisce
 
 `ShellController` è il punto a cui parlano le schermate; il lavoro sta in file per argomento, tutti in `shell/`:
 
-- `RunningGames`: avvio, gioco in corso, giochi sospesi, chiusura. `LoadingScreenService`: il servizio di accessibilità.
+- `RunningGames`: avvio, gioco in corso, giochi sospesi, chiusura. `LoadingScreenService`: il servizio di accessibilità. Dopo un crash Android lo lascia "acceso" ma non lo riavvia (niente menù in gioco, 31/12): LumenDo se ne accorge all'avvio e al ritorno in primo piano e lo spegne e riaccende via PServer (`OwnAccessibilityRebind`).
 - `ShellNotices` (avvisi), `ShellCards` (schede di download e fine sessione), `ParentalLock` (PIN), `GameNativeScan`.
 - Funzioni di estensione di `ShellController`: `ShellFolders`, `ShellPlatforms`, `ShellLibrary`, `ShellArtwork`,
   `ShellAccounts`, `ShellBackup`, `ShellMediaDownloads`, `ShellSupport` (segnalazioni e aggiornamenti).

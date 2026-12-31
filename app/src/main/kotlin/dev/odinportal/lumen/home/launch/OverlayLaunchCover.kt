@@ -65,6 +65,8 @@ class OverlayLaunchCover(
     private val uiSettings: StateFlow<UiSettings>,
     private val privileged: PrivilegedGateway? = null,
     private val connectWaitMillis: Long = CONNECT_WAIT_MS,
+    /** LumenDo: a service still not bound after this long is stuck. */
+    private val bindWaitMillis: Long = if (connectWaitMillis == 0L) 0L else BIND_WAIT_MS,
     /** False while the game will open on another display than the main one, where the overlay is drawn. */
     private val gameOnMainDisplay: () -> Boolean = { true },
     private val swapConfirmBack: () -> Boolean,
@@ -118,6 +120,8 @@ class OverlayLaunchCover(
         val result = gateway.enableOwnAccessibilityService()
         serviceMemory.recordRestore("${System.currentTimeMillis()} $result")
         if (result != AccessibilityEnableResult.Enabled && result != AccessibilityEnableResult.AlreadyOn) {
+            // LumenDo: root can too, with no Shizuku
+            if (restartService()) return ServiceTurnOn.ON
             LumenLog.w(TAG, "loading-screen service not turned on", "$result (backend ${gateway.state.value})")
             val needsPermission = result is AccessibilityEnableResult.Unavailable && result.state == PrivilegedState.PermissionRequired
             return if (needsPermission) ServiceTurnOn.NEEDS_SHIZUKU_PERMISSION else ServiceTurnOn.NO_BACKEND
@@ -126,6 +130,21 @@ class OverlayLaunchCover(
         if (!isTurnedOn()) return ServiceTurnOn.NO_BACKEND
         withTimeoutOrNull(connectWaitMillis) { GameScreenService.connectedState.first { it } }
         return ServiceTurnOn.ON
+    }
+
+    override suspend fun serviceStuck(): Boolean {
+        if (!isTurnedOn() || GameScreenService.isConnected()) return false
+        withTimeoutOrNull(bindWaitMillis) { GameScreenService.connectedState.first { it } }
+        return isTurnedOn() && !GameScreenService.isConnected()
+    }
+
+    override suspend fun restartService(): Boolean {
+        val done = privileged?.rebindOwnAccessibilityService() == true
+        serviceMemory.recordRestore("${System.currentTimeMillis()} rebind $done")
+        LumenLog.w(TAG, "accessibility service switched off and on", "$done")
+        if (!done) return false
+        withTimeoutOrNull(bindWaitMillis) { GameScreenService.connectedState.first { it } }
+        return GameScreenService.isConnected()
     }
 
     override fun show(game: GameView, launch: () -> Boolean, onShowing: () -> Unit) {
@@ -287,6 +306,9 @@ class OverlayLaunchCover(
 
         /** Android binds a service turned back on within a moment; a launch waits no longer than this for it. */
         const val CONNECT_WAIT_MS = 1_500L
+
+        /** At a cold start Android may take seconds to bind a service that is well. */
+        const val BIND_WAIT_MS = 6_000L
 
         /** The cover fades into the game; slower than Selene's melt (no black step in between). */
         private const val REVEAL_MS = 900

@@ -153,6 +153,12 @@ interface LaunchCoverPort {
     /** The player was asked to turn the service back on: not again until Lumen starts again. */
     fun serviceLostAsked() = Unit
 
+    /** LumenDo: the service is on in Android's settings and yet not running, after the moment Android takes to bind it. */
+    suspend fun serviceStuck(): Boolean = false
+
+    /** LumenDo: switches the stuck service off and on again as root; true once it runs. */
+    suspend fun restartService(): Boolean = false
+
     /** A privileged backend may be able to turn the service on ([turnOn] is worth trying). */
     fun mayTurnOnItself(): Boolean = false
 

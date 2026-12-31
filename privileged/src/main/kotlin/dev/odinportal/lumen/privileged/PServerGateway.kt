@@ -5,6 +5,8 @@ import android.os.Build
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -220,6 +222,17 @@ class PServerGateway internal constructor(
     override suspend fun clearShaderCache(packageName: String, titleId: Long): Boolean =
         AppFreezePolicy.mayFreeze(packageName, ownPackage) &&
             ShaderCache.cleared(execRaw(PServerExecCommand.clearShaderCache(packageName, titleId)))
+
+    override suspend fun rebindOwnAccessibilityService(): Boolean {
+        if (!OwnAccessibilityRebind.done(execRaw(PServerExecCommand.ownAccessibilityOff(ownPackage)))) return false
+        // whoever asked may go, but the service is never left off
+        return withContext(NonCancellable) {
+            delay(OwnAccessibilityRebind.OFF_MILLIS)
+            val on = PServerExecCommand.ownAccessibilityOn(ownPackage)
+            val back = OwnAccessibilityRebind.done(execRaw(on)) || OwnAccessibilityRebind.done(execRaw(on))
+            back && OwnAccessibilityRebind.done(execRaw(PServerExecCommand.accessibilitySwitchOn()))
+        }
+    }
 
     override suspend fun lastExit(packageName: String): AppExit? {
         if (!AppFreezePolicy.isValidPackageName(packageName)) return null
