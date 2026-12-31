@@ -24,6 +24,8 @@ internal object SwitchExtras {
 
     private fun kindOf(id: String): Kind {
         val name = nameOf(id)
+        // a native port's file is always a game, also one of a collection's, whose title ID ends in its number (001, 003)
+        if (name.substringAfterLast('.').lowercase() in setOf("nup", "nutshell")) return Kind.GAME
         val titleIds = TITLE_ID.findAll(name).map { it.groupValues[1] }.toList()
         // a game's title ID ends in an even digit and 000; its update's in 800, its DLC's has the next digit up (odd)
         if (titleIds.isNotEmpty()) return if (titleIds.any(::isGame)) Kind.GAME else Kind.EXTRA
@@ -32,6 +34,10 @@ internal object SwitchExtras {
         val folder = id.substringBeforeLast('/', "").substringAfterLast('/')
         return if (MARK.containsMatchIn(name) || EXTRAS_FOLDER.matches(folder)) Kind.MAYBE_EXTRA else Kind.GAME
     }
+
+    /** The game's title ID in [fileName] (not its update's or DLC's), upper case, or null. */
+    fun gameTitleId(fileName: String): String? =
+        TITLE_ID.findAll(fileName).map { it.groupValues[1] }.firstOrNull(::isGame)?.uppercase()
 
     private fun isGame(titleId: String) = titleId.endsWith("000") && titleId[titleId.length - 4].digitToInt(16) % 2 == 0
 

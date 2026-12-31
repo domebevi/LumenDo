@@ -343,7 +343,10 @@ object Emulation {
                 .putExtra(emulator.extra, path)
             // a Peanuts frontend entry (`<name> [<title ID>].nutshell`) is a game already on its Home: its title ID too, which
             // every version reads (seen on the device: a Peanuts build without .nutshell support took the entry for a dump)
-            nutshellTitleId(path)?.let { intent.putExtra("title_id", it) }
+            // LumenDo: and a dump's, when its name has it: Peanuts can't open an encrypted .nsp by its path, but starts the game
+            // it built from it (FrontendLaunch: title_id comes before game)
+            val titleId = nutshellTitleId(path) ?: dumpTitleId(path).takeIf { emulator.packageName == PEANUTS_NATIVE }
+            titleId?.let { intent.putExtra("title_id", it) }
             intent
         }
         is EmulatorLaunch.Saf -> {
@@ -365,6 +368,9 @@ object Emulation {
         if (!path.endsWith(".nutshell", ignoreCase = true)) return null
         return Regex("""\[([0-9A-Fa-f]{16})]""").findAll(path.substringAfterLast('/')).lastOrNull()?.groupValues?.get(1)?.uppercase()
     }
+
+    private fun dumpTitleId(path: String): String? =
+        if (path.endsWith(".nsp", ignoreCase = true)) SwitchExtras.gameTitleId(path.substringAfterLast('/')) else null
 
     const val EXTRA_SYSTEM = "system"
     const val EXTRA_DOCUMENT_ID = "document_id"

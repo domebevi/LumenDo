@@ -88,4 +88,18 @@ class NativeSwitchTest {
         assertEquals("dev.bananative.android/dev.bananative.android.Launch", intent.component!!.flattenToString())
         assertEquals("/storage/emulated/0/ROMs/switch/game.nup", intent.getStringExtra("game"))
     }
+
+    /** LumenDo: Peanuts can't open an encrypted dump by its path; with the title ID it starts the game built from it. */
+    @Test
+    fun aDumpGivenToPeanutsCarriesItsGamesTitleId() {
+        fun titleId(pkg: String, name: String): String? {
+            val app = Emulation.resolveEmulator(switch, { it == pkg }, fileName = name)!!
+            return Emulation.intent(app, Uri.parse("content://x/document/game"), "primary:ROMs/switch/$name", "Game").getStringExtra("title_id")
+        }
+        val peanuts = "dev.nxnative.android.peanuts"
+        assertEquals("01007EF00011E000", titleId(peanuts, "Zelda [01007ef00011e000][v0].nsp"))
+        assertEquals("0100152000022000", titleId(peanuts, "Mario Kart [0100152000022800+0100152000022000].nsp"))
+        assertEquals(null, titleId(peanuts, "Zelda.nsp"))
+        assertEquals(null, titleId("dev.bananative.android", "Zelda [01007EF00011E000].nsp"))
+    }
 }

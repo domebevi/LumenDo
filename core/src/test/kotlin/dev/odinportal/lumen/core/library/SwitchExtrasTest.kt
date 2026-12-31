@@ -29,4 +29,11 @@ class SwitchExtrasTest {
             assertEquals(listOf(alone, "Kirby.nsp"), kept(alone, "Kirby.nsp"))
         }
     }
+
+    /** Peanuts Native makes an entry per game of a collection, with the title ID of that program. */
+    @Test
+    fun aNativePortsFileIsAlwaysAGame() {
+        val files = arrayOf("Kingdom Hearts [0100000000010001].nutshell", "Kingdom Hearts II [0100000000010003].nutshell", "0100000000010001.nup")
+        assertEquals(files.toList(), kept(*files))
+    }
 }
