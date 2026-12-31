@@ -449,6 +449,10 @@ class QuickPanelState(
 
     val volumePercent: Int get() = if (volumeSteps <= 0) 0 else (volumeStep * 100f / volumeSteps).roundToInt()
 
+    /** LumenDo: the controller picked up with A, moved with Up and Down until A puts it down; null when none is. */
+    var movingController: String? by mutableStateOf(null)
+        private set
+
     init {
         val gameFirst = actions.gameMenu()?.first == true
         if (gameFirst) tab = QuickTab.GAME else if (initialFocus != null) tab = tabOf(initialFocus)
@@ -528,10 +532,6 @@ class QuickPanelState(
         rows = rowsOf(tab)
         if (focused !in items()) focused = QuickItem.CONTROLLER_SEAT.takeIf { it in items() } ?: items().firstOrNull() ?: focused
     }
-
-    /** LumenDo: the controller picked up with A, moved with Up and Down until A puts it down; null when none is. */
-    var movingController: String? by mutableStateOf(null)
-        private set
 
     /** The controller picked up goes one place along the order, and the focus with it. */
     private fun moveController(name: String, step: Int) {
