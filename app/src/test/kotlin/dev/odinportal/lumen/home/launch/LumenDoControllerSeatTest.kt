@@ -196,6 +196,20 @@ class LumenDoControllerSeatTest {
         assertEquals("", swap.readText())
     }
 
+    /** With the seat already on the menu read it while it was still being made, and Lumen closed (user, 2026-12-31). */
+    @Test
+    fun theMenuOpensWithTheSeatAlreadyOn() {
+        val lumen = object : QuickLumen {
+            override fun controllerSeat() = true
+            override fun controllerSeatState() = SeatState().arranged(listOf("Pro Controller"))
+        }
+        val actions = FakeQuickActions().apply { menu = GameMenu(emulator = true, first = true) }
+        val state = QuickPanelState(FakeQuickControls(root = true), actions, "Wind Waker", lumen = lumen, clock = { now })
+        assertEquals(QuickTab.GAME, state.tab)
+        assertEquals("Pro Controller", rowLook(state, QuickItem.PLAYER_1).value)
+        assertEquals(null, state.movingController)
+    }
+
     /** The menu: each controller picked up with A and moved, its A and B under it. */
     @Test
     fun theGamePageShowsWhoPlaysAndMovesThem() {
