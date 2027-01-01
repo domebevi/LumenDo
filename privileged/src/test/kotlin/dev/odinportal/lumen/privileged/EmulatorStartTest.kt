@@ -14,7 +14,7 @@ class EmulatorStartTest {
     val temp = TemporaryFolder()
 
     private fun holdsFiles(vararg folders: String): Boolean? {
-        val process = ProcessBuilder("sh", "-c", EmulatorStart.holdsFilesIn(folders.toList())).start()
+        val process = ProcessBuilder("sh", "-c", EmulatorStart.holdsFilesIn(temp.root.path, folders.toList())).start()
         return EmulatorStart.parse(process.inputStream.bufferedReader().readText().also { process.waitFor() })
     }
 
@@ -22,10 +22,10 @@ class EmulatorStartTest {
     fun aFolderHoldsFilesOnlyOnceSomethingIsSavedInIt() {
         val saves = temp.newFolder("saves")
         File(saves, "gba").mkdir()
-        assertEquals("only folders", false, holdsFiles(saves.path))
-        assertEquals("not there", false, holdsFiles(temp.root.path + "/none"))
+        assertEquals("only folders", false, holdsFiles("saves"))
+        assertEquals("not there", false, holdsFiles("none"))
         File(saves, "gba/Zelda.srm").writeText("1")
-        assertEquals(true, holdsFiles(temp.root.path + "/none", saves.path))
+        assertEquals(true, holdsFiles("none", "saves"))
     }
 
     @Test

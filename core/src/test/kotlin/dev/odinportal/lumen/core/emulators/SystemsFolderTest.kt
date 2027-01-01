@@ -176,6 +176,7 @@ class SystemsFolderTest {
         assertEquals(again, made)
         disk[cfg] = "video_smooth = \"true\"\n"
         disk["/storage/emulated/0/RetroArch/system/readme"] = "1"
+        made += "/storage/emulated/0/RetroArch/saves"
         for (unsure in listOf(null, true)) {
             held = unsure
             assertEquals("its saves would stay behind", EmulatorPlan.MoveSaves("RetroArch/saves"), plan(retroArch))
