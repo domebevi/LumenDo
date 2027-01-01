@@ -263,6 +263,7 @@ class AppGraph(private val app: Application) {
                     else -> null
                 }
             },
+            discOf = { game -> dev.odinportal.lumen.core.saves.DiscId.of(app, game) },
         )
     }
     /** The sessions, with the saves sent as a game ends. */

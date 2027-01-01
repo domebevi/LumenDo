@@ -57,7 +57,7 @@ downloads altogether, in Settings > Art and Downloads.
   itself is held by Google Play services, not LumenDo. Disconnect removes both; the saves on your Drive stay.
 - **Saves with RomM or Google Drive** (LumenDo, off until you turn it on for a platform in Settings > Platforms): when a game of that
   platform closes, the files in its saves folder that changed while it ran go to your own RomM server or Google Drive as one zip
-  (`lumendo-saves.zip` on RomM); before it starts, newer ones from the server come back. What a download would replace is
+  (`lumendo-saves.zip` on RomM); before it starts, newer ones from the server come back. Send saves also sends the ones already there, where the game's file name or its disc's own code (read on the device) says whose they are. What a download would replace is
   zipped first into LumenDo's own storage (`save_backups`, the last 10 per game). Which files belong to which game is
   kept on the device (`save-sync.json`).
 - **Platform logos** (LumenDo, Settings > Platforms): a picture you pick, or the logo your RomM server lists for the

@@ -95,8 +95,8 @@ fun ShellController.sendPlatformSaves(system: String) {
     sounds.play(UiSound.CONFIRM)
     showNotice("Sending saves", "", NoticeKind.INFO)
     deps.scope.launch {
-        val sent = deps.saveSync.sendAll(system)
-        showNotice(if (sent == 0) "No saves sent" else "Saves sent", if (sent == 0) "" else "$sent ${if (sent == 1) "game" else "games"}", NoticeKind.DONE)
+        val (title, body, kind) = sentNotice(deps.saveSync.sendAll(system), dev.odinportal.lumen.core.saves.SaveServer.nameOf(deps.saveSync.place.value))
+        showNotice(title, body, kind)
     }
 }
 
@@ -105,8 +105,36 @@ fun ShellController.getPlatformSaves(system: String) {
     sounds.play(UiSound.CONFIRM)
     showNotice("Getting saves", "", NoticeKind.INFO)
     deps.scope.launch {
-        val got = deps.saveSync.getAll(system)
-        showNotice(if (got == 0) "No new saves" else "Saves from ${dev.odinportal.lumen.core.saves.SaveServer.nameOf(deps.saveSync.place.value)}", if (got == 0) "" else "$got ${if (got == 1) "game" else "games"}", NoticeKind.DONE)
+        val (title, body, kind) = gotNotice(deps.saveSync.getAll(system), dev.odinportal.lumen.core.saves.SaveServer.nameOf(deps.saveSync.place.value))
+        showNotice(title, body, kind)
+    }
+}
+
+private fun gamesCount(n: Int) = if (n == 1) "1 game" else "$n games"
+
+/** What Send saves says: the check only when something went, else why nothing did. [place]: RomM or Google Drive. */
+internal fun sentNotice(moved: dev.odinportal.lumen.core.saves.SavesMoved, place: String): Triple<String, String, NoticeKind> {
+    val problem = moved.problem
+    val rest = when {
+        moved.differ > 0 -> "$place has other saves for ${gamesCount(moved.differ)}"
+        moved.unmatched > 0 -> if (moved.games > 0) "For the others, play and save once" else "Play and save once in each game first"
+        moved.absent > 0 -> "${gamesCount(moved.absent)} not on $place"
+        else -> null
+    }
+    return when {
+        problem != null -> Triple(if (moved.games > 0) "Only some saves sent" else "Saves not sent", problem, NoticeKind.ALERT)
+        moved.games > 0 -> Triple("Saves sent", listOfNotNull(gamesCount(moved.games), rest).joinToString(". "), NoticeKind.DONE)
+        else -> Triple("No saves sent", rest ?: "No saves found", NoticeKind.INFO)
+    }
+}
+
+/** What Get saves says, as [sentNotice]. */
+internal fun gotNotice(moved: dev.odinportal.lumen.core.saves.SavesMoved, place: String): Triple<String, String, NoticeKind> {
+    val problem = moved.problem
+    return when {
+        problem != null -> Triple(if (moved.games > 0) "Only some saves fetched" else "Saves not fetched", problem, NoticeKind.ALERT)
+        moved.games > 0 -> Triple("Saves from $place", gamesCount(moved.games), NoticeKind.DONE)
+        else -> Triple("No new saves", "", NoticeKind.INFO)
     }
 }
 

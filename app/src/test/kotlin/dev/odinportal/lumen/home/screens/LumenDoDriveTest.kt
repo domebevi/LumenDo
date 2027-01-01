@@ -1,7 +1,11 @@
 package dev.odinportal.lumen.home.screens
 
 import dev.odinportal.lumen.core.saves.SaveServer
+import dev.odinportal.lumen.core.saves.SavesMoved
 import dev.odinportal.lumen.home.drive.DriveState
+import dev.odinportal.lumen.home.shell.NoticeKind
+import dev.odinportal.lumen.home.shell.gotNotice
+import dev.odinportal.lumen.home.shell.sentNotice
 import dev.odinportal.lumen.home.ui.SettingsItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,5 +65,16 @@ class LumenDoDriveTest {
         assertEquals("Sync saves with Google Drive", (rows.first() as SettingsItem.Toggle).label)
         assertEquals(3, rows.size)
         assertTrue(platformSaveSyncItems(SaveServer.ROMM, on = true, ready = false, toggle = {}, send = {}, get = {}).isEmpty())
+    }
+
+    @Test
+    fun sendSavesSaysWhyNothingWentAndChecksOnlyWhatDid() {
+        // user, 2027-01-01: "No saves sent" came with a check, and the same for an error
+        assertEquals(Triple("No saves sent", "Play and save once in each game first", NoticeKind.INFO), sentNotice(SavesMoved(unmatched = 3), "Google Drive"))
+        assertEquals(Triple("No saves sent", "No saves found", NoticeKind.INFO), sentNotice(SavesMoved(), "Google Drive"))
+        assertEquals(Triple("Saves not sent", "Your Google Drive is full.", NoticeKind.ALERT), sentNotice(SavesMoved(problem = "Your Google Drive is full."), "Google Drive"))
+        assertEquals(Triple("Saves sent", "2 games", NoticeKind.DONE), sentNotice(SavesMoved(games = 2), "Google Drive"))
+        assertEquals(Triple("No new saves", "", NoticeKind.INFO), gotNotice(SavesMoved(), "Google Drive"))
+        assertEquals(Triple("Saves not fetched", "Can't reach Google Drive.", NoticeKind.ALERT), gotNotice(SavesMoved(problem = "Can't reach Google Drive."), "Google Drive"))
     }
 }

@@ -1,7 +1,9 @@
 package dev.odinportal.lumen.core.saves
 
+import dev.odinportal.lumen.core.drive.DriveException
 import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameEntry
+import dev.odinportal.lumen.core.romm.RomMException
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -48,6 +50,13 @@ interface SaveServer {
     }
 }
 
+/**
+ * What Send saves or Get saves did: [games] whose saves went or came, and why others didn't. [unmatched]: files that may be
+ * any game's; [differ]: games with other saves on the server; [absent]: games the server doesn't have; [problem]: what
+ * stopped it, for the player.
+ */
+data class SavesMoved(val games: Int = 0, val unmatched: Int = 0, val differ: Int = 0, val absent: Int = 0, val problem: String? = null)
+
 /** What one sync did. */
 enum class SaveSyncResult { NOTHING, SENT, FETCHED, KEPT_LOCAL, FAILED, OFF }
 
@@ -66,6 +75,8 @@ class SaveSync(
     private val enabled: suspend (String) -> Boolean,
     private val folderFor: suspend (String) -> SavesFolder?,
     private val server: suspend () -> SaveServer?,
+    /** What a game's disc says it is; null when Lumen can't read it. */
+    private val discOf: suspend (GameEntry) -> DiscId? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val lock = Mutex()
@@ -117,20 +128,73 @@ class SaveSync(
         get(game, folder, force = false)
     }
 
-    /** Settings > Platforms > Send saves: every game of [system] with saves here, sent even when the server has them. */
-    suspend fun sendAll(system: String, games: List<GameEntry>): Int {
-        val folder = folderFor(system) ?: return 0
+    /**
+     * Settings > Platforms > Send saves: every game of [system] with saves here, sent even when the server has them. Files
+     * from before the sync count too, where [SaveMatch] is sure whose they are ([games]: every platform's). Other saves the
+     * server already has, never in step with these, are left alone: this may be a new device.
+     */
+    suspend fun sendAll(system: String, games: List<GameEntry>): SavesMoved {
+        val folder = folderFor(system) ?: return SavesMoved(problem = NO_FOLDER)
+        val remote = server() ?: return SavesMoved(problem = NOT_CONNECTED)
         val known = lock.withLock { load() }
-        return games.filter { systemOf(it) == system }.count { game ->
-            val paths = known[game.id]?.paths.orEmpty()
-            paths.isNotEmpty() && guarded { send(game, folder, paths, force = true) } == SaveSyncResult.SENT
+        val files = folder.list()
+        val match = SaveMatch.of(system, games.filter { systemOf(it) != null }, files, discOf)
+        val knownPaths = known.values.flatMap { it.paths }.toSet()
+        var moved = SavesMoved(unmatched = match.left.count { it !in knownPaths })
+        for (game in games.filter { systemOf(it) == system }) {
+            val record = known[game.id]
+            val paths = record?.paths.orEmpty() + match.files[game.id].orEmpty()
+            if (paths.isEmpty()) continue
+            moved = moving(remote, moved) {
+                val key = remote.keyOf(game) ?: return@moving moved.copy(absent = moved.absent + 1)
+                if (record?.steps?.get(remote.place) == null) {
+                    val theirs = remote.latest(key)?.let { it to SaveBundle.unzip(remote.fetch(it)) }
+                    if (theirs != null && theirs.second.isNotEmpty()) {
+                        val mine = readAll(folder, paths)
+                        val hash = SaveBundle.hash(mine)
+                        if (hash != SaveBundle.hash(theirs.second)) return@moving moved.copy(differ = moved.differ + 1)
+                        inStep(game, remote, mine.keys, hash, theirs.first)
+                        return@moving moved.copy(games = moved.games + 1)
+                    }
+                }
+                if (send(game, folder, paths, force = true) == SaveSyncResult.SENT) moved.copy(games = moved.games + 1) else moved
+            }
+            if (moved.problem != null) break
         }
+        return moved
     }
 
     /** Settings > Platforms > Get saves: every game of [system] the server has saves for, fetched when they differ. */
-    suspend fun getAll(system: String, games: List<GameEntry>): Int {
-        val folder = folderFor(system) ?: return 0
-        return games.filter { systemOf(it) == system }.count { game -> guarded { get(game, folder, force = true) } == SaveSyncResult.FETCHED }
+    suspend fun getAll(system: String, games: List<GameEntry>): SavesMoved {
+        val folder = folderFor(system) ?: return SavesMoved(problem = NO_FOLDER)
+        val remote = server() ?: return SavesMoved(problem = NOT_CONNECTED)
+        var moved = SavesMoved()
+        for (game in games.filter { systemOf(it) == system }) {
+            moved = moving(remote, moved) {
+                when (get(game, folder, force = true)) {
+                    SaveSyncResult.FETCHED -> moved.copy(games = moved.games + 1)
+                    SaveSyncResult.FAILED -> moved.copy(problem = "Couldn't write in the saves folder.")
+                    else -> moved
+                }
+            }
+            if (moved.problem != null) break
+        }
+        return moved
+    }
+
+    /** [action]'s tally, or [now] with why the server couldn't be used: the next game would fail the same way. */
+    private suspend fun moving(remote: SaveServer, now: SavesMoved, action: suspend () -> SavesMoved): SavesMoved = try {
+        action()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: DriveException) {
+        now.copy(problem = e.message)
+    } catch (e: RomMException) {
+        now.copy(problem = e.message)
+    } catch (_: IOException) {
+        now.copy(problem = "Can't reach ${SaveServer.nameOf(remote.place)}.")
+    } catch (_: Exception) {
+        now.copy(problem = "Something went wrong with a game's saves.")
     }
 
     /**
@@ -287,5 +351,7 @@ class SaveSync(
 
     companion object {
         const val KEEP_BACKUPS = 10
+        private const val NO_FOLDER = "Saves folder not found."
+        private const val NOT_CONNECTED = "Not connected."
     }
 }

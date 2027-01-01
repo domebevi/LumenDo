@@ -791,9 +791,8 @@ interface SaveSyncPort {
     suspend fun beforeLaunch(game: dev.odinportal.lumen.core.library.GameEntry): dev.odinportal.lumen.core.saves.SaveSyncResult =
         dev.odinportal.lumen.core.saves.SaveSyncResult.OFF
 
-    /** How many games' saves went, or came. */
-    suspend fun sendAll(system: String): Int = 0
-    suspend fun getAll(system: String): Int = 0
+    suspend fun sendAll(system: String) = dev.odinportal.lumen.core.saves.SavesMoved()
+    suspend fun getAll(system: String) = dev.odinportal.lumen.core.saves.SavesMoved()
 }
 
 object NoSaveSync : SaveSyncPort {

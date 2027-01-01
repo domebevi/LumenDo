@@ -138,21 +138,36 @@ class RetroArchSaves(
          * game's Lumen can tell. The longest name that fits is the game's: `Game.Two.srm` is `Game.Two`'s before it is `Game`'s.
          */
         internal fun target(path: String, owners: Map<String, Set<String>>): String? {
+            val (folder, _) = owner(path, owners) ?: return null
+            val parts = path.split('/')
+            return if (parts.size == 2 && folder.equals(parts.first(), ignoreCase = true)) path else "$folder/${parts.last()}"
+        }
+
+        /** The game [path] belongs to: its games folder, and its file's name without the type in lower case. */
+        internal fun owner(path: String, owners: Map<String, Set<String>>): Pair<String, String>? {
             val parts = path.split('/')
             if (parts.size > 2) return null
-            val file = parts.last()
-            var name = file
+            val now = parts.first().takeIf { parts.size == 2 }
+            var name = parts.last()
             while ('.' in name) {
                 name = name.substringBeforeLast('.')
                 val folders = owners[name.lowercase()] ?: continue
-                val now = parts.first().takeIf { parts.size == 2 }
-                if (now != null && folders.any { it.equals(now, ignoreCase = true) }) return path
                 // a game on two platforms: the one its core plays
-                val folder = folders.singleOrNull() ?: folders.filter { now != null && plays(now, it) }.singleOrNull()
-                return folder?.let { "$it/$file" }
+                val folder = folders.firstOrNull { it.equals(now, ignoreCase = true) }
+                    ?: folders.singleOrNull() ?: folders.filter { now != null && plays(now, it) }.singleOrNull()
+                return folder?.let { it to name.lowercase() }
             }
             return null
         }
+
+        /** Whether the folder [name] is a platform's or a core's that isn't [system]'s: its saves are of other games. */
+        internal fun isOthers(name: String, system: String): Boolean {
+            Emulation.systemForFolder(name)?.let { return it.id != system }
+            val played = Emulation.systems.filter { s -> s.emulators.any { it is EmulatorLaunch.RetroArch && coreName(it) == name.lowercase() } }
+            return played.isNotEmpty() && played.none { it.id == system }
+        }
+
+        private fun coreName(launch: EmulatorLaunch.RetroArch) = Emulation.emulatorName(launch.id).substringAfter("· ").lowercase()
 
         /** Whether the core RetroArch calls [core] is one Lumen knows for the platform whose games are in [folder]. */
         private fun plays(core: String, folder: String): Boolean = Emulation.systemForFolder(folder)?.emulators.orEmpty()

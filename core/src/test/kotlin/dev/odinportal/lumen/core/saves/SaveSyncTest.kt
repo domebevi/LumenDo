@@ -34,7 +34,11 @@ class SaveSyncTest {
         var sends = 0
         var clock = 0
         override suspend fun keyOf(game: GameEntry) = "11"
-        override suspend fun latest(key: String) = stored
+        var failure: Exception? = null
+        override suspend fun latest(key: String): RemoteSave? {
+            failure?.let { throw it }
+            return stored
+        }
         override suspend fun send(key: String, bundle: ByteArray): RemoteSave {
             sends++
             bytes = bundle
@@ -217,5 +221,44 @@ class SaveSyncTest {
         assertEquals(mapOf(SaveServer.ROMM to SaveSync.Step(hash, "v1")), sync.record(game.id)!!.steps)
         assertEquals(SaveSyncResult.NOTHING, sync.beforeLaunch(game))
         assertEquals(0, server.sends)
+    }
+
+    private val nes = game.copy(
+        id = "rom:nes:Tetris.nes",
+        launchExtras = mapOf(Emulation.EXTRA_SYSTEM to "nes", Emulation.EXTRA_DOCUMENT_ID to "primary:ROMS/nes/Tetris.nes"),
+    )
+
+    @Test
+    fun sendSavesTakesTheOnesFromBeforeTheSync() = runBlocking {
+        // user, 2027-01-01: "No saves sent" on a sync just turned on
+        folder.files["nes/Tetris.srm"] = byteArrayOf(1) to 1_000L
+        folder.files["nes/Gone.srm"] = byteArrayOf(2) to 1_000L
+        assertEquals(SavesMoved(games = 1, unmatched = 1), sync.sendAll("nes", listOf(nes)))
+        assertEquals(setOf("nes/Tetris.srm"), SaveBundle.unzip(server.bytes!!).keys)
+        assertEquals(setOf("nes/Tetris.srm"), sync.record(nes.id)!!.paths)
+    }
+
+    @Test
+    fun sendSavesLeavesOtherSavesTheServerHas() = runBlocking {
+        folder.files["nes/Tetris.srm"] = byteArrayOf(1) to 1_000L
+        server.bytes = SaveBundle.zip(mapOf("nes/Tetris.srm" to byteArrayOf(9)))
+        server.stored = RemoteSave("1", "v5")
+        assertEquals(SavesMoved(differ = 1), sync.sendAll("nes", listOf(nes)))
+        assertEquals(0, server.sends)
+        // the same ones there already: nothing to send, and in step from now on
+        server.bytes = SaveBundle.zip(mapOf("nes/Tetris.srm" to byteArrayOf(1)))
+        assertEquals(SavesMoved(games = 1), sync.sendAll("nes", listOf(nes)))
+        assertEquals(0, server.sends)
+        assertEquals("v5", sync.record(nes.id)!!.steps[SaveServer.ROMM]!!.version)
+    }
+
+    @Test
+    fun whatStopsSendSavesIsSaid() = runBlocking {
+        folder.files["nes/Tetris.srm"] = byteArrayOf(1) to 1_000L
+        server.failure = dev.odinportal.lumen.core.drive.DriveException("Your Google Drive is full.")
+        assertEquals("Your Google Drive is full.", sync.sendAll("nes", listOf(nes)).problem)
+        assertEquals("Your Google Drive is full.", sync.getAll("nes", listOf(nes)).problem)
+        server.failure = java.net.ConnectException()
+        assertEquals("Can't reach RomM.", sync.sendAll("nes", listOf(nes)).problem)
     }
 }
