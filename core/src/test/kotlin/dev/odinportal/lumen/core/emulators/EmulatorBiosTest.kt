@@ -43,7 +43,7 @@ class EmulatorBiosTest {
         override suspend fun read(paths: List<String>) = paths.map { disk[it] }
         override suspend fun write(files: List<Pair<String, ByteArray>>) = true.also { disk += files }
         override suspend fun copy(files: List<Pair<String, String>>) = true.also {
-            files.forEach { (from, to) -> disk[to] = File(from).readBytes().let { bytes -> bytes.copyOf(minOf(cutAt ?: bytes.size, bytes.size)) } }
+            files.forEach { (from, to) -> disk[to] = (disk[from] ?: File(from).readBytes()).let { bytes -> bytes.copyOf(minOf(cutAt ?: bytes.size, bytes.size)) } }
         }
     }
     private val bios = EmulatorBios(
