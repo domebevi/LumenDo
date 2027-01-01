@@ -47,7 +47,11 @@ class GameBackupTest {
     private inner class Device {
         val db = LumenDatabase.createInMemory(context)
         val files: File = Files.createTempDirectory("device").toFile()
-        val art = File(files, "art")
+        // a console LumenDo has started on before: its art follows today's rules, nothing is set to be fetched again
+        val art = File(files, "art").apply {
+            mkdirs()
+            File(this, ".art-rules").writeText("5")
+        }
         private val library = AndroidLibraryRepository(context, db, scope, sources = emptyList())
         private val metadata = SteamMetadataRepository(
             context, db, library, scope, MutableStateFlow<MediaDownloads?>(null),
