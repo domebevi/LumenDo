@@ -170,6 +170,28 @@ class AppGraph(private val app: Application) {
     private val emulatorEditor by lazy { dev.odinportal.lumen.core.emulators.EmulatorFileEditor(emulatorFiles, privilegedGateway::endLeftover) }
     private val emulatorSettings by lazy { dev.odinportal.lumen.core.emulators.EmulatorSettings(emulatorEditor, ::sdCard) }
 
+    /** LumenDo: what each emulator needs for its games to just work, set before they start (user, 2027-01-01). */
+    private val emulatorEssentials by lazy {
+        val seat = app.getSharedPreferences(dev.odinportal.lumen.home.launch.ControllerSeat.PREFS, android.content.Context.MODE_PRIVATE)
+        dev.odinportal.lumen.core.emulators.EmulatorEssentials(emulatorEditor, ::sdCard) {
+            dev.odinportal.lumen.home.launch.ExternalControllers.pads(
+                seat = dev.odinportal.lumen.home.launch.ControllerSeat.isOn(seat),
+                order = dev.odinportal.lumen.home.launch.ControllerOrder(seat),
+            )
+        }
+    }
+
+    /** LumenDo: RetroArch's saves in a folder per platform, as its games are (user, 2027-01-01). */
+    private val retroArchSaves by lazy {
+        dev.odinportal.lumen.core.emulators.RetroArchSaves(
+            editor = emulatorEditor,
+            endLeftover = privilegedGateway::endLeftover,
+            systems = { uiSettingsRepository.currentAppPreferences().savesTreeUri },
+            folderAt = { dev.odinportal.lumen.core.saves.AndroidSavesFolder(app, it) },
+            games = { (libraryRepository.games.value + libraryRepository.hiddenGames.value).mapNotNull { it.launchExtras[dev.odinportal.lumen.core.library.Emulation.EXTRA_DOCUMENT_ID] } },
+        )
+    }
+
     /** LumenDo: SYSTEMS, a folder per emulator: where each platform's saves are, and what to set in the emulators (user, 2026-12-30). */
     private val systemsFolder by lazy {
         dev.odinportal.lumen.core.emulators.SystemsFolder(
@@ -441,6 +463,9 @@ class AppGraph(private val app: Application) {
             retro = retroAchievements,
             emulatorLogins = emulatorLogins,
             emulatorSettings = emulatorSettings,
+            emulatorEssentials = emulatorEssentials,
+            emulatorInstalls = dev.odinportal.lumen.home.update.AndroidEmulatorInstalls(app, SteamMetadataRepository.userAgent(app), mainScope),
+            retroArchSaves = retroArchSaves,
             systemsFolder = systemsFolder,
             problemReport = dev.odinportal.lumen.home.report.AndroidProblemReportSource(app, crashGuard),
             pcHosts = pcHosts,

@@ -103,6 +103,9 @@ sealed interface Destination {
     /** LumenDo: the settings of the emulator that plays [system], from its platform's page. */
     data class EmulatorSettings(val system: String) : Destination
 
+    /** LumenDo: the recommended emulators, to install and update (Settings > Games). */
+    data object Emulators : Destination
+
     /** LumenDo: where each emulator keeps its data (Settings > Games > Folders). */
     data object EmulatorFolders : Destination
 

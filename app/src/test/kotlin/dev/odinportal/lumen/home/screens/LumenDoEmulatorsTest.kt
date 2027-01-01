@@ -1,0 +1,79 @@
+package dev.odinportal.lumen.home.screens
+
+import dev.odinportal.lumen.core.emulators.EmulatorEdit
+import dev.odinportal.lumen.core.emulators.SavesByPlatform
+import dev.odinportal.lumen.home.ui.SettingsItem
+import dev.odinportal.lumen.home.update.ApkInstaller
+import dev.odinportal.lumen.home.update.CatalogApp
+import dev.odinportal.lumen.home.update.EmulatorCatalog
+import dev.odinportal.lumen.home.update.InstallStep
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** LumenDo (user, 2027-01-01): Settings > Games > Emulators, and which file of a release is installed. */
+@RunWith(RobolectricTestRunner::class)
+class LumenDoEmulatorsTest {
+    private fun app(name: String) = EmulatorCatalog.apps.first { it.name == name }
+
+    private fun github(repo: String, tag: String, vararg files: String) =
+        """{"tag_name":"$tag","assets":[${files.joinToString(",") { """{"name":"$it","browser_download_url":"https://github.com/$repo/releases/download/$tag/$it"}""" }}]}"""
+
+    @Test
+    fun theBuildForThisAndroidIsTaken() {
+        val json = github(
+            "ARMSX2/ARMSX2", "3.0.4", "ARMSX2-3.0.4-a11-armv8.2-sdk30.apk", "ARMSX2-3.0.4-a13-armv8.2-sdk33.apk", "ARMSX2-3.0.4-a15-armv8.2-sdk35.apk",
+            "ARMSX2-3.0.4-legacy-armv8.0-sdk26.apk", "ARMSX2-3.0.4-Linux-arm64.AppImage",
+        )
+        fun file(sdk: Int) = EmulatorCatalog.release(app("ARMSX2"), json, sdk)?.apkUrl?.substringAfterLast('/')
+        assertEquals("ARMSX2-3.0.4-a13-armv8.2-sdk33.apk", file(33))
+        assertEquals("ARMSX2-3.0.4-a13-armv8.2-sdk33.apk", file(34))
+        assertNull(file(25))
+    }
+
+    @Test
+    fun droidDeckIsTheOneUnderItsOwnName() {
+        val files = listOf("SHA256SUMS.txt", "DroidDeck-0.9.2-ludashi.apk", "DroidDeck-0.9.2-pubg.apk", "DroidDeck-0.9.2.apk")
+        val links = files.joinToString(",") { """{"name":"$it","url":"https://gitlab.com/api/v4/projects/1/packages/generic/release-files/0.9.2/$it"}""" }
+        val release = EmulatorCatalog.release(app("DroidDeck"), """[{"tag_name":"0.9.2","assets":{"links":[$links]}}]""", 33)
+        assertEquals("0.9.2" to "DroidDeck-0.9.2.apk", release?.version to release?.apkUrl?.substringAfterLast('/'))
+    }
+
+    @Test
+    fun aFileFromElsewhereOrAnAnswerThatIsNoneIsRefused() {
+        assertNull(EmulatorCatalog.release(app("hakuX"), github("someone/else", "1", "hakuX.apk"), 33))
+        assertNull(EmulatorCatalog.release(app("hakuX"), "<html>", 33))
+        assertTrue(ApkInstaller.isReleaseHost("release-assets.githubusercontent.com"))
+        assertFalse(ApkInstaller.isReleaseHost("github.com.example.org"))
+    }
+
+    @Test
+    fun eachRowSaysWhatIsThereAndHowFarItsDownloadIs() {
+        var pressed: CatalogApp? = null
+        val rows = emulatorItems(
+            mapOf("com.joeyos.dolphinemu" to "2609b"),
+            mapOf("com.armsx2" to InstallStep.Downloading(0.4f)),
+        ) { pressed = it }.associateBy { it.key } .mapValues { it.value as SettingsItem.Action }
+        assertEquals("2609b", rows.getValue("emulators:com.joeyos.dolphinemu").trailingText)
+        assertEquals(0.4f, rows.getValue("emulators:com.armsx2").progress)
+        assertEquals("Install", rows.getValue("emulators:com.rfandango.haku_x").trailingText)
+        assertEquals("Get it", rows.getValue("emulators:org.ppsspp.ppsspp").trailingText)
+        rows.getValue("emulators:com.armsx2").onActivate!!()
+        assertEquals("ARMSX2", pressed?.name)
+    }
+
+    @Test
+    fun retroArchsSavesAreSetOnceFromHere() {
+        assertNull(savesByPlatformItem(SavesByPlatform.Failed(EmulatorEdit.NOT_SET_UP)) {})
+        var asked = false
+        (savesByPlatformItem(SavesByPlatform.Off) { asked = true } as SettingsItem.Action).onActivate!!()
+        assertTrue(asked)
+        assertNull((savesByPlatformItem(SavesByPlatform.On) {} as SettingsItem.Action).onActivate)
+        assertEquals("5 files copied, 1 left where they were" to true, savesByPlatformNotice(SavesByPlatform.Set(5, 1)))
+        assertEquals("Close it, then try again." to false, savesByPlatformNotice(SavesByPlatform.Failed(EmulatorEdit.OPEN)))
+    }
+}

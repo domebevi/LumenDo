@@ -2,6 +2,9 @@ package dev.odinportal.lumen.home.launch
 
 import android.content.SharedPreferences
 import android.view.InputDevice
+import android.view.KeyEvent
+import dev.odinportal.lumen.core.emulators.PadDevice
+import dev.odinportal.lumen.core.emulators.Pads
 
 /**
  * LumenDo: the order the player gives external controllers, as Steam's (user, 2026-12-30), and which have A and B swapped.
@@ -86,19 +89,49 @@ object ExternalControllers {
     internal data class Pad(val name: String, val vendor: Int, val product: Int)
 
     fun names(): List<String> = external(
-        InputDevice.getDeviceIds().toList().mapNotNull(InputDevice::getDevice)
-            .filter { !it.isVirtual && it.supportsSource(InputDevice.SOURCE_GAMEPAD) && it.supportsSource(InputDevice.SOURCE_JOYSTICK) }
+        gamepads()
             .map { Pad(it.name, it.vendorId, it.productId) },
     )
 
     /** [pads] without the built-in controls (AYN's ids, which its firmware gives external ones too) and the seat's own. */
     internal fun external(pads: List<Pad>): List<String> {
         val others = pads.filterNot { it.name.startsWith(SEAT_NAME) }
-        val builtIn = others.firstOrNull { it.vendor == AYN && it.product == AYN_XBOX }
-            ?: others.firstOrNull { it.vendor == AYN && it.name.contains("Odin", ignoreCase = true) }
-            ?: others.firstOrNull { it.vendor == AYN }
+        val builtIn = builtInOf(others)
         return others.filterNot { it === builtIn }.map { it.name }
     }
 
-    private const val SEAT_NAME = "LumenDo Player "
+    private fun builtInOf(pads: List<Pad>): Pad? =
+        pads.firstOrNull { it.vendor == AYN && it.product == AYN_XBOX }
+            ?: pads.firstOrNull { it.vendor == AYN && it.name.contains("Odin", ignoreCase = true) }
+            ?: pads.firstOrNull { it.vendor == AYN }
+
+    /**
+     * LumenDo: the controllers as an emulator is about to see them; [seat]: whether external ones play as Players 1 to 4, in
+     * [order]. Null when the built-in ones can't be told.
+     */
+    fun pads(seat: Boolean, order: ControllerOrder): Pads? {
+        // the ones the seat made for the game before go with it
+        val found = gamepads().filterNot { it.name.startsWith(SEAT_NAME) }
+        val about = found.map { Pad(it.name, it.vendorId, it.productId) }
+        val builtIn = found.getOrNull(about.indexOfFirst { it === builtInOf(about) })?.let(::deviceOf) ?: return null
+        val connected = found.map(::deviceOf)
+        val players = if (!seat) emptyList() else external(about).indices.mapNotNull { ControllerOrder.playerAt(it, order.builtInAlone) }.filter { it > 1 }
+        return Pads(builtIn, connected, Pads.made(players, builtIn, connected))
+    }
+
+    private fun gamepads(): List<InputDevice> = InputDevice.getDeviceIds().toList().mapNotNull(InputDevice::getDevice)
+        .filter { !it.isVirtual && it.supportsSource(InputDevice.SOURCE_GAMEPAD) && it.supportsSource(InputDevice.SOURCE_JOYSTICK) }
+
+    private fun deviceOf(device: InputDevice): PadDevice {
+        val dpad = intArrayOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
+        val has = device.hasKeys(*dpad)
+        return PadDevice(
+            name = device.name,
+            number = device.controllerNumber,
+            buttons = dpad.filterIndexed { i, _ -> has[i] }.toSet(),
+            axes = device.motionRanges.filter { it.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK }.associate { it.axis to it.min..it.max },
+        )
+    }
+
+    private const val SEAT_NAME = Pads.PLAYER_NAME
 }

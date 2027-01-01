@@ -74,7 +74,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Pictures", emptyList(), prefix = SettingsKeys.PICTURES),
     ),
     SettingsGroup.GAMES to listOf(
-        SettingsSection("Library", listOf(SettingsGroup.PLATFORMS.pageKey, SettingsGroup.FOLDERS.pageKey)),
+        SettingsSection("Library", listOf(SettingsGroup.PLATFORMS.pageKey, EmulatorsKeys.OPEN, SettingsGroup.FOLDERS.pageKey)),
         SettingsSection("Home", listOf(SettingsKeys.TAB_ORDER, SettingsKeys.COLLECTIONS, SettingsKeys.COLLECTION_ORDER, SettingsKeys.HIDDEN_GAMES)),
         SettingsSection("Launching", listOf("launch_cover")),
     ),

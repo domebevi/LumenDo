@@ -1,0 +1,161 @@
+package dev.odinportal.lumen.core.emulators
+
+import android.net.Uri
+import dev.odinportal.lumen.core.library.Emulation
+import dev.odinportal.lumen.core.library.EmulatorLaunch
+import dev.odinportal.lumen.core.retro.ConfigText
+import dev.odinportal.lumen.core.retro.EmulatorProfile
+import dev.odinportal.lumen.core.saves.SaveBundle
+import dev.odinportal.lumen.core.saves.SavesFolder
+import dev.odinportal.lumen.privileged.LeftoverEnd
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+
+/** How RetroArch's saves are kept, and what setting them by platform came to. */
+sealed interface SavesByPlatform {
+    data object On : SavesByPlatform
+
+    /** By core, as RetroArch does on its own, or all together. */
+    data object Off : SavesByPlatform
+
+    /** Its saves or save states aren't in SYSTEMS, where Lumen can copy them. */
+    data object NotInSystems : SavesByPlatform
+
+    /** Just set, with [copied] files (the old ones stay); [left]: how many were no game's that Lumen could tell. */
+    data class Set(val copied: Int, val left: Int) : SavesByPlatform
+
+    data class Failed(val edit: EmulatorEdit) : SavesByPlatform
+}
+
+/**
+ * LumenDo (user, 2027-01-01): RetroArch's saves and save states in a folder per platform, named as the games' own
+ * (`saves/snes/Game.srm`), not per core (`saves/Snes9x/Game.srm`): another core then finds the same save. RetroArch never
+ * moves old ones, so they are copied first and only then is it set; nothing is deleted or written over.
+ */
+class RetroArchSaves(
+    private val editor: EmulatorFileEditor,
+    private val endLeftover: suspend (String) -> LeftoverEnd,
+    /** The SYSTEMS folder, as a location. */
+    private val systems: suspend () -> String?,
+    private val folderAt: (Uri) -> SavesFolder,
+    /** The games' document ids (`primary:ROMS/snes/Game.sfc`). */
+    private val games: suspend () -> List<String>,
+) {
+    suspend fun state(packageName: String): SavesByPlatform {
+        val cfg = read(packageName) ?: return SavesByPlatform.Failed(EmulatorEdit.NOT_SET_UP)
+        return when {
+            isSet(cfg) -> SavesByPlatform.On
+            folders(cfg) == null -> SavesByPlatform.NotInSystems
+            else -> SavesByPlatform.Off
+        }
+    }
+
+    suspend fun set(packageName: String): SavesByPlatform = withContext(NonCancellable) {
+        val cfg = read(packageName) ?: return@withContext SavesByPlatform.Failed(EmulatorEdit.NOT_SET_UP)
+        if (isSet(cfg)) return@withContext SavesByPlatform.On
+        val folders = folders(cfg) ?: return@withContext SavesByPlatform.NotInSystems
+        // a game being played would go on saving in the old place
+        when (endLeftover(packageName)) {
+            LeftoverEnd.ENDED -> Unit
+            LeftoverEnd.OPEN -> return@withContext SavesByPlatform.Failed(EmulatorEdit.OPEN)
+            LeftoverEnd.UNKNOWN -> return@withContext SavesByPlatform.Failed(EmulatorEdit.FAILED)
+        }
+        val owners = owners(games())
+        var copied = 0
+        var left = 0
+        for (folder in folders) {
+            val done = copy(folder, owners) ?: return@withContext SavesByPlatform.Failed(EmulatorEdit.FAILED)
+            copied += done.copied
+            left += done.left
+        }
+        val path = path(packageName)
+        val edit = editor.edit(packageName, listOf(path)) { texts -> mapOf(path to ConfigText.set(texts[path].orEmpty(), null, WANTED, quoted = true)) }
+        if (edit == EmulatorEdit.DONE) SavesByPlatform.Set(copied, left) else SavesByPlatform.Failed(edit)
+    }
+
+    /** Copies each game's files to its platform's folder; null when one couldn't be. */
+    private suspend fun copy(folder: SavesFolder, owners: Map<String, Set<String>>): SavesByPlatform.Set? {
+        val files = folder.list()
+        val there = files.map { it.path.lowercase() }.toMutableSet()
+        var copied = 0
+        var left = 0
+        // where two cores have a save of the same game, the last one played goes
+        for (file in files.sortedByDescending { it.modifiedMillis }) {
+            val target = target(file.path, owners)
+            if (target == null) {
+                left++
+                continue
+            }
+            // in its place already
+            if (!there.add(target.lowercase())) continue
+            val bytes = folder.read(file.path) ?: return null
+            // one at the limit may be only the start of a longer file
+            if (bytes.size >= SaveBundle.MAX_BYTES) {
+                left++
+                continue
+            }
+            if (!folder.write(target, bytes) || folder.read(target)?.contentEquals(bytes) != true) return null
+            copied++
+        }
+        return SavesByPlatform.Set(copied, left)
+    }
+
+    private suspend fun folders(cfg: String): List<SavesFolder>? {
+        val tree = systems()?.let(Uri::parse) ?: return null
+        if (STATES_BESIDE_GAMES.any { ConfigText.isOn(ConfigText.get(cfg, null, it)) }) return null
+        val saves = RetroArchOptions.savesIn(cfg) ?: return null
+        val states = RetroArchOptions.folderIn(cfg, "savestate_directory") ?: "${EmulatorProfile.INTERNAL}/RetroArch/states"
+        val found = listOf(saves, states).distinct().map { path -> EmulatorSettings.folderInside(tree, path) ?: return null }
+        return found.map(folderAt)
+    }
+
+    private suspend fun read(packageName: String): String? = editor.read(listOf(path(packageName)))?.single()?.let(::utf8)
+
+    private fun path(packageName: String) = "${EmulatorProfile.appFolder(packageName)}/retroarch.cfg"
+
+    companion object {
+        private val WANTED = mapOf(
+            "sort_savefiles_by_content_enable" to "true",
+            "sort_savefiles_enable" to "false",
+            "sort_savestates_by_content_enable" to "true",
+            "sort_savestates_enable" to "false",
+        )
+        private val STATES_BESIDE_GAMES = listOf("savefiles_in_content_dir", "savestates_in_content_dir")
+
+        private fun isSet(cfg: String) = WANTED.all { (key, value) -> ConfigText.get(cfg, null, key) == value }
+
+        /** Each game's name without its type, in lower case, to the folders it is in, RetroArch's names for its saves'. */
+        internal fun owners(documentIds: List<String>): Map<String, Set<String>> = documentIds
+            .mapNotNull { id ->
+                val parts = id.substringAfter(':').split('/')
+                if (parts.size < 2) null else parts.last().substringBeforeLast('.').lowercase() to parts[parts.size - 2]
+            }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { it.value.toSet() }
+
+        /**
+         * Where [path] (`Snes9x/Game.srm`, `Game.state1`) goes; itself when it is in its place, null for a file that is no
+         * game's Lumen can tell. The longest name that fits is the game's: `Game.Two.srm` is `Game.Two`'s before it is `Game`'s.
+         */
+        internal fun target(path: String, owners: Map<String, Set<String>>): String? {
+            val parts = path.split('/')
+            if (parts.size > 2) return null
+            val file = parts.last()
+            var name = file
+            while ('.' in name) {
+                name = name.substringBeforeLast('.')
+                val folders = owners[name.lowercase()] ?: continue
+                val now = parts.first().takeIf { parts.size == 2 }
+                if (now != null && folders.any { it.equals(now, ignoreCase = true) }) return path
+                // a game on two platforms: the one its core plays
+                val folder = folders.singleOrNull() ?: folders.filter { now != null && plays(now, it) }.singleOrNull()
+                return folder?.let { "$it/$file" }
+            }
+            return null
+        }
+
+        /** Whether the core RetroArch calls [core] is one Lumen knows for the platform whose games are in [folder]. */
+        private fun plays(core: String, folder: String): Boolean = Emulation.systemForFolder(folder)?.emulators.orEmpty()
+            .any { it is EmulatorLaunch.RetroArch && Emulation.emulatorName(it.id).substringAfter("· ").equals(core, ignoreCase = true) }
+    }
+}

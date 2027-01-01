@@ -1,0 +1,204 @@
+package dev.odinportal.lumen.core.emulators
+
+import android.view.MotionEvent
+import dev.odinportal.lumen.core.retro.ConfigText
+import dev.odinportal.lumen.core.retro.EmulatorFiles
+import dev.odinportal.lumen.core.saves.SaveBundle
+import dev.odinportal.lumen.core.saves.SavesFolder
+import dev.odinportal.lumen.privileged.LeftoverEnd
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** LumenDo (user, 2027-01-01): what emulators are given before their games start, and RetroArch's saves by platform. */
+@RunWith(RobolectricTestRunner::class)
+class EmulatorEssentialsTest {
+    private val disk = mutableMapOf<String, String>()
+    private var leftover = LeftoverEnd.ENDED
+    private var writes = 0
+    private val files = object : EmulatorFiles {
+        override suspend fun read(paths: List<String>) = paths.map { disk[it]?.toByteArray() }
+        override suspend fun copy(files: List<Pair<String, String>>) = true.also { files.forEach { (from, to) -> disk[from]?.let { disk[to] = it } } }
+        override suspend fun write(files: List<Pair<String, ByteArray>>) = true.also { files.forEach { (path, bytes) -> disk[path] = String(bytes); writes++ } }
+    }
+    private val editor = EmulatorFileEditor(files) { leftover }
+    private val axes = mapOf(
+        MotionEvent.AXIS_X to -1f..1f, MotionEvent.AXIS_Y to -1f..1f, MotionEvent.AXIS_Z to -1f..1f, MotionEvent.AXIS_RZ to -1f..1f,
+        MotionEvent.AXIS_GAS to 0f..1f, MotionEvent.AXIS_BRAKE to 0f..1f, MotionEvent.AXIS_HAT_X to -1f..1f, MotionEvent.AXIS_HAT_Y to -1f..1f,
+    )
+    private val odin = PadDevice("Odin Controller", 1, emptySet(), axes)
+    private val pro = PadDevice("Pro Controller", 2, emptySet(), axes)
+    private var pads: Pads? = Pads(odin, listOf(odin))
+    private val data = "/storage/emulated/0/Android/data"
+
+    private fun launch(app: String) = runBlocking { EmulatorEssentials(editor, { null }) { pads }.beforeLaunch(app) }
+
+    private val dolphin = "$data/com.joeyos.dolphinemu/files/Config"
+    private fun pad(key: String, section: String = "GCPad1") = ConfigText.get(disk.getValue("$dolphin/GCPadNew.ini"), section, key)
+
+    @Test
+    fun dolphinGetsVulkanAndTheBuiltInControls() {
+        assertEquals("never opened", EmulatorEdit.NOT_SET_UP, launch("com.joeyos.dolphinemu"))
+        assertTrue(disk.isEmpty())
+        disk["$dolphin/Dolphin.ini"] = "[Core]\nCPUThread = True\nGFXBackend = OGL\n"
+        assertEquals(EmulatorEdit.DONE, launch("com.joeyos.dolphinemu"))
+        assertEquals("[Core]\nCPUThread = True\nGFXBackend = Vulkan\n", disk["$dolphin/Dolphin.ini"])
+        assertEquals("Android/1/Odin Controller", pad("Device"))
+        assertEquals("by place, as on GameCube's", "`Button X`" to "`Button B`", pad("Buttons/B") to pad("Buttons/X"))
+        assertEquals("`Axis 1-`" to "`Axis 14-`", pad("Main Stick/Up") to pad("C-Stick/Up"))
+        assertEquals("`Axis 23+`" to "`Axis 16-`", pad("Triggers/L-Analog") to pad("D-Pad/Up"))
+        val wii = disk.getValue("$dolphin/WiimoteNew.ini")
+        assertEquals("Nunchuk" to "`Axis 22+`", ConfigText.get(wii, "Wiimote1", "Extension") to ConfigText.get(wii, "Wiimote1", "Buttons/B"))
+        writes = 0
+        assertEquals(EmulatorEdit.DONE, launch("com.joeyos.dolphinemu"))
+        assertEquals("nothing left to write", 0, writes)
+    }
+
+    @Test
+    fun triggersOnZAndRzLeaveTheRightStickOnRxAndRy() {
+        val other = axes - MotionEvent.AXIS_GAS - MotionEvent.AXIS_BRAKE +
+            mapOf(MotionEvent.AXIS_Z to 0f..1f, MotionEvent.AXIS_RZ to 0f..1f, MotionEvent.AXIS_RX to -1f..1f, MotionEvent.AXIS_RY to -1f..1f)
+        pads = odin.copy(axes = other).let { Pads(it, listOf(it)) }
+        disk["$dolphin/Dolphin.ini"] = "[Core]\n"
+        launch("com.joeyos.dolphinemu")
+        assertEquals("`Axis 13-`" to "`Button L2`", pad("C-Stick/Up") to pad("Triggers/L"))
+    }
+
+    @Test
+    fun thePlayersOwnMappingStaysAndOnlyItsNumberFollows() {
+        disk["$dolphin/Dolphin.ini"] = "[Core]\nGFXBackend = Vulkan\n"
+        disk["$dolphin/GCPadNew.ini"] = "[GCPad1]\nDevice = Android/1/Odin Controller\nButtons/A = `Button Y`\n"
+        pads = odin.copy(number = 3).let { Pads(it, listOf(it)) }
+        launch("com.joeyos.dolphinemu")
+        assertEquals("[GCPad1]\nDevice = Android/3/Odin Controller\nButtons/A = `Button Y`\n", disk["$dolphin/GCPadNew.ini"])
+        // mapped to one that isn't connected: nothing would answer
+        disk["$dolphin/GCPadNew.ini"] = "[GCPad1]\nDevice = Android/1/Pro Controller\nButtons/A = `Button Y`\nOptions/Always Connected = True\n"
+        launch("com.joeyos.dolphinemu")
+        assertEquals("Android/3/Odin Controller" to "`Button A`", pad("Device") to pad("Buttons/A"))
+        assertEquals("what Lumen doesn't set stays", "True", pad("Options/Always Connected"))
+        disk["$dolphin/GCPadNew.ini"] = "[GCPad1]\nDevice = Android/2/Pro Controller\nButtons/A = `Button Y`\n"
+        pads = Pads(odin, listOf(odin, pro))
+        launch("com.joeyos.dolphinemu")
+        assertEquals("connected, it is the player's choice", "Android/2/Pro Controller", pad("Device"))
+    }
+
+    @Test
+    fun lumensPlayersHaveAPortEachAndTheNumberAndroidWillGiveThem() {
+        val connected = listOf(odin, pro, pro.copy(number = 4))
+        pads = Pads(odin, connected, Pads.made(listOf(3, 2), odin, connected))
+        disk["$dolphin/Dolphin.ini"] = "[Core]\nSIDevice1 = 0\nSIDevice2 = 12\n"
+        launch("com.joeyos.dolphinemu")
+        assertEquals("Android/3/LumenDo Player 2", pad("Device", "GCPad2"))
+        assertEquals("Android/5/LumenDo Player 3", pad("Device", "GCPad3"))
+        assertEquals("`Button A`", pad("Buttons/A", "GCPad3"))
+        val ini = disk.getValue("$dolphin/Dolphin.ini")
+        assertEquals("an adapter stays", "6" to "12", ConfigText.get(ini, "Core", "SIDevice1") to ConfigText.get(ini, "Core", "SIDevice2"))
+    }
+
+    @Test
+    fun anOpenEmulatorOrUnknownControllersChangeNothing() {
+        disk["$dolphin/Dolphin.ini"] = "[Core]\nGFXBackend = Vulkan\n"
+        pads = null
+        assertEquals(EmulatorEdit.DONE, launch("com.joeyos.dolphinemu"))
+        assertNull(disk["$dolphin/GCPadNew.ini"])
+        pads = Pads(odin, listOf(odin))
+        leftover = LeftoverEnd.OPEN
+        assertEquals(EmulatorEdit.OPEN, launch("com.joeyos.dolphinemu"))
+        assertNull(disk["$dolphin/GCPadNew.ini"])
+    }
+
+    @Test
+    fun retroArchGetsVulkanAndAMemoryCardPerDreamcastGame() {
+        val app = "$data/com.retroarch.aarch64/files"
+        disk["$app/retroarch.cfg"] = "video_driver = \"gl\"\nrgui_config_directory = \"/storage/1234-ABCD/SYSTEMS/RetroArch/config\"\n"
+        assertEquals(EmulatorEdit.DONE, launch("com.retroarch.aarch64"))
+        assertEquals("vulkan", ConfigText.get(disk.getValue("$app/retroarch.cfg"), null, "video_driver"))
+        val options = "/storage/1234-ABCD/SYSTEMS/RetroArch/config/Flycast/Flycast.opt"
+        assertNull("its folder may not be there yet", disk[options])
+        assertEquals("before the core has options of its own", "All VMUs", ConfigText.get(disk.getValue("$app/retroarch-core-options.cfg"), null, "reicast_per_content_vmus"))
+        disk[options] = "reicast_internal_resolution = \"640x480\"\nreicast_per_content_vmus = \"disabled\"\n"
+        launch("com.retroarch.aarch64")
+        assertEquals("reicast_internal_resolution = \"640x480\"\nreicast_per_content_vmus = \"All VMUs\"\n", disk[options])
+    }
+
+    @Test
+    fun ppssppAndArmsx2GetVulkanButSoftwareStays() {
+        disk["/storage/emulated/0/PSP/SYSTEM/ppsspp.ini"] = "[Graphics]\nGraphicsBackend = 0 (OPENGL)\n"
+        assertEquals(EmulatorEdit.DONE, launch("org.ppsspp.ppsspp"))
+        assertEquals("[Graphics]\nGraphicsBackend = 3 (VULKAN)\n", disk["/storage/emulated/0/PSP/SYSTEM/ppsspp.ini"])
+        val path = "/data/user/0/com.armsx2/shared_prefs/ARMSX2.xml"
+        fun xml(renderer: String) = "<map>\n    <string name=\"config.global\">{&quot;renderer&quot;:&quot;$renderer&quot;}</string>\n</map>"
+        disk[path] = xml("opengl")
+        launch("com.armsx2")
+        assertEquals(xml("vulkan"), disk[path])
+        disk[path] = xml("software")
+        launch("com.armsx2")
+        assertEquals(xml("software"), disk[path])
+    }
+
+    private class Folder(val files: MutableMap<String, Pair<String, Long>>) : SavesFolder {
+        var full = false
+        override suspend fun list() = files.map { (path, file) -> SaveBundle.SaveFile(path, file.second) }
+        override suspend fun read(path: String) = files[path]?.first?.toByteArray()
+        override suspend fun write(path: String, bytes: ByteArray): Boolean {
+            if (full) return false
+            files[path] = String(bytes) to 99L
+            return true
+        }
+    }
+
+    private val cfg = "$data/com.retroarch.aarch64/files/retroarch.cfg"
+    private val saves = Folder(
+        mutableMapOf(
+            "Snes9x/Zelda.srm" to ("new" to 20L), "bsnes/Zelda.srm" to ("old" to 10L), "Gambatte/Tetris.srm" to ("gb" to 1L),
+            "FCEUmm/Tetris.srm" to ("nes" to 2L), "Flycast/Sonic.A1.bin" to ("vmu" to 1L), "Snes9x/Gone.srm" to ("x" to 1L),
+        ),
+    )
+    private val states = Folder(mutableMapOf("Snes9x/Zelda.state.auto" to ("state" to 1L)))
+
+    private fun retroArchSaves(systems: String = "content://com.android.externalstorage.documents/tree/1234-ABCD%3ASYSTEMS") = RetroArchSaves(
+        editor, { leftover }, { systems },
+        { if (it.toString().endsWith("states")) states else saves },
+        { listOf("snes/Zelda.sfc", "gb/Tetris.gb", "nes/Tetris.nes", "dreamcast/Sonic.chd").map { "1234-ABCD:ROMS/$it" } },
+    )
+
+    private fun set(from: RetroArchSaves = retroArchSaves()) = runBlocking { from.set("com.retroarch.aarch64") }
+
+    private fun writeCfg() {
+        val home = "/storage/1234-ABCD/SYSTEMS/RetroArch"
+        disk[cfg] = "savefile_directory = \"$home/saves\"\nsavestate_directory = \"$home/states\"\nsort_savefiles_enable = \"true\"\n"
+    }
+
+    @Test
+    fun savesAreCopiedToTheirPlatformsFolderBeforeRetroArchLooksThere() {
+        writeCfg()
+        val before = saves.files.toMap()
+        assertEquals(SavesByPlatform.Set(copied = 5, left = 1), set())
+        assertEquals("the last one played", "new", saves.files["snes/Zelda.srm"]?.first)
+        assertEquals("gb" to "nes", saves.files["gb/Tetris.srm"]?.first to saves.files["nes/Tetris.srm"]?.first)
+        assertEquals("vmu", saves.files["dreamcast/Sonic.A1.bin"]?.first)
+        assertEquals("state", states.files["snes/Zelda.state.auto"]?.first)
+        assertTrue("the old ones stay", before.all { (path, file) -> saves.files[path] == file })
+        val text = disk.getValue(cfg)
+        assertEquals("true" to "false", ConfigText.get(text, null, "sort_savefiles_by_content_enable") to ConfigText.get(text, null, "sort_savefiles_enable"))
+        assertEquals(SavesByPlatform.On, set())
+    }
+
+    @Test
+    fun withASaveThatCantBeCopiedNothingIsSet() {
+        writeCfg()
+        val text = disk.getValue(cfg)
+        states.full = true
+        assertEquals(SavesByPlatform.Failed(EmulatorEdit.FAILED), set())
+        leftover = LeftoverEnd.OPEN
+        assertEquals(SavesByPlatform.Failed(EmulatorEdit.OPEN), set())
+        assertEquals(SavesByPlatform.NotInSystems, set(retroArchSaves("content://com.android.externalstorage.documents/tree/primary%3ASYSTEMS")))
+        assertEquals(text, disk[cfg])
+        assertFalse("another platform's", RetroArchSaves.target("PSP/SAVEDATA/x/DATA.BIN", emptyMap()) != null)
+    }
+}

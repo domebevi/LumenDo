@@ -104,6 +104,12 @@ class ShellDependencies(
     val emulatorLogins: dev.odinportal.lumen.core.retro.EmulatorLogins = dev.odinportal.lumen.core.retro.NoEmulatorLogins,
     /** LumenDo: the emulators' own settings (resolution, shape, saves folder); null in tests. */
     val emulatorSettings: dev.odinportal.lumen.core.emulators.EmulatorSettings? = null,
+    /** LumenDo: what an emulator needs before its games start (Vulkan, controllers); null in tests. */
+    val emulatorEssentials: dev.odinportal.lumen.core.emulators.EmulatorEssentials? = null,
+    /** LumenDo: the recommended emulators downloaded and installed; null in tests. */
+    val emulatorInstalls: dev.odinportal.lumen.home.update.EmulatorInstalls? = null,
+    /** LumenDo: RetroArch's saves in a folder per platform; null in tests. */
+    val retroArchSaves: dev.odinportal.lumen.core.emulators.RetroArchSaves? = null,
     /** LumenDo: what the SYSTEMS folder holds for each emulator; null in tests. */
     val systemsFolder: dev.odinportal.lumen.core.emulators.SystemsFolder? = null,
     /** Settings > Report a problem's build, device and log details. */

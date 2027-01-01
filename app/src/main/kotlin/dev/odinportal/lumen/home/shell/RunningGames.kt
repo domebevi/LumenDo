@@ -21,6 +21,7 @@ import dev.odinportal.lumen.home.ui.LumenIcon
 import dev.odinportal.lumen.home.ui.label
 import dev.odinportal.lumen.privileged.AppExit
 import dev.odinportal.lumen.privileged.PackageRunState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
@@ -346,11 +347,24 @@ class RunningGames(private val shell: ShellController) {
 
     /** Starts [game] behind the loading screen; [resume] uses the intent that brings back the game's task if it has one. */
     private fun play(game: GameEntry, resume: Boolean) {
-        // LumenDo: an emulator that still waits for the RetroAchievements login gets it before it starts (user, 2026-12-29)
-        if (!resume && deps.emulatorLogins.waits(game.packageName)) {
-            if (sendingLogin?.isActive == true) return
-            sendingLogin = deps.scope.launch {
-                deps.emulatorLogins.beforeLaunch(game.packageName)
+        // LumenDo: before its game starts, an emulator gets the RetroAchievements login it waits for (user, 2026-12-29) and
+        // what its games need to just work (user, 2027-01-01)
+        val login = deps.emulatorLogins.waits(game.packageName)
+        val essentials = deps.emulatorEssentials?.takeIf { it.supports(game.packageName) }
+        if (!resume && (login || essentials != null)) {
+            if (preparing?.isActive == true) return
+            preparing = deps.scope.launch {
+                if (login) deps.emulatorLogins.beforeLaunch(game.packageName)
+                if (essentials != null) {
+                    try {
+                        essentials.beforeLaunch(game.packageName)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (e: Exception) {
+                        // the game starts all the same, with the emulator as it was
+                        dev.odinportal.lumen.core.diagnostics.LumenLog.w("LumenEmulators", "Couldn't set ${game.packageName}", e.message)
+                    }
+                }
                 playFresh(game, resume = false)
             }
             return
@@ -358,8 +372,8 @@ class RunningGames(private val shell: ShellController) {
         playFresh(game, resume)
     }
 
-    /** LumenDo: the login being sent to an emulator before its game; a second Play meanwhile does nothing. */
-    private var sendingLogin: Job? = null
+    /** LumenDo: an emulator being set before its game; a second Play meanwhile does nothing. */
+    private var preparing: Job? = null
 
     private fun playFresh(game: GameEntry, resume: Boolean) {
         if (!dev.odinportal.lumen.core.library.Emulation.needsFreshProcess(game.packageName)) {

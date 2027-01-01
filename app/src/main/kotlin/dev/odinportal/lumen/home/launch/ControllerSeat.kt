@@ -200,6 +200,8 @@ class ControllerSeat(
         const val PREFS = "controller_seat"
         internal const val KEY = "enabled"
 
+        fun isOn(prefs: SharedPreferences): Boolean = prefs.getBoolean(KEY, false)
+
         /** The program looks for a move four times a second. */
         private const val MOVE_MS = 700L
     }

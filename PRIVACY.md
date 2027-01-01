@@ -26,6 +26,7 @@ downloads altogether, in Settings > Art and Downloads.
 | ROM achievements (only if you sign in) | RetroAchievements (`retroachievements.org`, badges from `media.retroachievements.org`) | Your RetroAchievements username and Web API key, and the RetroAchievements ids of the games you open. Your ROM files never leave the device: Lumen hashes them on the device |
 | RetroAchievements login for your emulators (LumenDo, only if you type your password in Settings > Connections > RetroAchievements) | RetroAchievements (`retroachievements.org`) | Your username and password, once, in exchange for the token emulators sign in with. The password is not kept |
 | Your saves (LumenDo, only with Google Drive connected and chosen in Settings > Connections > Sync saves with, for the platforms you turn it on for) | Your own Google Drive (`www.googleapis.com`), signed in through Google Play services | One zip per game, named after it, in a `LumenDo` folder you can see. LumenDo can only reach the files it made itself, and asks Google for your account's address to show it |
+| Installing or updating an emulator (LumenDo, only when you press one in Settings > Games > Emulators) | GitHub (`api.github.com`, `github.com`) or GitLab (`gitlab.com`), where its makers publish it | Nothing about you; which app is being downloaded |
 | Update check (can be turned off in Settings > Notifications) | GitHub (`api.github.com`, LumenDo's own releases) | Nothing about you |
 
 ## On your device only

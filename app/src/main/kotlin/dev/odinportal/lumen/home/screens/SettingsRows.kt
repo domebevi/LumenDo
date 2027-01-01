@@ -265,6 +265,11 @@ private fun gamesItems(controller: ShellController, open: (SettingsGroup) -> Uni
     return listOfNotNull(
         pageRow(SettingsGroup.PLATFORMS, open, platforms.size.toString()).takeIf { platforms.isNotEmpty() },
         *platforms.toTypedArray(),
+        SettingsItem.Action(
+            key = EmulatorsKeys.OPEN,
+            label = "Emulators",
+            onActivate = { controller.navigate(Destination.Emulators) },
+        ).takeIf { deps.emulatorInstalls != null },
         pageRow(SettingsGroup.FOLDERS, open, "Not found".takeIf { gone.isNotEmpty() } ?: "Not set".takeIf { romsFolder == null }),
         SettingsItem.Action(
             key = SettingsKeys.TAB_ORDER,

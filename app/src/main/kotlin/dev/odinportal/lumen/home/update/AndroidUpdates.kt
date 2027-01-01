@@ -103,16 +103,49 @@ class GitHubReleaseSource(
  * Downloads the APK into the cache and hands it to [PackageInstaller]. Android shows its own confirmation and installs it
  * only if it is signed with the same key as this Lumen, so nothing else can be slipped in.
  */
-class AndroidUpdateInstaller(private val context: Context, private val userAgent: String) : UpdateInstaller {
+class AndroidUpdateInstaller(private val context: Context, userAgent: String) : UpdateInstaller {
     private val mutableRefusal = MutableStateFlow<String?>(null)
     override val refusal: StateFlow<String?> = mutableRefusal
+    private val apks = ApkInstaller(context, userAgent, "update") { _, status ->
+        mutableRefusal.value = when (status) {
+            PackageInstaller.STATUS_SUCCESS -> null
+            PackageInstaller.STATUS_FAILURE_ABORTED -> "The install was cancelled."
+            PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
+                "It isn't signed like this LumenDo, so Android kept the one you have."
+            PackageInstaller.STATUS_FAILURE_STORAGE -> "There isn't enough space for it."
+            PackageInstaller.STATUS_FAILURE_INVALID -> "That download isn't LumenDo, so Android kept the one you have."
+            else -> "Android didn't install it."
+        }
+    }
 
-    override suspend fun download(url: String, version: String, progress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
+    override suspend fun download(url: String, version: String, progress: (Float) -> Unit): File {
         require(url.startsWith("https://github.com/")) { "Updates come from GitHub only" }
-        val folder = File(context.cacheDir, "update").apply { mkdirs() }
+        return apks.download(url, apkFileName(version), progress)
+    }
+
+    override fun install(apk: File): Boolean {
+        mutableRefusal.value = null
+        return apks.install(apk, context.packageName)
+    }
+}
+
+/**
+ * LumenDo: downloads APKs into the cache's [folder], from GitHub and GitLab only, and hands them to Android's installer,
+ * which asks the player when it has to. [onAnswer] gets the app's package and Android's status, on the main thread.
+ */
+class ApkInstaller(
+    private val context: Context,
+    private val userAgent: String,
+    private val folder: String,
+    private val onAnswer: (String, Int) -> Unit,
+) {
+    suspend fun download(url: String, fileName: String, progress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
+        val start = URL(url)
+        require(start.protocol == "https" && isReleaseHost(start.host)) { "Apps come from GitHub and GitLab only" }
+        val folder = File(context.cacheDir, folder).apply { mkdirs() }
         folder.listFiles()?.forEach { it.delete() }
-        val target = File(folder, apkFileName(version))
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val target = File(folder, fileName)
+        val connection = start.openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000
@@ -121,8 +154,8 @@ class AndroidUpdateInstaller(private val context: Context, private val userAgent
             val code = connection.responseCode
             if (code != 200) throw IOException("The download answered HTTP $code")
             val host = connection.url.host
-            if (connection.url.protocol != "https" || !(host == "github.com" || host.endsWith(".githubusercontent.com"))) {
-                throw IOException("The download was sent somewhere other than GitHub ($host)")
+            if (connection.url.protocol != "https" || !isReleaseHost(host)) {
+                throw IOException("The download was sent somewhere else ($host)")
             }
             val total = connection.contentLengthLong
             var read = 0L
@@ -146,30 +179,31 @@ class AndroidUpdateInstaller(private val context: Context, private val userAgent
         }
     }
 
-    override fun install(apk: File): Boolean = try {
-        mutableRefusal.value = null
+    /** False when Android refused at once. An [apk] that isn't [packageName] is refused by Android. */
+    fun install(apk: File, packageName: String): Boolean = try {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(context.packageName)
+            setAppPackageName(packageName)
             setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
-            session.openWrite("lumen.apk", 0, apk.length()).use { out -> apk.inputStream().use { it.copyTo(out) } }
+            session.openWrite("app.apk", 0, apk.length()).use { out -> apk.inputStream().use { it.copyTo(out) } }
             listenForStatus()
-            val intent = Intent(ACTION_STATUS).setPackage(context.packageName)
+            val intent = Intent(action).setPackage(context.packageName).putExtra(EXTRA_APP, packageName)
             val pending = PendingIntent.getBroadcast(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
             session.commit(pending.intentSender)
         }
         true
     } catch (e: IOException) {
-        LumenLog.w(TAG, "Update not handed over", e.message)
+        LumenLog.w(TAG, "$packageName not handed over", e.message)
         false
     } catch (e: SecurityException) {
-        LumenLog.w(TAG, "Update not handed over", e.message)
+        LumenLog.w(TAG, "$packageName not handed over", e.message)
         false
     }
 
+    private val action = "$ACTION_STATUS.$folder"
     private var listening = false
 
     /** Android answers with "needs the user": its confirmation screen is opened then. */
@@ -183,26 +217,21 @@ class AndroidUpdateInstaller(private val context: Context, private val userAgent
                     @Suppress("DEPRECATION")
                     val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                     context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), dev.odinportal.lumen.home.display.MainDisplayLaunch.options())
-                } else if (status != PackageInstaller.STATUS_SUCCESS) {
-                    val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                    LumenLog.w(TAG, "Update not installed", message)
-                    mutableRefusal.value = when (status) {
-                        PackageInstaller.STATUS_FAILURE_ABORTED -> "The install was cancelled."
-                        PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                            "It isn't signed like this LumenDo, so Android kept the one you have."
-                        PackageInstaller.STATUS_FAILURE_STORAGE -> "There isn't enough space for it."
-                        PackageInstaller.STATUS_FAILURE_INVALID -> "That download isn't LumenDo, so Android kept the one you have."
-                        else -> "Android didn't install it."
-                    }
+                    return
                 }
+                if (status != PackageInstaller.STATUS_SUCCESS) LumenLog.w(TAG, "Not installed", intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
+                onAnswer(intent.getStringExtra(EXTRA_APP).orEmpty(), status)
             }
         }
-        context.registerReceiver(receiver, IntentFilter(ACTION_STATUS), Context.RECEIVER_NOT_EXPORTED)
+        context.registerReceiver(receiver, IntentFilter(action), Context.RECEIVER_NOT_EXPORTED)
     }
 
     companion object {
         private const val TAG = "LumenUpdate"
         private const val ACTION_STATUS = "dev.odinportal.lumen.home.UPDATE_STATUS"
+        private const val EXTRA_APP = "app"
+
+        internal fun isReleaseHost(host: String): Boolean = host == "github.com" || host.endsWith(".githubusercontent.com") || host == "gitlab.com"
     }
 }
 
