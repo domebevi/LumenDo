@@ -27,7 +27,7 @@ sealed interface InstallStep {
 }
 
 /** How an install ended, in a few words for a notice. */
-data class InstallEnd(val app: CatalogApp, val done: Boolean, val words: String)
+data class InstallEnd(val app: CatalogApp, val done: Boolean, val words: String, val cancelled: Boolean = false)
 
 /** LumenDo (user, 2027-01-01): the recommended emulators downloaded from their makers and installed, one at a time. */
 interface EmulatorInstalls {
@@ -36,6 +36,9 @@ interface EmulatorInstalls {
 
     /** [packageName]'s version, or null when it isn't installed. */
     fun installedVersion(packageName: String): String?
+
+    /** Whether the player cancelled [packageName]'s install, and hasn't asked for it since: it isn't offered with the others again. */
+    fun isPassed(packageName: String): Boolean = false
 
     /** Installs [app], or its newest version over the one there. [onEnd] says how it went. */
     fun install(app: CatalogApp, onEnd: (InstallEnd) -> Unit)
@@ -54,12 +57,14 @@ class AndroidEmulatorInstalls(private val context: Context, private val userAgen
         if (app != null) {
             val done = status == PackageInstaller.STATUS_SUCCESS
             if (done) release?.let { prefs.edit().putString(packageName, it.version).apply() }
-            end(app, done, if (done) "Installed. Open it once to set it up." else installRefusal(status))
+            end(app, done, if (done) "Installed. Open it once to set it up." else installRefusal(status), cancelled = status == PackageInstaller.STATUS_FAILURE_ABORTED)
         }
     }
 
     override fun installedVersion(packageName: String): String? =
         runCatching { context.packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }.getOrNull()
+
+    override fun isPassed(packageName: String): Boolean = prefs.getBoolean(PASSED + packageName, false)
 
     override fun install(app: CatalogApp, onEnd: (InstallEnd) -> Unit) {
         if (mutableSteps.value.isNotEmpty()) {
@@ -68,6 +73,7 @@ class AndroidEmulatorInstalls(private val context: Context, private val userAgen
             mutableSteps.value = emptyMap()
         }
         this.onEnd = onEnd
+        prefs.edit().remove(PASSED + app.packageName).apply()
         step(app, InstallStep.Looking)
         scope.launch {
             try {
@@ -102,10 +108,13 @@ class AndroidEmulatorInstalls(private val context: Context, private val userAgen
 
     private fun step(app: CatalogApp, step: InstallStep) = mutableSteps.update { mapOf(app.packageName to step) }
 
-    private fun end(app: CatalogApp, done: Boolean, words: String) {
+    private fun end(app: CatalogApp, done: Boolean, words: String, cancelled: Boolean = false) {
+        if (cancelled) prefs.edit().putBoolean(PASSED + app.packageName, true).apply()
         mutableSteps.value = emptyMap()
-        onEnd?.invoke(InstallEnd(app, done, words))
+        // it may start the next install, which has its own
+        val tell = onEnd
         onEnd = null
+        tell?.invoke(InstallEnd(app, done, words, cancelled))
     }
 
     private fun get(url: String): String {
@@ -119,6 +128,10 @@ class AndroidEmulatorInstalls(private val context: Context, private val userAgen
         } finally {
             connection.disconnect()
         }
+    }
+
+    private companion object {
+        const val PASSED = "passed:"
     }
 }
 

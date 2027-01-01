@@ -239,6 +239,9 @@ internal fun steamPlatformItems(
     )
 }
 
+/** Whether LumenDo looks after an emulator ([choice], its id) or only starts it (user, 2027-01-01). */
+internal fun emulatorCare(choice: String): String = if (Emulation.isRecommended(choice)) "Recommended, set up by LumenDo." else "LumenDo only starts it."
+
 /** The emulator choices for one platform: Automatic, then each installed emulator; A goes to the next. */
 internal fun emulatorRow(system: String, packages: List<String>, chosen: String?, select: (String?) -> Unit): SettingsItem? {
     if (packages.isEmpty()) return null
@@ -247,7 +250,7 @@ internal fun emulatorRow(system: String, packages: List<String>, chosen: String?
     return SettingsItem.Action(
         key = PlatformKeys.EMULATOR,
         label = "Emulator",
-        about = "A goes to the next one.",
+        about = (chosen?.let { Emulation.choiceAmong(it, packages) } ?: packages.first()).let(::emulatorCare) + " A goes to the next one.",
         onActivate = { select(packages.getOrNull(index % options.size)) },
         trailingText = options[index],
         chevron = false,

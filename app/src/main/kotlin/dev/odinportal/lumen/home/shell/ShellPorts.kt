@@ -419,6 +419,9 @@ interface SystemActions {
     fun openHomeSettings(): Boolean
     fun openApp(packageName: String): Boolean
 
+    /** LumenDo: Android's page where [packageName] is allowed to use every folder of the storage. */
+    fun openAllFilesAccess(packageName: String): Boolean = false
+
     /** Whether [packageName] is installed with a screen to open. */
     fun hasApp(packageName: String): Boolean
 

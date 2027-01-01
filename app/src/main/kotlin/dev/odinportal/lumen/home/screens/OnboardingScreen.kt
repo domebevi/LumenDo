@@ -67,6 +67,7 @@ import dev.odinportal.lumen.home.ui.lumenDropShadow
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.drawGamepad
+import dev.odinportal.lumen.home.update.EmulatorSetup
 
 object SetupKeys {
     const val CONTINUE = "setup:continue"
@@ -170,6 +171,24 @@ fun OnboardingScreen(controller: ShellController, entry: BackStackEntry, firstRu
                 run = { controller.navigate(Destination.GameSources) },
             ),
         )
+        // LumenDo (user, 2027-01-01): a new console gets its emulators from here
+        deps.emulatorInstalls?.let { installs ->
+            val missing = remember(resumes) { EmulatorSetup.missing({ installs.installedVersion(it) != null }, installs::isPassed) }
+            add(
+                SetupItem(
+                    key = "emulators",
+                    title = "Emulators",
+                    icon = SetupIcon.ROMS,
+                    about = "Installs the recommended ones and sets up their folders. Any other you have can still start your games.",
+                    ready = missing.isEmpty(),
+                    optional = true,
+                    readyWord = "Installed",
+                    missingWord = "Recommended",
+                    action = "Set up",
+                    run = { controller.navigate(Destination.Emulators) },
+                ),
+            )
+        }
         // Selene's square tiles, and the art the stores don't have, come from SteamGridDB with the player's own free key
         // (user, 2026-12-07: without it the tiles were covers cut to a square)
         add(

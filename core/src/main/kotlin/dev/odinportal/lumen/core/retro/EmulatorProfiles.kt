@@ -200,9 +200,22 @@ internal object ConfigText {
     /** [xml], an Android preferences file, with the text [name] already in it set to [value]; as it was when it isn't there. */
     fun setPreference(xml: String, name: String, value: String): String {
         val found = Regex("(<string name=\"${Regex.escape(name)}\">)[^<]*(</string>)").find(xml) ?: return xml
-        val escaped = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
-        return xml.replaceRange(found.range, found.groupValues[1] + escaped + found.groupValues[2])
+        return xml.replaceRange(found.range, found.groupValues[1] + escaped(value) + found.groupValues[2])
     }
+
+    /** As [setPreference], with [name] added when it isn't there; [isNumber]: kept as a whole number, or the app would fail on it. */
+    fun putPreference(xml: String, name: String, value: String, isNumber: Boolean = false): String {
+        val entry = if (isNumber) "<int name=\"$name\" value=\"$value\" />" else "<string name=\"$name\">${escaped(value)}</string>"
+        val quoted = Regex.escape(name)
+        val found = Regex("<string name=\"$quoted\">[^<]*</string>|<[a-z]+ name=\"$quoted\"[^>]*/>").find(xml)
+        if (found != null) return xml.replaceRange(found.range, entry)
+        val end = xml.lastIndexOf("</map>")
+        if (end >= 0) return xml.substring(0, end) + "    $entry\n" + xml.substring(end)
+        // one with nothing in it yet
+        return Regex("<map\\s*/>").find(xml)?.let { xml.replaceRange(it.range, "<map>\n    $entry\n</map>") } ?: xml
+    }
+
+    private fun escaped(value: String) = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     private fun keyOf(line: String): String? {
         val text = line.trim()

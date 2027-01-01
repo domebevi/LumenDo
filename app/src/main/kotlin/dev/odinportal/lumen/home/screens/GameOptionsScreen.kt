@@ -515,7 +515,7 @@ private fun emulatorOptions(controller: ShellController, game: GameEntry, emulat
             if (chosen != null) controller.setGameEmulator(game, null)
         },
     ) + emulators.map { pkg ->
-        GameOption(Emulation.emulatorLabel(pkg, emulators), null, LumenIcon.EMULATION, toggle = chosen == pkg) {
+        GameOption(Emulation.emulatorLabel(pkg, emulators), emulatorCare(pkg), LumenIcon.EMULATION, toggle = chosen == pkg) {
             if (chosen != pkg) controller.setGameEmulator(game, pkg)
         }
     } + forAll

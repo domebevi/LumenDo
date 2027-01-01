@@ -17,8 +17,8 @@ class EmulatorChoiceTest {
     @Test
     fun theGamesChoiceComesBeforeTheSystemsAndTheSystemsBeforeTheFirstInstalled() {
         val all = installed(duck, retro, retro32)
-        assertEquals(duck, Emulation.resolveEmulator(psx, all)?.packageName)
-        assertEquals(retro, Emulation.resolveEmulator(psx, all, systemChoice = retro)?.packageName)
+        assertEquals(retro, Emulation.resolveEmulator(psx, all)?.packageName)
+        assertEquals(duck, Emulation.resolveEmulator(psx, all, systemChoice = duck)?.packageName)
         assertEquals(retro32, Emulation.resolveEmulator(psx, all, gameChoice = retro32, systemChoice = retro)?.packageName)
     }
 
@@ -40,7 +40,7 @@ class EmulatorChoiceTest {
         val id = GameIds.rom("psx", docId)
         val all = installed(duck, retro)
 
-        val plain = EmulationSource.entry(psx, docId, "Crash Bandicoot (USA).chd", uri, EmulatorChoices(), all)
+        val plain = EmulationSource.entry(psx, docId, "Crash Bandicoot (USA).chd", uri, EmulatorChoices(), installed(duck))
         assertEquals(id, plain.id)
         assertEquals("Crash Bandicoot", plain.title)
         assertEquals(duck, plain.packageName)
@@ -58,8 +58,8 @@ class EmulatorChoiceTest {
         assertEquals(duck, byGame.packageName)
 
         // another game's choice doesn't count
-        val other = EmulationSource.entry(psx, docId, "x.chd", uri, EmulatorChoices(games = mapOf("rom:psx:other" to retro)), all)
-        assertEquals(duck, other.packageName)
+        val other = EmulationSource.entry(psx, docId, "x.chd", uri, EmulatorChoices(games = mapOf("rom:psx:other" to duck)), all)
+        assertEquals(retro, other.packageName)
 
         val none = EmulationSource.entry(psx, docId, "x.chd", uri, EmulatorChoices(), installed())
         assertEquals("", none.packageName)

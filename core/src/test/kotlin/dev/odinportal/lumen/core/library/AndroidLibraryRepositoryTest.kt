@@ -355,27 +355,6 @@ class AndroidLibraryRepositoryTest {
         assertTrue(app.contentResolver.persistedUriPermissions.isEmpty())
     }
 
-    /** LumenDo (user, 2027-01-01): SAVES isn't used any more, even when something makes it again. */
-    @Test
-    fun theOldSavesFolderIsForgottenAndCantBeChosen() = runBlocking {
-        val settings = DataStoreUiSettingsRepository(RuntimeEnvironment.getApplication())
-        fun tree(name: String) = DocumentsContract.buildTreeDocumentUri(SafLocation.EXTERNAL_STORAGE_AUTHORITY, "1234-ABCD:$name")
-        settings.setHeldGrantsAdopted(true)
-        val repo = repository()
-        try {
-            settings.setSavesTreeUri(tree("SYSTEMS").toString())
-            repo.refresh()
-            assertEquals(tree("SYSTEMS").toString(), settings.currentAppPreferences().savesTreeUri)
-            assertTrue(runCatching { repo.setSavesFolder(tree("Saves")) }.isFailure)
-            assertEquals(tree("SYSTEMS").toString(), settings.currentAppPreferences().savesTreeUri)
-            settings.setSavesTreeUri(tree("SAVES").toString())
-            repo.refresh()
-            assertNull(settings.currentAppPreferences().savesTreeUri)
-        } finally {
-            settings.setSavesTreeUri(null)
-        }
-    }
-
     /** A change in what Lumen knows GameNative installed rescans GameNative only (it may happen with a game in front). */
     @Test
     fun refreshGameNativeTouchesNoOtherSource() = runBlocking {

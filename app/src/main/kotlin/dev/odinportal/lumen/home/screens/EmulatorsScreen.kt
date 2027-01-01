@@ -1,34 +1,80 @@
 package dev.odinportal.lumen.home.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odinportal.lumen.core.emulators.EmulatorEdit
 import dev.odinportal.lumen.core.emulators.SavesByPlatform
 import dev.odinportal.lumen.home.shell.BackStackEntry
+import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.NoticeKind
 import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.shell.pickBiosFolder
+import dev.odinportal.lumen.home.shell.pickRomsFolder
+import dev.odinportal.lumen.home.shell.pickSavesFolder
 import dev.odinportal.lumen.home.ui.SettingsItem
 import dev.odinportal.lumen.home.update.CatalogApp
 import dev.odinportal.lumen.home.update.CoreStep
 import dev.odinportal.lumen.home.update.CoresEnd
 import dev.odinportal.lumen.home.update.EmulatorCatalog
+import dev.odinportal.lumen.home.update.EmulatorSetup
+import dev.odinportal.lumen.home.update.InstallEnd
 import dev.odinportal.lumen.home.update.InstallStep
+import dev.odinportal.lumen.home.update.SetupNext
+import dev.odinportal.lumen.privileged.PrivilegedApi
+import dev.odinportal.lumen.privileged.PrivilegedState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 object EmulatorsKeys {
     /** The row in Settings > Games. */
     const val OPEN = "games:emulators"
+    const val SETUP = "emulators:setup"
+    const val NO_ROOT = "emulators:no_root"
     const val CORES = "emulators:retroarch_cores"
     const val SAVES = "emulators:retroarch_saves"
 
     fun row(packageName: String) = "emulators:$packageName"
 }
+
+/** What A on the first row does for [next]; null for nothing. */
+internal fun setupItem(next: SetupNext, busy: Boolean, go: () -> Unit): SettingsItem {
+    val (about, state) = when (next) {
+        is SetupNext.Install -> "Installs them one after the other. Android asks for each: cancel one to skip it." to "Install ${next.apps.size}"
+        SetupNext.NoRoot -> null to "Installed"
+        SetupNext.ChooseSystems -> "A folder per emulator goes inside, with its saves and settings. Make a new one if you have none." to "Choose SYSTEMS"
+        is SetupNext.SetFolders -> "A makes their folders in SYSTEMS and sets them." to "Set folders"
+        is SetupNext.Open -> "Let ${next.app.name} start once, then close it and come back here." to "Open ${next.app.name}"
+        is SetupNext.Allow -> "A opens Android's page: allow it to use all files, or it can't reach SYSTEMS." to "Allow ${next.app.name}"
+        is SetupNext.Cores -> "The RetroArch cores your games use." to "Install ${next.cores.size} ${if (next.cores.size == 1) "core" else "cores"}"
+        is SetupNext.ChooseIn -> "Choose SYSTEMS/${next.folder} as its folder, then come back here." to "Open ${next.app.name}"
+        is SetupNext.MoveFiles -> "Move ${next.app.name}'s files to SYSTEMS/${next.folder} first." to "Folders"
+        SetupNext.Ready -> "They use your folders." to "Ready"
+    }
+    val done = next == SetupNext.Ready || next == SetupNext.NoRoot
+    return SettingsItem.Action(
+        key = EmulatorsKeys.SETUP,
+        label = "Set up the recommended ones",
+        about = about,
+        onActivate = go.takeUnless { done || busy },
+        trailingText = if (busy) "Working" else state,
+        trailingCheck = next == SetupNext.Ready,
+    )
+}
+
+/** The folders still to choose, the same rows as in Settings > Games > Folders. */
+internal fun missingFolderItems(roms: String?, systems: String?, bios: String?, pickRoms: () -> Unit, pickSystems: () -> Unit, pickBios: () -> Unit): List<SettingsItem> = listOfNotNull(
+    SettingsItem.Action(FolderSettingsKeys.GAMES, "ROMS folder", GAMES_FOLDER_ABOUT, onActivate = pickRoms, trailingText = "Not set").takeIf { roms == null },
+    SettingsItem.Action(PlatformKeys.SAVES_ROOT, "SYSTEMS folder", "A folder per emulator inside, with its saves and settings.", onActivate = pickSystems, trailingText = "Not set").takeIf { systems == null },
+    SettingsItem.Action(FolderSettingsKeys.BIOS, "BIOS folder", null, onActivate = pickBios, trailingText = "Not set").takeIf { bios == null },
+)
 
 /** One row per recommended emulator: its version or that it isn't there, and how far its download is. */
 internal fun emulatorItems(versions: Map<String, String?>, steps: Map<String, InstallStep>, install: (CatalogApp) -> Unit): List<SettingsItem> =
@@ -86,47 +132,122 @@ internal fun savesByPlatformNotice(result: SavesByPlatform): Pair<String, Boolea
     } to false
 }
 
-/** LumenDo (user, 2027-01-01): Settings > Games > Emulators: the recommended ones, installed and updated from here. */
+/**
+ * LumenDo (user, 2027-01-01): Settings > Games > Emulators, also opened from the first setup: the recommended ones, installed
+ * and updated from here. The first row leads through all of it on a new console, a step at a time.
+ */
 @Composable
 fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
-    val installs = controller.deps.emulatorInstalls ?: return
+    val deps = controller.deps
+    val installs = deps.emulatorInstalls ?: return
+    val library = deps.libraryActions
     val steps by installs.steps.collectAsStateWithLifecycle()
+    val roms by library.romsFolder.collectAsStateWithLifecycle()
+    val systems by library.savesFolder.collectAsStateWithLifecycle()
+    val bios by library.biosFolder.collectAsStateWithLifecycle()
+    val privileged by deps.privileged.state.collectAsStateWithLifecycle()
+    val root = (privileged as? PrivilegedState.Connected)?.info?.backend == PrivilegedApi.BACKEND_PSERVER
     var visits by remember { mutableIntStateOf(0) }
+    // the ones that failed aren't tried again in the same go; a cancelled one isn't until it is asked for
+    var failed by remember { mutableStateOf(emptySet<String>()) }
+    // once started, what LumenDo can do by itself follows by itself
+    var guided by rememberSaveable { mutableStateOf(false) }
+    var working by remember { mutableStateOf(false) }
     // back from Android's installer, or from an emulator
     OnResume { visits++ }
     val versions = remember(visits, steps.isEmpty()) { EmulatorCatalog.apps.associate { it.packageName to installs.installedVersion(it.packageName) } }
     val retroArch = RETROARCH.firstOrNull { versions[it] != null || installs.installedVersion(it) != null }
-    val saves by produceState<SavesByPlatform?>(null, visits, retroArch) { value = retroArch?.let { controller.deps.retroArchSaves?.state(it) } }
+    val saves by produceState<SavesByPlatform?>(null, visits, retroArch, root) { value = retroArch?.let { deps.retroArchSaves?.state(it) } }
 
-    val coreStep by remember(controller) { controller.deps.retroArchCores?.step ?: MutableStateFlow(null) }.collectAsStateWithLifecycle()
-    val missing by produceState<List<String>?>(null, visits, retroArch) { value = retroArch?.let { controller.deps.retroArchCores?.missing(it) } }
+    val coreStep by remember(controller) { deps.retroArchCores?.step ?: MutableStateFlow(null) }.collectAsStateWithLifecycle()
+    val games by deps.library.games.collectAsStateWithLifecycle()
+    val missing by produceState<List<String>?>(null, visits, retroArch, root, games) { value = retroArch?.let { deps.retroArchCores?.missing(it) } }
+    val next by produceState<SetupNext?>(null, visits, versions, failed, root, systems, bios, missing) {
+        val apps = EmulatorCatalog.apps.filter { versions[it.packageName] != null && deps.emulatorEssentials?.supports(it.packageName) == true }
+        val plans = if (root) deps.systemsFolder?.let { folders -> apps.associateWith { folders.plan(it.packageName) } } else null
+        val left = EmulatorSetup.missing({ versions[it] != null }, { it in failed || installs.isPassed(it) })
+        value = EmulatorSetup.next(left, root, systems != null, plans.orEmpty(), missing)
+    }
 
     fun installCores() {
         val name = retroArch ?: return
         val cores = missing ?: return
-        controller.deps.scope.launch {
-            val end = controller.deps.retroArchCores?.install(name, cores) ?: return@launch
+        deps.scope.launch {
+            val end = deps.retroArchCores?.install(name, cores) ?: return@launch
             val (words, done) = coresNotice(end)
             controller.showNotice("RetroArch cores", words, if (done) NoticeKind.DONE else NoticeKind.ALERT)
             visits++
         }
     }
 
-    fun install(app: CatalogApp) {
-        installs.install(app) { end -> controller.showNotice(end.app.name, end.words, if (end.done) NoticeKind.DONE else NoticeKind.ALERT) }
+    fun install(app: CatalogApp, then: (InstallEnd) -> Unit = {}) {
+        installs.install(app) { end ->
+            controller.showNotice(end.app.name, end.words, if (end.done) NoticeKind.DONE else NoticeKind.ALERT)
+            visits++
+            then(end)
+        }
+    }
+
+    fun installAll(apps: List<CatalogApp>) {
+        install(apps.firstOrNull() ?: return) { end ->
+            if (!end.done) failed = failed + end.app.packageName
+            installAll(apps.drop(1))
+        }
+    }
+
+    fun setFolders(apps: List<CatalogApp>) {
+        val folders = deps.systemsFolder ?: return
+        working = true
+        deps.scope.launch {
+            try {
+                EmulatorSetup.setFolders(folders, apps).forEach { (app, edit) ->
+                    emulatorEditNotice(edit, app.name)?.let { controller.showNotice(it.first, it.second) }
+                }
+            } finally {
+                working = false
+                visits++
+            }
+        }
+    }
+
+    fun go(step: SetupNext) {
+        guided = true
+        when (step) {
+            is SetupNext.Install -> installAll(step.apps)
+            SetupNext.ChooseSystems -> controller.pickSavesFolder()
+            is SetupNext.SetFolders -> setFolders(step.apps)
+            is SetupNext.Open -> controller.openApp(step.app.packageName, step.app.name)
+            is SetupNext.Allow -> controller.openSystemScreen { deps.systemActions.openAllFilesAccess(step.app.packageName) }
+            is SetupNext.Cores -> installCores()
+            is SetupNext.ChooseIn -> controller.openApp(step.app.packageName, step.app.name)
+            is SetupNext.MoveFiles -> controller.navigate(Destination.EmulatorFolders)
+            SetupNext.NoRoot, SetupNext.Ready -> Unit
+        }
+    }
+    // each once: one that fails waits for A
+    LaunchedEffect(next, guided) {
+        next?.takeIf { guided && (it is SetupNext.SetFolders || it is SetupNext.Cores) }?.let(::go)
     }
 
     fun setSaves() {
         val name = retroArch ?: return
-        controller.deps.scope.launch {
-            val result = controller.deps.retroArchSaves?.set(name) ?: return@launch
+        deps.scope.launch {
+            val result = deps.retroArchSaves?.set(name) ?: return@launch
             val (words, done) = savesByPlatformNotice(result)
             controller.showNotice("RetroArch saves", words, if (done) NoticeKind.DONE else NoticeKind.ALERT)
             visits++
         }
     }
 
-    PlatformPage(controller, entry, "Emulators", emulatorItems(versions, steps, ::install) + listOfNotNull(coresItem(missing, coreStep, ::installCores), savesByPlatformItem(saves, ::setSaves)))
+    val busy = working || coreStep != null || steps.values.any { it != InstallStep.HandedOver }
+    val items = listOfNotNull(next?.let { step -> setupItem(step, busy) { go(step) } }) +
+        listOfNotNull(SettingsItem.Text(EmulatorsKeys.NO_ROOT, NO_ROOT, strong = true).takeIf { !root && privileged != PrivilegedState.Connecting }) +
+        missingFolderItems(roms, systems, bios, controller::pickRomsFolder, controller::pickSavesFolder, controller::pickBiosFolder) +
+        emulatorItems(versions, steps, ::install) +
+        listOfNotNull(coresItem(missing, coreStep, ::installCores), savesByPlatformItem(saves, ::setSaves))
+    PlatformPage(controller, entry, "Emulators", items.takeIf { next != null }.orEmpty())
 }
+
+private const val NO_ROOT = "This console gives LumenDo no root access (AYN's PServer wasn't found). It can install emulators, but not set their folders, controllers or cores."
 
 private val RETROARCH = listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32")

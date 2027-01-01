@@ -846,7 +846,10 @@ class RunningGames(private val shell: ShellController) {
                 onYes = {
                     when (recovery) {
                         LaunchRecovery.PlayWith -> shell.navigate(Destination.GameOptions(game.id, playWith = true))
-                        is LaunchRecovery.GetApp -> if (!deps.systemActions.openUrl(recovery.storeUrl)) {
+                        // LumenDo installs its own ones itself, and some have no store page
+                        is LaunchRecovery.GetApp -> if (deps.emulatorInstalls != null && Emulation.isRecommended(recovery.packageName)) {
+                            shell.navigate(Destination.Emulators)
+                        } else if (!deps.systemActions.openUrl(recovery.storeUrl)) {
                             shell.showNotice("Store", "Not available")
                         }
                     }

@@ -157,6 +157,16 @@ internal fun ShellController.setEmulatorFolders(packageName: String, done: () ->
     }
 }
 
+/** LumenDo: makes [packageName]'s folder in SYSTEMS; [done] once it has been tried. */
+internal fun ShellController.makeEmulatorFolders(packageName: String, done: () -> Unit) {
+    val systems = deps.systemsFolder ?: return
+    sounds.play(UiSound.CONFIRM)
+    deps.scope.launch {
+        if (!systems.makeFolders(packageName)) showNotice("Couldn't make the folder", "Choose SYSTEMS again in Folders, and allow access.")
+        done()
+    }
+}
+
 /**
  * The picker opens on the source's folder, else the library folder, else the one Lumen suggests (`Documents/Lumen`,
  * holding a folder per source app): Reddit, 2026-12-08, players lost between DroidDeck's folder and Lumen's.

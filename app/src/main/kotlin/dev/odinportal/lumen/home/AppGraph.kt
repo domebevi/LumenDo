@@ -210,6 +210,9 @@ class AppGraph(private val app: Application) {
                 val installed = libraryRepository.installedEmulators(system)
                 dev.odinportal.lumen.core.library.Emulation.choiceAmong(uiSettingsRepository.currentEmulatorChoices().systems[system], installed) ?: installed.firstOrNull()
             },
+            make = { location, name -> libraryRepository.makeFolder(location, name) },
+            holdsFiles = { privilegedGateway.holdsFiles(it) },
+            allFiles = { name -> dev.odinportal.lumen.privileged.AllFilesApp.of(name)?.let { privilegedGateway.hasAllFiles(it) } },
         )
     }
 

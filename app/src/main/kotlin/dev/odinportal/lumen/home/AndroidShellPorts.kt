@@ -263,6 +263,9 @@ class AndroidSystemActions(private val context: Context) : SystemActions {
 
     override fun openUsageAccessSettings(): Boolean = open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
 
+    override fun openAllFilesAccess(packageName: String): Boolean =
+        open(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:$packageName")))
+
     override fun openHomeSettings(): Boolean = open(Intent(Settings.ACTION_HOME_SETTINGS))
 
     override fun hasApp(packageName: String): Boolean = context.packageManager.getLaunchIntentForPackage(packageName) != null

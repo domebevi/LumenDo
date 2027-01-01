@@ -26,8 +26,13 @@ sealed interface AppSource {
     data class Listing(override val api: String, val version: Regex, val file: (String) -> String) : AppSource
 }
 
-/** An app LumenDo recommends, and [apk]: which of a release's files is the one for this kind of device. */
-data class CatalogApp(val packageName: String, val name: String, val plays: String, val source: AppSource, val apk: Regex = ANY_APK) {
+/**
+ * An app LumenDo recommends, and [apk]: which of a release's files is the one for this kind of device. [inSetup]: installed
+ * with the others in one go.
+ */
+data class CatalogApp(
+    val packageName: String, val name: String, val plays: String, val source: AppSource, val apk: Regex = ANY_APK, val inSetup: Boolean = true,
+) {
     companion object {
         private val ANY_APK = Regex(".*\\.apk", RegexOption.IGNORE_CASE)
     }
@@ -55,7 +60,7 @@ object EmulatorCatalog {
         CatalogApp("org.ppsspp.ppsspp", "PPSSPP", "PSP", PPSSPP),
         // the others are for older devices, or pose as another app
         CatalogApp("dev.eden.eden_emulator", "Eden", "Nintendo Switch", EDEN, Regex("Eden-Android-.*-standard\\.apk")),
-        CatalogApp("com.rfandango.haku_x", "hakuX", "Xbox. LumenDo can't start its games yet.", AppSource.GitHub("rfandango/hakuX")),
+        CatalogApp("com.rfandango.haku_x", "hakuX", "Xbox. LumenDo can't start its games yet.", AppSource.GitHub("rfandango/hakuX"), inSetup = false),
         // the others of a release pose as another app (`DroidDeck-0.9.2-pubg.apk`)
         CatalogApp("com.droiddeck.launcher", "DroidDeck", "Steam", AppSource.GitLab("droiddeck/DroidDeck"), Regex("DroidDeck-[0-9.]+\\.apk")),
         CatalogApp("com.limelight.noir", "Artemis", "Games streamed from a PC", AppSource.GitHub("ClassicOldSong/moonlight-android")),

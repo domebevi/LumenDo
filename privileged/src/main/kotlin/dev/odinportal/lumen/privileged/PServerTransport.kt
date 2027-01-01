@@ -38,6 +38,8 @@ internal class PServerExecCommand private constructor(val text: String) {
         fun controllerSeat(paths: ControllerSeatCommand.Paths, pid: Int) = ControllerSeatCommand.start(paths, pid)?.let(::PServerExecCommand)
         fun copyEmulatorFiles(folder: String) = EmulatorFileCopy.command(folder)?.let(::PServerExecCommand)
         fun retroArchCores(app: RetroArchApp) = PServerExecCommand(RetroArchCoreList.command(app))
+        fun holdsFiles(folder: EmulatorOwnFolder) = PServerExecCommand(EmulatorStart.holdsFilesCommand(folder))
+        fun hasAllFiles(app: AllFilesApp) = PServerExecCommand(EmulatorStart.allFilesCommand(app))
         fun setHomeProtection(on: Boolean) = PServerExecCommand(HomeButtonProtection.setCommand(on))
         fun readHomeProtection() = PServerExecCommand(HomeButtonProtection.readCommand())
         fun radio(radio: QuickRadio, on: Boolean) = PServerExecCommand(DeviceQuickSettings.radioCommand(radio, on))

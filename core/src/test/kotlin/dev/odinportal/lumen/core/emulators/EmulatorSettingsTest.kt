@@ -95,10 +95,10 @@ class EmulatorSettingsTest {
         assertEquals(EmulatorEdit.DONE, resolution(app, "switch", EmulatorResolution.P1080))
         assertEquals("[Renderer]\nresolution_setup\\default = false\nresolution_setup = 5\n[System]\nuse_docked_mode\\default=true\nuse_docked_mode=0\n", disk[path])
         // docked, the same scale draws more
-        disk[path] = "[Renderer]\n[System]\nuse_docked_mode\\default=false\nuse_docked_mode=1\n[Paths]\nsave_directory=/storage/1234-ABCD/SAVE/Eden\n"
+        disk[path] = "[Renderer]\n[System]\nuse_docked_mode\\default=false\nuse_docked_mode=1\n[Paths]\nsave_directory=/storage/1234-ABCD/SYSTEMS/Eden\n"
         val docked = read(app, "switch")!!
         assertEquals(EmulatorResolution.P1080, docked.display.resolution)
-        assertEquals("/storage/1234-ABCD/SAVE/Eden/user/save", docked.savesFolder)
+        assertEquals("/storage/1234-ABCD/SYSTEMS/Eden/user/save", docked.savesFolder)
     }
 
     @Test
@@ -106,7 +106,7 @@ class EmulatorSettingsTest {
         val app = "com.retroarch.aarch64"
         val main = "$data/$app/files/retroarch.cfg"
         val core = "/storage/emulated/0/RetroArch/config/Flycast/Flycast"
-        disk[main] = "aspect_ratio_index = \"22\"\nrgui_config_directory = \"default\"\nsavefile_directory = \"/storage/1234-ABCD/SAVE/RetroArch\"\n"
+        disk[main] = "aspect_ratio_index = \"22\"\nrgui_config_directory = \"default\"\nsavefile_directory = \"/storage/1234-ABCD/SYSTEMS/RetroArch\"\n"
         assertNull("no game played with the core yet", read("$app/flycast", "dreamcast"))
         assertFalse("a 2D core has nothing to choose", settings.supports("$app/mgba", "gba"))
         disk["$core.opt"] = "reicast_region = \"Europe\"\nreicast_internal_resolution = \"640x480\"\n"
@@ -116,7 +116,7 @@ class EmulatorSettingsTest {
         assertEquals("reicast_region = \"Europe\"\nreicast_internal_resolution = \"1440x1080\"\n", disk["$core.opt"])
         assertEquals("aspect_ratio_index = \"24\"", disk.getValue("$core.cfg").trim())
         assertTrue("other platforms keep theirs", disk.getValue(main).startsWith("aspect_ratio_index = \"22\""))
-        assertEquals("/storage/1234-ABCD/SAVE/RetroArch", read("$app/flycast", "dreamcast")!!.savesFolder)
+        assertEquals("/storage/1234-ABCD/SYSTEMS/RetroArch", read("$app/flycast", "dreamcast")!!.savesFolder)
     }
 
     @Test
@@ -136,13 +136,13 @@ class EmulatorSettingsTest {
 
     @Test
     fun aSavesFolderIsReachedThroughTheGrantedFolderAroundIt() {
-        val tree = Uri.parse("content://com.android.externalstorage.documents/tree/1234-ABCD%3ASAVE")
-        val inside = EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/SAVE/Dolphin/GC")!!
-        assertEquals("1234-ABCD:SAVE/Dolphin/GC", SafLocation.documentId(inside))
+        val tree = Uri.parse("content://com.android.externalstorage.documents/tree/1234-ABCD%3ASYSTEMS")
+        val inside = EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/SYSTEMS/Dolphin/GC")!!
+        assertEquals("1234-ABCD:SYSTEMS/Dolphin/GC", SafLocation.documentId(inside))
         assertEquals(tree, SafLocation.grantUri(inside))
-        assertEquals("1234-ABCD:SAVE", SafLocation.documentId(EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/SAVE")!!))
-        assertNull(EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/SAVES/x"))
-        assertEquals("Android doesn't tell them apart", "1234-ABCD:SAVE/GC", SafLocation.documentId(EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/Save/GC")!!))
+        assertEquals("1234-ABCD:SYSTEMS", SafLocation.documentId(EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/SYSTEMS")!!))
+        assertNull(EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/OTHER/x"))
+        assertEquals("Android doesn't tell them apart", "1234-ABCD:SYSTEMS/GC", SafLocation.documentId(EmulatorSettings.folderInside(tree, "/storage/1234-ABCD/Systems/GC")!!))
         val card = Uri.parse("content://com.android.externalstorage.documents/tree/1234-ABCD%3A")
         assertEquals("1234-ABCD:PSP", SafLocation.documentId(EmulatorSettings.folderInside(card, "/storage/1234-ABCD/PSP")!!))
     }
@@ -150,7 +150,7 @@ class EmulatorSettingsTest {
     @Test
     fun thePickerOpensOnTheEmulatorsFolderOnlyWhereItCanGo() {
         val root = "content://com.android.externalstorage.documents/document/"
-        assertEquals(root + "1234-ABCD%3ASAVE%2FDolphin%2FGC", EmulatorSettings.pickerStart("/storage/1234-ABCD/SAVE/Dolphin/GC").toString())
+        assertEquals(root + "1234-ABCD%3ASYSTEMS%2FDolphin%2FGC", EmulatorSettings.pickerStart("/storage/1234-ABCD/SYSTEMS/Dolphin/GC").toString())
         assertEquals(root + "primary%3APSP", EmulatorSettings.pickerStart("/storage/emulated/0/PSP").toString())
         assertNull(EmulatorSettings.pickerStart("$data/dev.eden.eden_emulator/files/nand"))
         assertNull(EmulatorSettings.pickerStart("/data/user/0/com.armsx2/files"))
@@ -178,7 +178,7 @@ class EmulatorSettingsTest {
         disk["/data/user/0/org.ppsspp.ppsspp/files/memstick_dir.txt"] = "/storage/1234-ABCD/Systems/PPSSPP"
         disk["/storage/1234-ABCD/Systems/PPSSPP/PSP/SYSTEM/ppsspp.ini"] = "[Graphics]\n"
         assertEquals(EmulatorFolders("/storage/1234-ABCD/Systems/PPSSPP/PSP"), folders("org.ppsspp.ppsspp"))
-        disk["/data/user/0/org.ppsspp.ppsspp/files/memstick_dir.txt"] = "/storage/1234-ABCD/Saves/PPSSPP"
-        assertEquals("the folder it names is gone", EmulatorFolders("/storage/1234-ABCD/Saves/PPSSPP/PSP", there = false), folders("org.ppsspp.ppsspp"))
+        disk["/data/user/0/org.ppsspp.ppsspp/files/memstick_dir.txt"] = "/storage/1234-ABCD/Old/PPSSPP"
+        assertEquals("the folder it names is gone", EmulatorFolders("/storage/1234-ABCD/Old/PPSSPP/PSP", there = false), folders("org.ppsspp.ppsspp"))
     }
 }
