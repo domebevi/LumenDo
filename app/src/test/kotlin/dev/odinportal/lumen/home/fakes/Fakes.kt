@@ -739,6 +739,9 @@ class FakeShell(
     val pcHosts: dev.odinportal.lumen.core.pchost.PcHosts = dev.odinportal.lumen.core.pchost.NoPcHosts,
     val gameNativeDetection: dev.odinportal.lumen.home.shell.GameNativeDetection = dev.odinportal.lumen.home.shell.NoGameNativeDetection,
     val controllerPlayers: dev.odinportal.lumen.home.launch.ControllerPlayers? = null,
+    backupFiles: dev.odinportal.lumen.home.shell.BackupFiles = dev.odinportal.lumen.home.shell.NoBackupFiles,
+    gameBackup: dev.odinportal.lumen.core.backup.GameBackup? = null,
+    playHistory: dev.odinportal.lumen.core.session.PlayHistoryStore = dev.odinportal.lumen.core.session.NoPlayHistory,
 ) {
     val systemActions = FakeSystemActions()
     val library = FakeLibraryRepository(games)
@@ -794,6 +797,9 @@ class FakeShell(
         pcHosts = pcHosts,
         gameNativeDetection = gameNativeDetection,
         controllerPlayers = controllerPlayers,
+        backupFiles = backupFiles,
+        gameBackup = gameBackup,
+        playHistory = playHistory,
     )
 }
 

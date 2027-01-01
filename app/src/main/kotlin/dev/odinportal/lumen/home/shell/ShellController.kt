@@ -120,6 +120,18 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         }
     }
 
+    /** LumenDo: the backup being saved, or the one picked to restore (Settings > System > Backups). */
+    val backups = BackupState()
+
+    init {
+        // the games a restored backup waits for, as soon as a rescan brings them
+        if (deps.gameBackup != null) {
+            deps.scope.launch {
+                deps.library.games.map { games -> games.mapTo(HashSet()) { it.id } }.distinctUntilChanged().collect { placeWaitingGames() }
+            }
+        }
+    }
+
     /** Selene's profiles: who's playing on this device. */
     val profiles = ProfileManager(deps, collections = { collections.all.value }) { profile ->
         val picture = shuffledWallpaper(profile.id, profile.look.picture) ?: profile.look.picture

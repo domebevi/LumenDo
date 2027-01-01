@@ -926,6 +926,53 @@ class SteamMetadataRepository(
         }
     }
 
+    /** LumenDo: where the player's pictures for [gameId] are, for a backup. */
+    internal fun chosenArt(gameId: String): List<File> = userFiles.dir(gameId).listFiles()?.filter { it.isFile }.orEmpty()
+
+    /**
+     * LumenDo: what a backup holds of [gameId] ([dev.odinportal.lumen.core.backup.GameBackup]): its details ([info], with
+     * the files in [art]), its [match] and the pictures the player chose ([chosen]; [replaceChosen] false keeps one chosen
+     * here since). The files are moved in. The game leaves the download queue: it has what it was queued for.
+     */
+    internal suspend fun restoreGame(gameId: String, info: org.json.JSONObject?, match: org.json.JSONObject?, art: File, chosen: File, replaceChosen: Boolean) {
+        withContext(ingestDispatcher) {
+            if (info != null) {
+                synchronized(queue) {
+                    queue.remove(gameId)
+                    forced.remove(gameId)
+                    publishPending()
+                }
+                // being fetched right now: that finishes first, or its art would replace the backup's
+                withTimeoutOrNull(RESTORE_WAIT_MS) { while (inFlight == gameId) delay(100) }
+                val gameDir = gameDir(gameId)
+                val dir = File(gameDir, "b" + clock().toString(36))
+                moveFolder(art, dir)
+                val row = SavedGameInfo.read(gameId, info, dir)
+                evictFor(gameId, row.artBytes)
+                metadataDao.upsert(row)
+                match?.let { SavedGameInfo.readMatch(gameId, it, clock()) }?.let { metadataDao.upsertMatch(it) }
+                gameDir.listFiles()?.filter { it != dir }?.forEach { it.deleteRecursively() }
+            }
+            val pictures = ArtKind.entries.filter { File(chosen, it.file).isFile && (replaceChosen || !userFiles.file(gameId, it).isFile) }
+            if (pictures.isNotEmpty()) {
+                userFiles.dir(gameId).mkdirs()
+                for (kind in pictures) {
+                    File(chosen, kind.file).copyTo(userFiles.file(gameId, kind), overwrite = true)
+                    if (kind == ArtKind.BACKGROUND) {
+                        File(chosen, UserArtFiles.BLUR).takeIf { it.isFile }?.copyTo(File(userFiles.dir(gameId), UserArtFiles.BLUR), overwrite = true)
+                    }
+                }
+                publishUserArt(gameId)
+            }
+        }
+    }
+
+    private fun moveFolder(from: File, to: File) {
+        if (!from.isDirectory) return
+        to.parentFile?.mkdirs()
+        if (!from.renameTo(to)) from.copyRecursively(to, overwrite = true)
+    }
+
     private suspend fun enqueueDue(games: List<GameEntry>) {
         if (games.isEmpty()) return
         val rows = metadataDao.getAll().associateBy { it.gameId }
@@ -1420,6 +1467,7 @@ class SteamMetadataRepository(
         private const val COVER_RETRY_FIRST_MS = 60_000L
         private const val COVER_RETRY_MAX_MS = 60 * 60_000L
         private const val TAG = METADATA_TAG
+        private const val RESTORE_WAIT_MS = 60_000L
 
         /** The art rules' version: a higher one fetches every game's art again once ([refreshArtForNewRules]). */
         private const val ART_RULES = 5

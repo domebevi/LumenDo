@@ -302,6 +302,8 @@ private fun DestinationHost(controller: ShellController, saveableStateHolder: Sa
                 Destination.Emulators -> dev.odinportal.lumen.home.screens.EmulatorsScreen(controller, entry)
                 Destination.EmulatorFolders -> dev.odinportal.lumen.home.screens.EmulatorFoldersScreen(controller, entry)
                 is Destination.EmulatorSettings -> dev.odinportal.lumen.home.screens.EmulatorSettingsScreen(controller, entry, destination.system)
+                Destination.BackUp -> dev.odinportal.lumen.home.screens.BackUpScreen(controller, entry)
+                Destination.RestoreBackup -> dev.odinportal.lumen.home.screens.RestoreBackupScreen(controller, entry)
                 Destination.PcWake -> dev.odinportal.lumen.home.screens.PcWakeScreen(controller, entry)
                 Destination.PcStreaming -> dev.odinportal.lumen.home.screens.PcStreamingScreen(controller, entry)
                 is Destination.PcStreamingLogin -> dev.odinportal.lumen.home.screens.PcStreamingLoginScreen(controller, entry, destination.address, destination.name)

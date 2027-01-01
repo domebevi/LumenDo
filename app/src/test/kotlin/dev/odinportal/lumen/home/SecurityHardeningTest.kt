@@ -3,6 +3,7 @@ package dev.odinportal.lumen.home
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import androidx.test.core.app.ApplicationProvider
+import dev.odinportal.lumen.home.shell.BackupParts
 import dev.odinportal.lumen.home.update.MAX_RELEASE_JSON_BYTES
 import dev.odinportal.lumen.home.update.apkFileName
 import dev.odinportal.lumen.home.update.readReleaseJson
@@ -56,9 +57,9 @@ class SecurityHardeningTest {
     @Test
     fun `a backup file is read only up to its cap`() {
         val text = """{"lumenBackup":1}"""
-        assertEquals(text, ActivityBackupFiles.readCapped(ByteArrayInputStream(text.toByteArray())))
-        val exact = ByteArray(ActivityBackupFiles.MAX_BYTES) { 'a'.code.toByte() }
-        assertEquals(ActivityBackupFiles.MAX_BYTES, ActivityBackupFiles.readCapped(ByteArrayInputStream(exact))!!.length)
+        assertEquals(text, BackupParts.readCapped(ByteArrayInputStream(text.toByteArray())))
+        val exact = ByteArray(BackupParts.MAX_TEXT_BYTES) { 'a'.code.toByte() }
+        assertEquals(BackupParts.MAX_TEXT_BYTES, BackupParts.readCapped(ByteArrayInputStream(exact))!!.length)
         var served = 0L
         val endless = object : java.io.InputStream() {
             override fun read(): Int = 'a'.code.also { served++ }
@@ -68,8 +69,8 @@ class SecurityHardeningTest {
                 return len
             }
         }
-        assertNull(ActivityBackupFiles.readCapped(endless))
-        assertTrue("read $served bytes", served <= ActivityBackupFiles.MAX_BYTES + 64 * 1024)
+        assertNull(BackupParts.readCapped(endless))
+        assertTrue("read $served bytes", served <= BackupParts.MAX_TEXT_BYTES + 64 * 1024)
     }
 
     @Test

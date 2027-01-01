@@ -77,6 +77,8 @@ class ShellDependencies(
     val achievementsSeen: dev.odinportal.lumen.home.screens.AchievementSeenStore =
         dev.odinportal.lumen.home.screens.AchievementSeenStore(java.io.File(System.getProperty("java.io.tmpdir"), "lumen-achievements-seen-${System.nanoTime()}.json")),
     val backupFiles: BackupFiles = NoBackupFiles,
+    /** LumenDo: the games' info, art and videos in a backup; null in tests. */
+    val gameBackup: dev.odinportal.lumen.core.backup.GameBackup? = null,
     val profileStore: ProfileStore = MemoryProfileStore(),
     /** The signed-in player's own collections. */
     val collectionStore: CollectionStore = MemoryCollectionStore(),

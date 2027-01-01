@@ -23,6 +23,10 @@ interface GameDao {
     )
     fun observeLibrary(): Flow<List<GameWithStats>>
 
+    /** LumenDo: the games that are on the device now, hidden ones too. */
+    @Query("SELECT * FROM games WHERE installed = 1")
+    suspend fun present(): List<GameEntity>
+
     @Query("SELECT * FROM games WHERE id = :id")
     suspend fun get(id: String): GameEntity?
 

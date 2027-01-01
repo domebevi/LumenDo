@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
         graph.picturePicker.attach(pictureLauncher)
         googleLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { graph.googleScreen.onResult(it) }
         graph.googleScreen.attach(googleLauncher)
-        backupCreateLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { graph.backupFiles.onCreated(it) }
+        backupCreateLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { graph.backupFiles.onCreated(it) }
         backupOpenLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { graph.backupFiles.onOpened(it) }
         graph.backupFiles.attach(backupCreateLauncher, backupOpenLauncher)
         avatarLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { graph.avatarPictures.onResult(it) }
