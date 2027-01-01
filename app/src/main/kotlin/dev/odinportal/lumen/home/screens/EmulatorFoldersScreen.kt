@@ -71,7 +71,8 @@ internal fun emulatorPlanAbout(plan: EmulatorPlan, retroArch: Boolean): String? 
     }
     is EmulatorPlan.ChooseInApp -> "A opens it: choose SYSTEMS/${plan.name} in its settings."
     is EmulatorPlan.MakeFolder -> "Make a ${plan.name} folder in SYSTEMS first."
-    is EmulatorPlan.MoveSaves -> "Move its saves to SYSTEMS/${plan.name} first."
+    is EmulatorPlan.MoveSaves -> "Move its files to SYSTEMS/${plan.name} first."
+    is EmulatorPlan.NamesOldSaves -> "A opens it: its setting ${plan.key} still uses the old SAVES folder."
     EmulatorPlan.Stays -> "Android doesn't let its data be moved."
     EmulatorPlan.NoSystemsFolder -> "Choose the SYSTEMS folder first."
     EmulatorPlan.Unknown -> "A opens it: LumenDo reads its folders once it has been set up."
