@@ -240,6 +240,8 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                     }
                 }
         }
+        // LumenDo: a closed game's saves, wherever the player is by then (user, 2027-01-01)
+        deps.scope.launch { deps.saveSync.ended.collect { result -> savesNewsOf(result, deps.saveSync.place.value, starting = false)?.let(::tell) } }
         trailers.setPreviewSound(deps.preferences.trailerSound.value)
         deps.scope.launch { deps.preferences.trailerSound.collect { trailers.setPreviewSound(it) } }
         // Settings > Look > Trailer delay

@@ -1,10 +1,13 @@
 package dev.odinportal.lumen.home.screens
 
 import dev.odinportal.lumen.core.saves.SaveServer
+import dev.odinportal.lumen.core.saves.SaveSyncResult
 import dev.odinportal.lumen.core.saves.SavesMoved
 import dev.odinportal.lumen.home.drive.DriveState
 import dev.odinportal.lumen.home.shell.NoticeKind
+import dev.odinportal.lumen.home.shell.SavesNews
 import dev.odinportal.lumen.home.shell.gotNotice
+import dev.odinportal.lumen.home.shell.savesNewsOf
 import dev.odinportal.lumen.home.shell.sentNotice
 import dev.odinportal.lumen.home.ui.SettingsItem
 import org.junit.Assert.assertEquals
@@ -76,5 +79,16 @@ class LumenDoDriveTest {
         assertEquals(Triple("Saves sent", "2 games", NoticeKind.DONE), sentNotice(SavesMoved(games = 2), "Google Drive"))
         assertEquals(Triple("No new saves", "", NoticeKind.INFO), gotNotice(SavesMoved(), "Google Drive"))
         assertEquals(Triple("Saves not fetched", "Can't reach Google Drive.", NoticeKind.ALERT), gotNotice(SavesMoved(problem = "Can't reach Google Drive."), "Google Drive"))
+    }
+
+    @Test
+    fun aSyncSaysWhatItDidOnlyWhenSomethingMovedOrFailed() {
+        // user, 2027-01-01: "quando avviene un sync fai apparire un popup durante il gioco che avvisi"
+        fun news(result: SaveSyncResult, starting: Boolean) = savesNewsOf(result, SaveServer.DRIVE, starting)
+        assertEquals(SavesNews("Saves from Google Drive", ok = true), news(SaveSyncResult.FETCHED, starting = true))
+        assertEquals(SavesNews("Couldn't check saves on Google Drive", ok = false), news(SaveSyncResult.FAILED, starting = true))
+        assertEquals(SavesNews("Saves sent to Google Drive", ok = true), news(SaveSyncResult.SENT, starting = false))
+        assertEquals(SavesNews("Saves not sent to Google Drive", ok = false), news(SaveSyncResult.FAILED, starting = false))
+        assertEquals(null, news(SaveSyncResult.NOTHING, starting = false))
     }
 }

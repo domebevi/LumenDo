@@ -32,9 +32,9 @@ interface DriveAccess {
 
 /**
  * LumenDo (user, 2026-12-29): the saves on the player's own Google Drive, instead of a RomM server: one zip per game in a
- * `LumenDo` folder they can see (Drive API v3). The leave asked for (`drive.file`) covers only what LumenDo made itself.
+ * [FOLDER_NAME] folder they can see, in a folder per platform (`ps2`, `gba`; user, 2027-01-01), by Drive API v3. The leave asked for (`drive.file`) covers only what LumenDo made itself.
  * A game goes by its system and its file's name without the extension, so another device with the same ROM finds its
- * saves; files and folder are found by a private mark ([MARK]), whatever the player renames them to or wherever they go.
+ * saves; files and folders are found by a private mark ([MARK]), whatever the player renames them to or wherever they go.
  */
 class DriveSaves(private val http: DriveHttp, private val access: DriveAccess) : SaveServer {
     override val place = SaveServer.DRIVE
@@ -46,6 +46,7 @@ class DriveSaves(private val http: DriveHttp, private val access: DriveAccess) :
 
     /** Two games ending together make one folder, not two. */
     private val folderLock = Mutex()
+    private var arranged = false
 
     override suspend fun keyOf(game: GameEntry): String? {
         val system = game.launchExtras[Emulation.EXTRA_SYSTEM] ?: return null
@@ -60,8 +61,8 @@ class DriveSaves(private val http: DriveHttp, private val access: DriveAccess) :
         val existing = find(markOf(key), FILE_FIELDS)?.getString("id")
         val about = JSONObject().put("mimeType", ZIP)
         if (existing == null) {
-            about.put("name", "${key.substringAfter('/')} (${key.substringBefore('/')}).zip")
-                .put("parents", org.json.JSONArray().put(folder()))
+            about.put("name", "${key.substringAfter('/')}.zip")
+                .put("parents", org.json.JSONArray().put(folderLock.withLock { platformFolder(key.substringBefore('/')) }))
                 .put("appProperties", JSONObject().put(MARK, markOf(key)))
         }
         val session = call(
@@ -80,14 +81,55 @@ class DriveSaves(private val http: DriveHttp, private val access: DriveAccess) :
     suspend fun account(): String? =
         json(call("GET", "$API/about?fields=user(emailAddress)")).optJSONObject("user")?.optString("emailAddress")?.takeIf { it.isNotBlank() }
 
-    private suspend fun folder(): String = folderLock.withLock {
-        find(FOLDER_MARK, "id")?.getString("id") ?: json(
-            call(
-                "POST", "$FILES?fields=id", mapOf("Content-Type" to JSON),
-                JSONObject().put("name", FOLDER_NAME).put("mimeType", "application/vnd.google-apps.folder")
-                    .put("appProperties", JSONObject().put(MARK, FOLDER_MARK)).toString().toByteArray(Charsets.UTF_8),
-            ),
-        ).optString("id").ifBlank { throw DriveException(BAD_ANSWER) }
+    /**
+     * Once, for a folder from before the platforms had theirs: its zips go to their platform's folder, and it gets
+     * [FOLDER_NAME] unless the player has renamed it. Files keep their ids and marks, so nothing is ever looked for
+     * elsewhere; one the player moved or renamed stays as it is. Stopped halfway, it goes on the next time.
+     */
+    suspend fun arrange() = folderLock.withLock {
+        if (arranged) return@withLock
+        val top = find(FOLDER_MARK, "id,name,appProperties") ?: return@withLock
+        if (top.optJSONObject("appProperties")?.optString(LAYOUT) != LAYOUT_NOW) {
+            val id = top.getString("id")
+            val folders = mutableMapOf<String, String>()
+            for (file in zipsIn(id)) {
+                val (name, system) = OLD_NAME.matchEntire(file.optString("name"))?.destructured ?: continue
+                if (Emulation.system(system) == null) continue
+                val folder = folders.getOrPut(system) { platformFolder(system) }
+                change("${file.getString("id")}?addParents=$folder&removeParents=$id&fields=id", JSONObject().put("name", "$name.zip"))
+            }
+            val about = JSONObject().put("appProperties", JSONObject().put(LAYOUT, LAYOUT_NOW))
+            if (top.optString("name") == OLD_FOLDER_NAME) about.put("name", FOLDER_NAME)
+            change("$id?fields=id", about)
+        }
+        arranged = true
+    }
+
+    private suspend fun change(file: String, about: JSONObject) =
+        call("PATCH", "$FILES/$file", mapOf("Content-Type" to JSON), about.toString().toByteArray(Charsets.UTF_8))
+
+    private suspend fun zipsIn(folder: String): List<JSONObject> = buildList {
+        val query = "'$folder' in parents and mimeType = '$ZIP' and trashed = false"
+        var page = ""
+        do {
+            val answer = json(call("GET", "$FILES?q=${encode(query)}&pageSize=100&fields=${encode("nextPageToken,files(id,name)")}$page"))
+            val files = answer.optJSONArray("files") ?: break
+            for (i in 0 until files.length()) add(files.getJSONObject(i))
+            page = "&pageToken=" + encode(answer.optString("nextPageToken").ifEmpty { break })
+        } while (true)
+    }
+
+    /** [system]'s folder, made when it isn't there; with [folderLock] held. */
+    private suspend fun platformFolder(system: String): String =
+        folder("$FOLDER_MARK/$system", system) { put("parents", org.json.JSONArray().put(folder(FOLDER_MARK, FOLDER_NAME) {})) }
+
+    private suspend fun folder(mark: String, name: String, more: suspend JSONObject.() -> Unit): String {
+        find(mark, "id")?.let { return it.getString("id") }
+        val about = JSONObject().put("name", name).put("mimeType", "application/vnd.google-apps.folder")
+            .put("appProperties", JSONObject().put(MARK, mark).put(LAYOUT, LAYOUT_NOW))
+        about.more()
+        return json(call("POST", "$FILES?fields=id", mapOf("Content-Type" to JSON), about.toString().toByteArray(Charsets.UTF_8)))
+            .optString("id").ifBlank { throw DriveException(BAD_ANSWER) }
     }
 
     /** The newest file marked [mark] that isn't in the bin. */
@@ -152,7 +194,8 @@ class DriveSaves(private val http: DriveHttp, private val access: DriveAccess) :
     companion object {
         /** The one leave LumenDo asks for: the files it made itself. */
         const val SCOPE = "https://www.googleapis.com/auth/drive.file"
-        const val FOLDER_NAME = "LumenDo"
+        const val FOLDER_NAME = "LumenDo Saves"
+        private const val OLD_FOLDER_NAME = "LumenDo"
 
         private const val API = "https://${DriveHttp.HOST}/drive/v3"
         private const val FILES = "$API/files"
@@ -160,6 +203,13 @@ class DriveSaves(private val http: DriveHttp, private val access: DriveAccess) :
         private const val FILE_FIELDS = "id,headRevisionId"
         private const val MARK = "lumendo"
         private const val FOLDER_MARK = "folder"
+
+        /** How the folder is arranged, a private property of it: [LAYOUT_NOW] has a folder per platform. */
+        private const val LAYOUT = "layout"
+        private const val LAYOUT_NOW = "2"
+
+        /** `Gran Turismo 4 (ps2).zip`: a zip's name when they were all in one folder. */
+        private val OLD_NAME = Regex("(.+) \\(([a-z0-9]+)\\)\\.zip")
         private const val ZIP = "application/zip"
         private const val JSON = "application/json; charset=UTF-8"
         private const val BAD_ANSWER = "Google Drive's answer couldn't be read."

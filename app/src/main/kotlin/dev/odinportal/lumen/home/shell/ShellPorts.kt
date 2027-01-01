@@ -796,6 +796,12 @@ interface SaveSyncPort {
 
     suspend fun sendAll(system: String) = dev.odinportal.lumen.core.saves.SavesMoved()
     suspend fun getAll(system: String) = dev.odinportal.lumen.core.saves.SavesMoved()
+
+    /** How the saves of each game that closed went. */
+    val ended: kotlinx.coroutines.flow.Flow<dev.odinportal.lumen.core.saves.SaveSyncResult> get() = kotlinx.coroutines.flow.emptyFlow()
+
+    /** A short message on top of whatever is on screen; false when it can't be shown there. */
+    fun sayOverGame(message: String, ok: Boolean): Boolean = false
 }
 
 object NoSaveSync : SaveSyncPort {

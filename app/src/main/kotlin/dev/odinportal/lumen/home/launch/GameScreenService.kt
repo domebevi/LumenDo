@@ -613,6 +613,13 @@ class GameScreenService : AccessibilityService() {
             connected?.guideFade?.lumenInFront()
         }
 
+        /** LumenDo: a short message on top of the game (its saves synced; user, 2027-01-01); false without the service. */
+        internal fun say(message: String, ok: Boolean): Boolean {
+            val service = connected ?: return false
+            service.main.post { service.toast.show(message, ok, showMs = OverlayToast.NEWS_MS) }
+            return true
+        }
+
         /** Back to the game through the soft dissolve ([GuideFade.leave]); without the service, [start] at once. */
         internal fun dissolveIntoGame(packageName: String, start: (quiet: Boolean) -> Unit) {
             val service = connected ?: return start(false)

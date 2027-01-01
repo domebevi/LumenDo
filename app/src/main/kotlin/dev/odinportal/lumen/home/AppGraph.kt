@@ -295,7 +295,22 @@ class AppGraph(private val app: Application) {
     }
     /** The sessions, with the saves sent as a game ends. */
     val sessions: dev.odinportal.lumen.core.session.SessionTracker by lazy {
-        dev.odinportal.lumen.core.saves.SaveSyncSessions(sessionTracker, saveSync, backgroundScope) { id -> libraryRepository.game(id) }
+        dev.odinportal.lumen.core.saves.SaveSyncSessions(sessionTracker, saveSync, backgroundScope, gameOf = { id -> libraryRepository.game(id) }) { result ->
+            savesEnded.emit(result)
+            if (result == dev.odinportal.lumen.core.saves.SaveSyncResult.SENT) arrangeDrive()
+        }
+    }
+    private val savesEnded = kotlinx.coroutines.flow.MutableSharedFlow<dev.odinportal.lumen.core.saves.SaveSyncResult>(extraBufferCapacity = 4)
+
+    /** LumenDo: the zips from before Drive had a folder per platform go to theirs, after a sync so that it never waits for it. */
+    private suspend fun arrangeDrive() {
+        if (uiSettingsRepository.currentAppPreferences().savesPlace != dev.odinportal.lumen.core.saves.SaveServer.DRIVE) return
+        try {
+            drive.saves.arrange()
+        } catch (e: java.io.IOException) {
+            // the next sync goes on with it
+            dev.odinportal.lumen.core.diagnostics.LumenLog.w("LumenDrive", "Couldn't arrange the saves", e.message)
+        }
     }
     /** The display Lumen is on (the Thor has two): where games open and whether the launch cover can show. */
     val lumenDisplay = dev.odinportal.lumen.home.display.LumenDisplay()
@@ -432,7 +447,10 @@ class AppGraph(private val app: Application) {
                 override suspend fun setPlace(place: String) = uiSettingsRepository.setSavesPlace(place)
                 override suspend fun syncs(game: dev.odinportal.lumen.core.library.GameEntry) = saveSync.syncs(game)
                 override suspend fun beforeLaunch(game: dev.odinportal.lumen.core.library.GameEntry) = saveSync.beforeLaunch(game)
-                override suspend fun sendAll(system: String) = saveSync.sendAll(system, libraryRepository.games.value)
+                override suspend fun sendAll(system: String) =
+                    saveSync.sendAll(system, libraryRepository.games.value).also { if (it.games > 0) backgroundScope.launch { arrangeDrive() } }
+                override val ended = savesEnded
+                override fun sayOverGame(message: String, ok: Boolean) = dev.odinportal.lumen.home.launch.GameScreenService.say(message, ok)
                 override suspend fun getAll(system: String) = saveSync.getAll(system, libraryRepository.games.value)
             },
             drive = drive,

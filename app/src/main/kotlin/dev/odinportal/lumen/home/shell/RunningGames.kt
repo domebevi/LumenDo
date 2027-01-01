@@ -411,6 +411,7 @@ class RunningGames(private val shell: ShellController) {
     }
 
     private fun playWithSaves(game: GameEntry, resume: Boolean) {
+        savesNews = null
         // LumenDo: a fresh start of a game whose saves sync first takes the server's when newer (user, 2026-12-20)
         val system = game.launchExtras[dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM]
         if (!resume && game.id.startsWith("rom:") && system != null && system in deps.saveSync.systems.value) {
@@ -419,11 +420,10 @@ class RunningGames(private val shell: ShellController) {
             deps.scope.launch {
                 try {
                     if (deps.saveSync.syncs(game)) {
-                        when (withTimeoutOrNull(SAVE_FETCH_MILLIS) { deps.saveSync.beforeLaunch(game) }) {
-                            dev.odinportal.lumen.core.saves.SaveSyncResult.FETCHED -> shell.showNotice(game.title, "Saves from ${dev.odinportal.lumen.core.saves.SaveServer.nameOf(deps.saveSync.place.value)}", NoticeKind.DONE)
-                            dev.odinportal.lumen.core.saves.SaveSyncResult.KEPT_LOCAL -> shell.showNotice(game.title, "Kept this device's saves", NoticeKind.INFO)
-                            else -> Unit
-                        }
+                        // told once the game is on screen: the loading screen would cover it
+                        val result = withTimeoutOrNull(SAVE_FETCH_MILLIS) { deps.saveSync.beforeLaunch(game) }
+                            ?: dev.odinportal.lumen.core.saves.SaveSyncResult.FAILED
+                        savesNews = savesNewsOf(result, deps.saveSync.place.value, starting = true)
                     }
                 } finally {
                     fetchingSavesFor = null
@@ -433,6 +433,14 @@ class RunningGames(private val shell: ShellController) {
             return
         }
         playNow(game, resume)
+    }
+
+    /** LumenDo: how the saves of the game being started went, until it is on screen. */
+    private var savesNews: SavesNews? = null
+
+    private fun tellSavesNews() {
+        savesNews?.let(shell::tell)
+        savesNews = null
     }
 
     private fun playNow(game: GameEntry, resume: Boolean) {
@@ -462,6 +470,7 @@ class RunningGames(private val shell: ShellController) {
         if (deps.preferences.loadingScreen.value && covers) {
             deps.launchCover.show(view, launch = { startGame(game, resume).also { started -> chimeWhenStopped = !started } }) {
                 sounds.play(UiSound.GAME_READY)
+                tellSavesNews()
                 deps.gameNativeDetection.launched(game)
                 // the game is on screen: a look now tells a hosted game's processes from its runner's library later
                 deps.scope.launch { if (runningGameId == game.id) privilegedLook(game.packageName) }
@@ -471,6 +480,12 @@ class RunningGames(private val shell: ShellController) {
         chimeWhenStopped = true
         launchingGame = view
         if (!startGame(game, resume)) launchingGame = null
+        if (savesNews != null) {
+            deps.scope.launch {
+                delay(SAVES_NEWS_MILLIS)
+                tellSavesNews()
+            }
+        }
     }
 
     /**
@@ -1114,6 +1129,8 @@ private const val RUNNING_LOOK_EVERY_MILLIS = 5_000L
 
 /** LumenDo: how long a start waits for the server's saves before the game starts anyway. */
 private const val SAVE_FETCH_MILLIS = 15_000L
+/** Without the loading screen nobody says when the game is up. */
+private const val SAVES_NEWS_MILLIS = 2_000L
 
 /** How long Switch to waits for Lumen to come forward before it goes ahead anyway. */
 private const val PANEL_SWITCH_FRONT_WAIT_MILLIS = 3_000L

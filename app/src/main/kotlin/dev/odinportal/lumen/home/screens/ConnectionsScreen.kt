@@ -138,7 +138,7 @@ internal fun connections(
         connection(
             ConnectionKeys.DRIVE,
             "Google Drive",
-            drive.problem?.takeIf { drive.connected } ?: "Your saves in a LumenDo folder on your Drive.",
+            drive.problem?.takeIf { drive.connected } ?: "Your saves in a ${dev.odinportal.lumen.core.drive.DriveSaves.FOLDER_NAME} folder on your Drive.",
             connected = drive.connected && drive.problem == null,
             status = when {
                 !drive.connected -> "Not connected"

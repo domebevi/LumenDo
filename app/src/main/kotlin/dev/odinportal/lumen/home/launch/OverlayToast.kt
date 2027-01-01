@@ -49,10 +49,14 @@ internal class OverlayToast(private val service: AccessibilityService, private v
     private val removal = Runnable { removeNow() }
 
     /** [hint]: a plain line (no tick), e.g. how to go home. */
-    fun show(message: String, ok: Boolean, hint: Boolean = false) {
-        removeNow()
+    fun show(
+        message: String,
+        ok: Boolean,
+        hint: Boolean = false,
         // a hint stays as long as its second press is still taken (DoubleHomeDetector.GUARDED_WINDOW_MILLIS)
-        val showMs = if (hint) DoubleHomeDetector.GUARDED_WINDOW_MILLIS else SHOW_MS
+        showMs: Long = if (hint) DoubleHomeDetector.GUARDED_WINDOW_MILLIS else SHOW_MS,
+    ) {
+        removeNow()
         val settings = uiSettings.value
         val owner = OverlayOwner()
         val topPx = service.resources.displayMetrics.heightPixels * TOP_SHARE
@@ -122,14 +126,16 @@ internal class OverlayToast(private val service: AccessibilityService, private v
         runCatching { service.getSystemService(WindowManager::class.java).removeView(view) }
     }
 
-    private companion object {
-        const val TAG = "LumenToast"
-        const val SHOW_MS = 1_600L
-        const val FADE_MS = 160
-        const val REMOVE_GRACE_MS = 100L
+    companion object {
+        /** For news the player didn't ask for, which takes a moment to notice. */
+        const val NEWS_MS = 3_000L
+        private const val TAG = "LumenToast"
+        private const val SHOW_MS = 1_600L
+        private const val FADE_MS = 160
+        private const val REMOVE_GRACE_MS = 100L
 
         /** The pill's top, as a share of the screen's height. */
-        const val TOP_SHARE = 0.05f
+        private const val TOP_SHARE = 0.05f
     }
 }
 

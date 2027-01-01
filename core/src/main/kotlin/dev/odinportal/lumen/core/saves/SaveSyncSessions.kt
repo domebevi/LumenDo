@@ -16,6 +16,8 @@ class SaveSyncSessions(
     private val sync: SaveSync,
     private val scope: CoroutineScope,
     private val gameOf: (String) -> GameEntry?,
+    /** How a closed game's saves went, to tell the player. */
+    private val onEnded: suspend (SaveSyncResult) -> Unit = {},
 ) : SessionTracker {
     override suspend fun onGameLaunched(game: GameEntry, atMillis: Long) {
         inner.onGameLaunched(game, atMillis)
@@ -40,6 +42,6 @@ class SaveSyncSessions(
 
     private fun send(gameId: String, at: Long) {
         val game = gameOf(gameId) ?: return
-        scope.launch { sync.ended(game, at) }
+        scope.launch { onEnded(sync.ended(game, at)) }
     }
 }
