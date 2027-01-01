@@ -98,6 +98,7 @@ class AppGraph(private val app: Application) {
             app,
             dev.odinportal.lumen.core.screenscraper.ScreenScraperStore(AndroidKeystoreCipher(), DataStoreSealedStorage(app)),
             dev.odinportal.lumen.core.screenscraper.ScreenScraperConnection("LumenDo/${BuildConfig.VERSION_NAME} (Android launcher)"),
+            dev.odinportal.lumen.core.retro.SafRomFiles(app),
         )
     }
 

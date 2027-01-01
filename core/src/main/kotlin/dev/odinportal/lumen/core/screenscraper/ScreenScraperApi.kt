@@ -23,11 +23,15 @@ data class ScreenScraperLogin(val user: String, val password: String, val devId:
     override fun toString(): String = "ScreenScraperLogin"
 }
 
+/** What tells a ROM file apart: its CRC-32 (eight capital hex digits) and its size. */
+data class RomPrint(val crc: String, val size: Long)
+
 /** What the account may still ask today; null when ScreenScraper didn't say. */
 data class ScreenScraperQuota(val usedToday: Int?, val perDay: Int?)
 
 /**
- * ScreenScraper's API v2 (`https://api.screenscraper.fr/webapi2.php`), as RomM 5.4.1 reads it
+ * ScreenScraper's API v2 (`https://api.screenscraper.fr/webapi2.php`, read on 2027-01-01; for apps that are free and
+ * public), its JSON as RomM 5.4.1 reads it
  * (`adapters/services/screenscraper.py`, `handler/metadata/ss_handler.py`).
  */
 object ScreenScraperApi {
@@ -65,12 +69,14 @@ object ScreenScraperApi {
 
     fun accountUrl(login: ScreenScraperLogin): String = url("ssuserInfos.php", login)
 
-    /** The game [fileName] is, by its name as ScreenScraper lists it (no ROM is read or sent). */
-    fun gameUrl(login: ScreenScraperLogin, systemId: Int, fileName: String): String = url(
+    /** The game [fileName] is, by its checksum or its name. ScreenScraper's rules want a checksum and the size with every file. */
+    fun gameUrl(login: ScreenScraperLogin, systemId: Int, fileName: String, print: RomPrint): String = url(
         "jeuInfos.php", login,
         "systemeid" to systemId.toString(),
         "romtype" to if (typeOf(fileName) in DISC_TYPES) "iso" else "rom",
         "romnom" to fileName,
+        "crc" to print.crc,
+        "romtaille" to print.size.toString(),
     )
 
     fun gameByIdUrl(login: ScreenScraperLogin, gameId: String): String = url("jeuInfos.php", login, "gameid" to gameId)

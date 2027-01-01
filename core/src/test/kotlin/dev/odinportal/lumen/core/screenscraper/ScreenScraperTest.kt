@@ -6,6 +6,8 @@ import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.metadata.HttpNotFoundException
 import dev.odinportal.lumen.core.metadata.ServerArt
 import dev.odinportal.lumen.core.metadata.ServerArtSource
+import dev.odinportal.lumen.core.retro.RomFileInfo
+import dev.odinportal.lumen.core.retro.RomFiles
 import dev.odinportal.lumen.core.steam.MemoryStorage
 import dev.odinportal.lumen.core.steam.XorCipher
 import kotlinx.coroutines.runBlocking
@@ -32,9 +34,14 @@ class ScreenScraperTest {
     private val login = ScreenScraperLogin("dome", "p&ss", "dev", "dev secret")
     private val http = FakeHttp()
     private val storage = MemoryStorage()
+    private var size = 9L
+    private val files = object : RomFiles {
+        override suspend fun info(documentUri: String) = RomFileInfo("", size, 0)
+        override fun open(documentUri: String): InputStream = "123456789".byteInputStream()
+    }
     private var now = Instant.parse("2027-01-01T12:00:00Z").toEpochMilli()
 
-    private fun scraper() = ScreenScraper(RuntimeEnvironment.getApplication(), ScreenScraperStore(XorCipher(), storage), http) { now }
+    private fun scraper() = ScreenScraper(RuntimeEnvironment.getApplication(), ScreenScraperStore(XorCipher(), storage), http, files) { now }
 
     private suspend fun connected(): ScreenScraper = scraper().also {
         http.answers += "ssuserInfos" to Reply(200, ACCOUNT)
@@ -45,7 +52,7 @@ class ScreenScraperTest {
     private fun rom(system: String = "megadrive", file: String = "Sonic The Hedgehog (USA, Europe).md") = GameEntity(
         id = "rom:$file", source = GameSource.EMULATION.name, title = Emulation.titleOf(file), packageName = "", componentClass = null,
         iconUri = null, coverUri = null, heroUri = null, logoUri = null,
-        launchExtras = mapOf(Emulation.EXTRA_SYSTEM to system, Emulation.EXTRA_DOCUMENT_ID to "primary:ROMs/$system/$file"), updatedAt = 0,
+        launchExtras = mapOf(Emulation.EXTRA_SYSTEM to system, Emulation.EXTRA_DOCUMENT_ID to "primary:ROMs/$system/$file", Emulation.EXTRA_DOCUMENT_URI to "content://roms/$file"), updatedAt = 0,
     )
 
     @Test
@@ -127,12 +134,17 @@ class ScreenScraperTest {
         val scraper = connected()
         http.answers["romnom="] = Reply(200, SONIC)
         assertEquals("SEGA", scraper.art(rom())!!.publisher)
-        assertTrue(http.asked.single().contains("systemeid=1&romtype=rom&romnom=Sonic+The+Hedgehog+%28USA%2C+Europe%29.md"))
+        assertTrue(http.asked.single().contains("systemeid=1&romtype=rom&romnom=Sonic+The+Hedgehog+%28USA%2C+Europe%29.md&crc=CBF43926&romtaille=9"))
 
         http.answers["romnom="] = Reply(404, "Erreur : Rom/Iso/Dossier non trouvée !")
         http.answers["jeuRecherche"] = Reply(200, """{"response":{"jeux":[{"id":"3","noms":[{"region":"wor","text":"Sonic The Hedgehog"}]},{"id":"4","noms":[{"region":"wor","text":"Sonic The Hedgehog 2"}]}]}}""")
         http.answers["gameid=3"] = Reply(200, SONIC)
         assertEquals("SEGA", scraper.art(rom())!!.publisher)
+
+        http.asked.clear()
+        size = 30L * 1024 * 1024 * 1024
+        assertEquals("SEGA", scraper.art(rom())!!.publisher)
+        assertFalse("a file too big to read whole goes by its title", http.asked.any { "romnom=" in it })
 
         http.answers["jeuRecherche"] = Reply(200, """{"response":{"jeux":[{}]}}""")
         assertNull("no such game", scraper.art(rom()))

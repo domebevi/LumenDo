@@ -9,8 +9,10 @@ import dev.odinportal.lumen.core.metadata.SealedStorage
 import dev.odinportal.lumen.core.metadata.SecretCipher
 import dev.odinportal.lumen.core.metadata.ServerArt
 import dev.odinportal.lumen.core.metadata.ServerArtSource
+import dev.odinportal.lumen.core.retro.RomFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +31,7 @@ import java.net.URL
 import java.security.GeneralSecurityException
 import java.time.Instant
 import java.time.ZoneId
+import java.util.zip.CRC32
 
 /** What Settings shows of ScreenScraper. */
 data class ScreenScraperState(
@@ -114,7 +117,8 @@ class ScreenScraperConnection(private val userAgent: String) : ScreenScraperHttp
 
 /**
  * LumenDo (user, 2027-01-01): the ROMs' covers, backgrounds, logos, videos and details straight from ScreenScraper, with
- * the player's own account and no RomM server. A game is looked up by its file's name, then by its title.
+ * the player's own account and no RomM server. A game is looked up by its file (checksum, size and name), then by its title;
+ * a very big file, slow to read whole, by its title only.
  *
  * One request at a time, which is what a free account may do. When ScreenScraper can't answer (the day's requests are
  * used, it is closed or down) the other sources stand in, and the game is owed: asked about again later ([owes]).
@@ -123,6 +127,7 @@ class ScreenScraper(
     context: Context,
     private val store: ScreenScraperStore,
     private val http: ScreenScraperHttp,
+    private val files: RomFiles,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ServerArtSource {
     private val mutable = MutableStateFlow(ScreenScraperState())
@@ -211,7 +216,8 @@ class ScreenScraper(
         asking = key
         if (clock() < closedUntil) return null.also { owe(key) }
         return try {
-            val art = find(ScreenScraperApi.gameUrl(login, systemId, file))?.let { ScreenScraperApi.parseGame(it, system, file) }
+            val art = printOf(game)?.let { find(ScreenScraperApi.gameUrl(login, systemId, file, it)) }
+                ?.let { ScreenScraperApi.parseGame(it, system, file) }
                 ?: byTitle(login, systemId, system, file)
             settle(key)
             art
@@ -221,6 +227,28 @@ class ScreenScraper(
         } catch (_: JSONException) {
             LumenLog.w(TAG, "ScreenScraper's answer couldn't be read")
             owe(key)
+            null
+        }
+    }
+
+    /** [game]'s file read whole for its checksum; null when it is too big for that or can't be read. */
+    private suspend fun printOf(game: GameEntity): RomPrint? = withContext(Dispatchers.IO) {
+        val uri = game.launchExtras[Emulation.EXTRA_DOCUMENT_URI] ?: return@withContext null
+        val size = files.info(uri)?.size ?: return@withContext null
+        if (size !in 1..MAX_PRINT_BYTES) return@withContext null
+        try {
+            files.open(uri)?.use { input ->
+                val crc = CRC32()
+                val buffer = ByteArray(1024 * 1024)
+                while (true) {
+                    ensureActive()
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    crc.update(buffer, 0, read)
+                }
+                RomPrint("%08X".format(crc.value), size)
+            }
+        } catch (_: IOException) {
             null
         }
     }
@@ -384,6 +412,7 @@ class ScreenScraper(
         private const val TAG = "LumenScreenScraper"
         private const val OWED_PREFS = "lumendo_screenscraper"
         private const val QUOTA_USED = 430
+        private const val MAX_PRINT_BYTES = 2L * 1024 * 1024 * 1024
         private const val MAX_TEXT_BYTES = 8L * 1024 * 1024
         private const val SHORT_WAIT_MS = 10 * 60_000L
         private const val LONG_WAIT_MS = 60 * 60_000L
