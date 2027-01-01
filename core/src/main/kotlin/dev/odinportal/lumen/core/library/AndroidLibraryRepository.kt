@@ -125,6 +125,7 @@ class AndroidLibraryRepository(
         withContext(ioDispatcher) {
             refreshMutex.withLock {
                 adoptHeldGrantsOnce()
+                forgetSavesFolder()
                 linkSteamFolderIfUnset()
                 val results = sources.map { refreshSource(it) }
                 lastRefreshState.value = RefreshReport(clock(), results)
@@ -285,7 +286,23 @@ class AndroidLibraryRepository(
     }
 
     /** LumenDo: the SYSTEMS folder: a folder per emulator, with its saves and settings as the emulator itself keeps them. */
-    suspend fun setSavesFolder(uri: Uri) = setFolder(uri, { it.savesTreeUri }, settings::setSavesTreeUri)
+    suspend fun setSavesFolder(uri: Uri) {
+        require(!isOldSaves(uri)) { "SAVES isn't used any more: choose SYSTEMS." }
+        setFolder(uri, { it.savesTreeUri }, settings::setSavesTreeUri)
+    }
+
+    /**
+     * LumenDo (user, 2027-01-01): the SAVES folder from before SYSTEMS isn't used any more, even when it is there again: one
+     * still chosen is forgotten, and nothing syncs or is set in an emulator until SYSTEMS is chosen. Its files stay.
+     */
+    private suspend fun forgetSavesFolder() {
+        val chosen = settings.currentAppPreferences().savesTreeUri?.let(Uri::parse)?.takeIf(::isOldSaves) ?: return
+        settings.setSavesTreeUri(null)
+        releaseReadGrantIfUnused(chosen)
+    }
+
+    private fun isOldSaves(location: Uri): Boolean =
+        runCatching { Emulation.fileNameOf(SafLocation.documentId(location).trimEnd('/')) }.getOrNull()?.lowercase() in setOf("saves", "save")
 
     suspend fun clearSavesFolder() = clearFolder({ it.savesTreeUri }, settings::setSavesTreeUri)
 

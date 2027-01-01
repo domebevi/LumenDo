@@ -137,6 +137,45 @@ class SystemsFolderTest {
         assertEquals("$card/SYSTEMS/Dolphin/GC", saves("gc"))
     }
 
+    /** user, 2027-01-01: SAVES came back after it was renamed; everything of RetroArch's that isn't his stays at its default. */
+    @Test
+    fun nothingOfRetroArchsNamesTheOldSavesAnyMore() {
+        disk[cfg] = "savefile_directory = \"$card/SYSTEMS/RetroArch/saves\"\nsavestate_directory = \"$card/SAVES/RetroArch/states\"\n" +
+            "screenshot_directory = \"$card/Saves/RetroArch/screenshots\"\nplaylist_directory = \"$card/Other\"\nsystem_directory = \"$card/BIOS\"\n"
+        disk["$card/SYSTEMS/RetroArch/saves/a.srm"] = "1"
+        disk["$card/BIOS/scph1001.bin"] = "1"
+        disk["$card/SAVES/RetroArch/states/a.state"] = "1"
+        val core = "$card/SYSTEMS/RetroArch/config/mGBA/mGBA.cfg"
+        disk[core] = "savefile_directory = \"$card/Saves/RetroArch/saves\"\naspect_ratio_index = \"22\"\n"
+        assertEquals(EmulatorPlan.Set(), plan(retroArch))
+        assertEquals(EmulatorEdit.DONE, apply(retroArch))
+        assertEquals("the core's own folder goes, its other settings stay", "aspect_ratio_index = \"22\"\n", disk[core])
+        assertTrue(config(), "screenshot_directory = \"default\"" in config() && "playlist_directory = \"$card/Other\"" in config())
+        assertEquals("its states are still there", "1", disk["$card/SAVES/RetroArch/states/a.state"])
+        assertEquals(EmulatorPlan.MakeFolder("RetroArch/states"), plan(retroArch))
+        disk["$card/SYSTEMS/RetroArch/states/a.state"] = "1"
+        assertEquals(EmulatorEdit.DONE, apply(retroArch))
+        assertEquals(EmulatorPlan.InPlace, plan(retroArch))
+        assertTrue(config(), "/saves/" !in config().lowercase())
+    }
+
+    @Test
+    fun dolphinsFolderIsTheOneInsideAndASettingLeftInSavesIsNamed() {
+        val dolphin = "com.joeyos.dolphinemu"
+        val prefs = "/data/user/0/$dolphin/shared_prefs/${dolphin}_preferences.xml"
+        disk["$card/SYSTEMS/RetroArch/saves/a"] = "1"
+        assertEquals(EmulatorPlan.MakeFolder("dolphin/dolphin-emu"), plan(dolphin))
+        disk["$card/SYSTEMS/dolphin/dolphin-emu/Config/Dolphin.ini"] = "[Core]\nSlotA = 8\nGCIFolderAPath = $card/Saves/Dolphin/GC\n"
+        disk[prefs] = "<map><string name=\"userDirectoryMode\">3</string><string name=\"customUserDirPath\">$card/Saves/Dolphin</string></map>"
+        assertEquals(EmulatorEdit.DONE, apply(dolphin))
+        assertTrue(disk.getValue(prefs), "$card/SYSTEMS/dolphin/dolphin-emu</string>" in disk.getValue(prefs))
+        emulator = dolphin
+        assertEquals("$card/SYSTEMS/dolphin/dolphin-emu/GC", saves("gc"))
+        assertEquals(EmulatorPlan.NamesOldSaves("GCIFolderAPath"), plan(dolphin))
+        disk["$card/SYSTEMS/dolphin/dolphin-emu/Config/Dolphin.ini"] = "[Core]\nSlotA = 8\n"
+        assertEquals(EmulatorPlan.InPlace, plan(dolphin))
+    }
+
     @Test
     fun savesOutsideSystemsAndRomsDontSync() {
         emulator = "$retroArch/mgba"
