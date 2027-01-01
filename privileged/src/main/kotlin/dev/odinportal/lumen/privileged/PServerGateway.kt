@@ -177,6 +177,12 @@ class PServerGateway internal constructor(
     override suspend fun retroArchCores(app: RetroArchApp): Map<String, Long>? =
         RetroArchCoreList.parse(execRaw(PServerExecCommand.retroArchCores(app)))
 
+    override suspend fun holdsFiles(folder: EmulatorOwnFolder): Boolean? = EmulatorStart.parse(execRaw(PServerExecCommand.holdsFiles(folder)))
+
+    override suspend fun edenFirmware(): Map<String, Long>? = EdenFirmware.parse(execRaw(PServerExecCommand.edenFirmware()))
+
+    override suspend fun hasAllFiles(app: AllFilesApp): Boolean? = EmulatorStart.parse(execRaw(PServerExecCommand.hasAllFiles(app)))
+
     override suspend fun grantQuickSettings(): Boolean = DeviceQuickSettings.ok(execRaw(PServerExecCommand.grantQuickSettings(ownPackage)))
 
     /** The command's first line of output; null without a connection, on a failure, or for a refused value. */

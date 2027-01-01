@@ -14,6 +14,7 @@ import dev.odinportal.lumen.core.emulators.EmulatorSettings
 import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.shell.makeEmulatorFolders
 import dev.odinportal.lumen.home.shell.setEmulatorFolders
 import dev.odinportal.lumen.home.ui.SettingsItem
 
@@ -70,9 +71,9 @@ internal fun emulatorPlanAbout(plan: EmulatorPlan, retroArch: Boolean): String? 
         else -> "A sets it to its folder in SYSTEMS."
     }
     is EmulatorPlan.ChooseInApp -> "A opens it: choose SYSTEMS/${plan.name} in its settings."
-    is EmulatorPlan.MakeFolder -> "Make a ${plan.name} folder in SYSTEMS first."
+    is EmulatorPlan.MakeFolder -> "A makes ${plan.name} in SYSTEMS."
     is EmulatorPlan.MoveSaves -> "Move its files to SYSTEMS/${plan.name} first."
-    is EmulatorPlan.NamesOldSaves -> "A opens it: its setting ${plan.key} still uses the old SAVES folder."
+    EmulatorPlan.AllowFiles -> "A opens Android's page: allow it to use all files, or it can't reach SYSTEMS."
     EmulatorPlan.Stays -> "Android doesn't let its data be moved."
     EmulatorPlan.NoSystemsFolder -> "Choose the SYSTEMS folder first."
     EmulatorPlan.Unknown -> "A opens it: LumenDo reads its folders once it has been set up."
@@ -94,7 +95,12 @@ fun EmulatorFoldersScreen(controller: ShellController, entry: BackStackEntry) {
     }
     val items = places?.let { found ->
         emulatorFolderItems(packages, found, systems, bios) { name, plan ->
-            if (plan is EmulatorPlan.Set) controller.setEmulatorFolders(name) { visits++ } else controller.openApp(name, Emulation.emulatorName(name))
+            when (plan) {
+                is EmulatorPlan.Set -> controller.setEmulatorFolders(name) { visits++ }
+                is EmulatorPlan.MakeFolder -> controller.makeEmulatorFolders(name) { visits++ }
+                EmulatorPlan.AllowFiles -> controller.openSystemScreen { controller.deps.systemActions.openAllFilesAccess(name) }
+                else -> controller.openApp(name, Emulation.emulatorName(name))
+            }
         }
     }
     PlatformPage(controller, entry, "Emulators' folders", items.orEmpty())

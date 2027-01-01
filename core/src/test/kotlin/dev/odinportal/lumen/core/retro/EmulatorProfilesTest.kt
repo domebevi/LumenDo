@@ -53,7 +53,7 @@ class EmulatorProfilesTest {
         fun folder(text: String?) = PpssppProfile.folder("org.ppsspp.ppsspp", text, null)
         assertEquals("/storage/emulated/0/PSP/SYSTEM", folder(null))
         assertEquals("/storage/emulated/0/PSP/SYSTEM", folder("content://com.android.externalstorage.documents/tree/primary%3APSP"))
-        assertEquals("/storage/1234-ABCD/SAVE/PPSSPP/PSP/SYSTEM", folder("content://com.android.externalstorage.documents/tree/1234-ABCD%3ASAVE%2FPPSSPP\n"))
+        assertEquals("/storage/1234-ABCD/SYSTEMS/PPSSPP/PSP/SYSTEM", folder("content://com.android.externalstorage.documents/tree/1234-ABCD%3ASYSTEMS%2FPPSSPP\n"))
         assertNull(folder("content://com.example.cloud/tree/x"))
     }
 
@@ -65,8 +65,8 @@ class EmulatorProfilesTest {
         val sd = "<map>\n    <int name=\"userDirectoryMode\" value=\"2\" />\n</map>"
         assertEquals("/storage/1234-ABCD/dolphin-emu", folder(sd))
         assertNull(folder(sd, sd = null))
-        val custom = "<map><string name=\"customUserDirPath\">/storage/1234-ABCD/SAVE &amp; co/dolphin-emu</string><int name=\"userDirectoryMode\" value=\"3\" /></map>"
-        assertEquals("/storage/1234-ABCD/SAVE & co/dolphin-emu", folder(custom))
+        val custom = "<map><string name=\"customUserDirPath\">/storage/1234-ABCD/SYSTEMS &amp; co/dolphin-emu</string><int name=\"userDirectoryMode\" value=\"3\" /></map>"
+        assertEquals("/storage/1234-ABCD/SYSTEMS & co/dolphin-emu", folder(custom))
         val out = DolphinCsProfile.signedIn(mapOf("Config/Dolphin.ini" to "[Core]\n"), "Dome", token)
         assertEquals(
             mapOf("Config/RetroAchievements.ini" to "[Achievements]\nEnabled = True\nUsername = Dome\nApiToken = $token\nHardcoreEnabled = False\n"),

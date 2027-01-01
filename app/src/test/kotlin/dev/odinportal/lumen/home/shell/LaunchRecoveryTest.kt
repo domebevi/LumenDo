@@ -26,8 +26,8 @@ class LaunchRecoveryTest {
     @Test
     fun aRomWithoutAnyEmulatorOffersTheFirstEmulatorsStorePage() {
         val get = recovery(rom, emptyList()) as LaunchRecovery.GetApp
-        assertEquals("com.github.stenzek.duckstation", get.packageName)
-        assertEquals("https://play.google.com/store/apps/details?id=com.github.stenzek.duckstation", get.storeUrl)
+        assertEquals("com.retroarch.aarch64", get.packageName)
+        assertEquals("https://play.google.com/store/apps/details?id=com.retroarch.aarch64", get.storeUrl)
     }
 
     @Test

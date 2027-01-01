@@ -116,6 +116,8 @@ class ShellDependencies(
     val retroArchSaves: dev.odinportal.lumen.core.emulators.RetroArchSaves? = null,
     /** LumenDo: what the SYSTEMS folder holds for each emulator; null in tests. */
     val systemsFolder: dev.odinportal.lumen.core.emulators.SystemsFolder? = null,
+    /** LumenDo: what the BIOS folder holds for each system; null in tests. */
+    val emulatorBios: dev.odinportal.lumen.core.emulators.EmulatorBios? = null,
     /** Settings > Report a problem's build, device and log details. */
     val problemReport: dev.odinportal.lumen.home.report.ProblemReportSource = dev.odinportal.lumen.home.report.NoProblemReportSource,
     /** PC streaming (Sunshine, Apollo): the host's games imported and launched through Moonlight. */

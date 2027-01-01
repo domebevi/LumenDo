@@ -300,6 +300,7 @@ private fun DestinationHost(controller: ShellController, saveableStateHolder: Sa
                 is Destination.Connections -> dev.odinportal.lumen.home.screens.ConnectionsScreen(controller, entry, destination.start)
                 is Destination.Platform -> dev.odinportal.lumen.home.screens.PlatformScreen(controller, entry, destination.system)
                 Destination.Emulators -> dev.odinportal.lumen.home.screens.EmulatorsScreen(controller, entry)
+                Destination.BiosFiles -> dev.odinportal.lumen.home.screens.BiosFilesScreen(controller, entry)
                 Destination.EmulatorFolders -> dev.odinportal.lumen.home.screens.EmulatorFoldersScreen(controller, entry)
                 is Destination.EmulatorSettings -> dev.odinportal.lumen.home.screens.EmulatorSettingsScreen(controller, entry, destination.system)
                 Destination.BackUp -> dev.odinportal.lumen.home.screens.BackUpScreen(controller, entry)

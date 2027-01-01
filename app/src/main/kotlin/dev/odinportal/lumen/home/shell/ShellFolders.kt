@@ -117,7 +117,11 @@ fun ShellController.pickSavesFolder() = pickSuggested(
 
 fun ShellController.pickBiosFolder() = pickSuggested(
     { (deps.libraryActions.biosFolder.value?.let(::pickerStart)) ?: deps.libraryActions.suggestedBiosFolder() ?: deps.libraryActions.romsFolder.value?.let(::pickerStart) },
-) { treeUri -> deps.libraryActions.setBiosFolder(treeUri) }
+) { treeUri ->
+    deps.libraryActions.setBiosFolder(treeUri)
+    // a folder per system, as ROMS has (user, 2027-01-01)
+    deps.emulatorBios?.makeFolders()
+}
 
 private fun ShellController.pickSuggested(start: suspend () -> String?, store: suspend (String) -> Unit) {
     sounds.play(UiSound.CONFIRM)
@@ -153,6 +157,16 @@ internal fun ShellController.setEmulatorFolders(packageName: String, done: () ->
         }
         val problem = emulatorEditNotice(result, name)
         if (problem == null) showNotice("$name is set", "It uses your folders from now on.", NoticeKind.DONE) else showNotice(problem.first, problem.second)
+        done()
+    }
+}
+
+/** LumenDo: makes [packageName]'s folder in SYSTEMS; [done] once it has been tried. */
+internal fun ShellController.makeEmulatorFolders(packageName: String, done: () -> Unit) {
+    val systems = deps.systemsFolder ?: return
+    sounds.play(UiSound.CONFIRM)
+    deps.scope.launch {
+        if (!systems.makeFolders(packageName)) showNotice("Couldn't make the folder", "Choose SYSTEMS again in Folders, and allow access.")
         done()
     }
 }

@@ -33,7 +33,7 @@ class Armsx2Test {
     }
 
     @Test
-    fun netherSx2StaysFirstWhenBothAreInstalled() {
-        assertEquals("xyz.aethersx2.android", Emulation.resolveEmulator(ps2, { true }, fileName = "Game.iso")?.packageName)
+    fun armsx2IsFirstWhenBothAreInstalled() {
+        assertEquals("com.armsx2", Emulation.resolveEmulator(ps2, { true }, fileName = "Game.iso")?.packageName)
     }
 }

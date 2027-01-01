@@ -150,6 +150,15 @@ interface PrivilegedGateway {
     /** LumenDo: the core files RetroArch [app] has, to their sizes; null when they can't be read ([RetroArchCoreList]). */
     suspend fun retroArchCores(app: RetroArchApp): Map<String, Long>? = null
 
+    /** LumenDo: whether an emulator's own [folder] has any file in it; null when it can't be read ([EmulatorStart]). */
+    suspend fun holdsFiles(folder: EmulatorOwnFolder): Boolean? = null
+
+    /** LumenDo: the firmware files Eden has, to their sizes; null when they can't be read ([EdenFirmware]). */
+    suspend fun edenFirmware(): Map<String, Long>? = null
+
+    /** LumenDo: whether Android lets [app] use every folder of the storage; null when it can't be read. */
+    suspend fun hasAllFiles(app: AllFilesApp): Boolean? = null
+
     /** Allows Lumen itself (only its own package) to change system settings and Do Not Disturb, so Quick settings needs no Allow. */
     suspend fun grantQuickSettings(): Boolean = false
 

@@ -1,5 +1,7 @@
 package dev.odinportal.lumen.home.screens
 
+import dev.odinportal.lumen.core.emulators.BiosState
+import dev.odinportal.lumen.core.emulators.EmulatorBios
 import dev.odinportal.lumen.core.emulators.EmulatorEdit
 import dev.odinportal.lumen.core.emulators.SavesByPlatform
 import dev.odinportal.lumen.core.retro.EmulatorFiles
@@ -84,6 +86,31 @@ class LumenDoEmulatorsTest {
         assertEquals("Install", rows.getValue("emulators:com.rfandango.haku_x").trailingText)
         rows.getValue("emulators:com.armsx2").onActivate!!()
         assertEquals("ARMSX2", pressed?.name)
+    }
+
+    /** user, 2027-01-01: an update is said, never installed by itself. */
+    @Test
+    fun anUpdateIsToldFromAVersionWrittenAnotherWay() {
+        assertTrue(EmulatorCatalog.isOlder("1.22.0_GIT", null, null, "1.22.2"))
+        assertFalse(EmulatorCatalog.isOlder("1.22.2_GIT", "1.22.0", null, "1.22.2"))
+        assertFalse("newer than the release", EmulatorCatalog.isOlder("v2.0.3", null, null, "2.0.2"))
+        assertFalse("never looked before", EmulatorCatalog.isOlder("2609b", null, null, "CS-3"))
+        assertTrue(EmulatorCatalog.isOlder("2609b", null, "CS-3", "CS-4"))
+        assertFalse(EmulatorCatalog.isOlder("2609b", "CS-4", "CS-3", "CS-4"))
+        val rows = emulatorItems(mapOf("com.armsx2" to "3.0.4"), emptyMap(), setOf("com.armsx2")) {}.associateBy { it.key }
+        assertEquals("Update", (rows.getValue("emulators:com.armsx2") as SettingsItem.Action).trailingText)
+    }
+
+    /** user, 2027-01-01: what is missing is said for the player's own games. */
+    @Test
+    fun theBiosFilesOfThePlayersGamesComeFirst() {
+        val states = EmulatorBios.FILES.map { BiosState(it, found = it.system == "psx") }
+        val rows = biosItems(states, setOf("psx", "switch")).drop(1).map { it as SettingsItem.Action }
+        assertEquals(listOf("PlayStation", "Nintendo Switch keys", "Nintendo Switch firmware"), rows.take(3).map { it.label })
+        assertEquals(listOf("Found", "Missing", "Optional"), rows.take(3).map { it.trailingText })
+        assertEquals("prod.keys, in BIOS/switch.", rows[1].about)
+        assertEquals("Not there", rows.first { it.label == "PlayStation 2" }.trailingText)
+        assertEquals("1 missing", (biosItem(biosMissing(states, setOf("psx", "switch"))) {} as SettingsItem.Action).trailingText)
     }
 
     @Test

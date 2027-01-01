@@ -34,10 +34,19 @@ class LumenDoEmulatorsTest {
         }
         assertEquals("DolphinCS", Emulation.emulatorName(dolphinCs))
         assertTrue("kept out of the Android tab", dolphinCs in Emulation.emulatorPackages)
-        // official Dolphin stays first when both are installed; the choice picks DolphinCS
+        // user, 2027-01-01: LumenDo's own comes first when both are installed; the choice picks the other
         val both = { pkg: String -> pkg == dolphinCs || pkg == "org.dolphinemu.dolphinemu" }
-        assertEquals("org.dolphinemu.dolphinemu", Emulation.resolveEmulator(gc, both)?.packageName)
-        assertEquals(dolphinCs, Emulation.resolveEmulator(gc, both, systemChoice = dolphinCs)?.packageName)
+        assertEquals(dolphinCs, Emulation.resolveEmulator(gc, both)?.packageName)
+        assertEquals("org.dolphinemu.dolphinemu", Emulation.resolveEmulator(gc, both, systemChoice = "org.dolphinemu.dolphinemu")?.packageName)
+    }
+
+    /** user, 2027-01-01: the ones LumenDo installs and sets up come first; any other is only started. */
+    @Test
+    fun theRecommendedEmulatorIsTheFirstOfEverySystem() {
+        for (system in Emulation.systems) assertTrue(system.id, Emulation.isRecommended(Emulation.emulatorsOf(system).first().id))
+        for (other in listOf("com.github.stenzek.duckstation", "dev.nxnative.android.peanuts", "xyz.aethersx2.android", "org.dolphinemu.dolphinemu")) {
+            assertTrue(other, !Emulation.isRecommended(other) && other in Emulation.emulatorPackages)
+        }
     }
 
     @Test

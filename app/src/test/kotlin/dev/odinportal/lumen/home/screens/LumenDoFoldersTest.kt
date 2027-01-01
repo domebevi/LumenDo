@@ -10,7 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** LumenDo: Settings > Games (user, 2026-12-29): the platforms, Steam among them, and the Roms and Saves folders. */
+/** LumenDo: Settings > Games (user, 2026-12-29): the platforms, Steam among them, and the folders. */
 @RunWith(RobolectricTestRunner::class)
 class LumenDoFoldersTest {
     private val games = "content://com.android.externalstorage.documents/tree/primary%3AROMs"
@@ -61,7 +61,7 @@ class LumenDoFoldersTest {
             packages,
             mapOf(
                 "com.retroarch.aarch64" to EmulatorPlace(EmulatorFolders("/storage/1234-ABCD/Systems/RetroArch/saves", "/storage/1234-ABCD/BIOS"), EmulatorPlan.InPlace),
-                "com.armsx2" to EmulatorPlace(EmulatorFolders("/storage/1234-ABCD/Saves/ARMSX2", there = false), EmulatorPlan.ChooseInApp("ARMSX2")),
+                "com.armsx2" to EmulatorPlace(EmulatorFolders("/storage/1234-ABCD/Old/ARMSX2", there = false), EmulatorPlan.ChooseInApp("ARMSX2")),
                 "com.github.stenzek.duckstation" to EmulatorPlace(null, EmulatorPlan.Stays),
             ),
             systems, bios,

@@ -28,6 +28,7 @@ downloads altogether, in Settings > Art and Downloads.
 | Your saves (LumenDo, only with Google Drive connected and chosen in Settings > Connections > Sync saves with, for the platforms you turn it on for) | Your own Google Drive (`www.googleapis.com`), signed in through Google Play services | One zip per game, named after it, in a `LumenDo` folder you can see. LumenDo can only reach the files it made itself, and asks Google for your account's address to show it |
 | Installing or updating an emulator (LumenDo, only when you press one in Settings > Games > Emulators) | Where its makers publish it: GitHub (`api.github.com`, `github.com`), GitLab (`gitlab.com`), `buildbot.libretro.com` (RetroArch and its cores), `www.ppsspp.org` (PPSSPP), or `git.eden-emu.dev` and `stable.eden-emu.dev` (Eden) | Nothing about you; which app is being downloaded |
 | Update check (can be turned off in Settings > Notifications) | GitHub (`api.github.com`, LumenDo's own releases) | Nothing about you |
+| Update check for the recommended emulators you have installed (LumenDo, once a day; turned off by the same switch) | Where its makers publish it: GitHub, GitLab, RetroArch's, PPSSPP's and Eden's own sites | Nothing about you; which apps are looked up. Nothing is downloaded until you press Update |
 
 ## On your device only
 

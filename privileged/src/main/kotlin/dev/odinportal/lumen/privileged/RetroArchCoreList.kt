@@ -21,9 +21,11 @@ internal object RetroArchCoreList {
     internal fun commandIn(folder: String) = "{ cd $folder&&echo cores \$(stat -c %n:%s *.so);} 2>/dev/null"
 
     /** Each file's name to its size; null when the folder isn't there: RetroArch makes it when it is first opened. */
-    fun parse(reply: String?): Map<String, Long>? {
+    fun parse(reply: String?): Map<String, Long>? = parse(reply, "cores")
+
+    internal fun parse(reply: String?, first: String): Map<String, Long>? {
         val words = reply?.trim()?.split(' ') ?: return null
-        if (words.first() != "cores") return null
+        if (words.first() != first) return null
         return words.drop(1).mapNotNull { word -> word.substringAfterLast(':').toLongOrNull()?.let { word.substringBeforeLast(':') to it } }.toMap()
     }
 }

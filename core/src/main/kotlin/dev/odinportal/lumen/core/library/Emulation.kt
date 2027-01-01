@@ -101,7 +101,7 @@ object Emulation {
     private const val DOLPHIN_CS = "com.joeyos.dolphinemu"
     private const val DOLPHIN_MMJR = "org.mm.jr"
     private const val DOLPHIN_MMJR2 = "org.dolphinemu.mmjr"
-    private val DOLPHIN = listOf(DOLPHIN_PACKAGE, DOLPHIN_CS).map {
+    private val DOLPHIN = listOf(DOLPHIN_CS, DOLPHIN_PACKAGE).map {
         EmulatorLaunch.Saf(it, "org.dolphinemu.dolphinemu.ui.main.TvMainActivity", Intent.ACTION_MAIN, "AutoStartFile", listOf("android.intent.category.LEANBACK_LAUNCHER"))
     } + listOf(DOLPHIN_MMJR, DOLPHIN_MMJR2).map {
         EmulatorLaunch.Saf(it, "org.dolphinemu.dolphinemu.ui.main.MainActivity", Intent.ACTION_VIEW, "AutoStartFile")
@@ -152,6 +152,15 @@ object Emulation {
     private const val KENJI_NX = "org.kenjinx.android"
     private val KENJI = EmulatorLaunch.Saf(KENJI_NX, "$KENJI_NX.MainActivity", "org.kenjinx.android.LAUNCH_GAME", "bootPath", extensions = setOf("nsp", "xci"))
 
+    /**
+     * LumenDo (user, 2027-01-01): the emulators it installs, sets up and looks after; they come first for their systems. Any
+     * other is only started, when the player has it.
+     */
+    private val RECOMMENDED = setOf("com.retroarch.aarch64", DOLPHIN_CS, ARMSX2, "org.ppsspp.ppsspp", EDEN)
+
+    /** Whether [choice], an emulator's id, is one of LumenDo's own. */
+    fun isRecommended(choice: String): Boolean = packageOf(choice) in RECOMMENDED
+
     val systems: List<EmuSystem> = listOf(
         EmuSystem("nes", "NES", setOf("nes", "famicom"), setOf("nes", "fds", "unf", "unif"), retroArch("fceumm", "mesen", "nestopia", "quicknes"), setOf("nes")),
         EmuSystem("snes", "SNES", setOf("snes", "sfc", "superfamicom"), setOf("sfc", "smc", "swc", "fig", "bs"), retroArch("snes9x", "snes9x2010", "bsnes", "mesen-s"), setOf("snes")),
@@ -159,20 +168,20 @@ object Emulation {
         EmuSystem("gb", "Game Boy", setOf("gb"), setOf("gb"), retroArch("gambatte", "sameboy", "gearboy", "mgba"), setOf("gb")),
         EmuSystem("gbc", "Game Boy Color", setOf("gbc"), setOf("gbc"), retroArch("gambatte", "sameboy", "gearboy", "mgba"), setOf("gbc")),
         EmuSystem("gba", "Game Boy Advance", setOf("gba"), setOf("gba"), retroArch("mgba", "vbam", "vba_next", "gpsp"), setOf("gba")),
-        EmuSystem("nds", "Nintendo DS", setOf("nds"), setOf("nds"), listOf(MELONDS) + retroArch("melondsds", "melonds", "desmume"), setOf("nds")),
+        EmuSystem("nds", "Nintendo DS", setOf("nds"), setOf("nds"), retroArch("melondsds", "melonds", "desmume") + MELONDS, setOf("nds")),
         // a dump plays in Eden first, a native port's .nup only in Peanuts or Banana ([EmulatorLaunch.extensions])
         EmuSystem("switch", "Nintendo Switch", setOf("switch", "nx", "nsw", "nintendoswitch", "banananative", "peanutsnative"), setOf("nup", "nutshell") + SWITCH_DUMPS, EDEN_FAMILY + KENJI + NATIVE_SWITCH, setOf("switch", "switch-2")),
-        EmuSystem("n3ds", "Nintendo 3DS", setOf("n3ds", "3ds"), setOf("3ds", "cci", "cxi", "3dsx", "app"), listOf(AZAHAR) + retroArch("citra"), setOf("3ds")),
+        EmuSystem("n3ds", "Nintendo 3DS", setOf("n3ds", "3ds"), setOf("3ds", "cci", "cxi", "3dsx", "app"), retroArch("citra") + AZAHAR, setOf("3ds")),
         EmuSystem("gc", "GameCube", setOf("gc", "gamecube"), setOf("iso", "gcm", "gcz", "rvz", "ciso"), DOLPHIN + retroArch("dolphin"), setOf("ngc")),
         EmuSystem("wii", "Wii", setOf("wii"), setOf("iso", "wbfs", "wad", "rvz"), DOLPHIN + retroArch("dolphin"), setOf("wii")),
-        EmuSystem("psx", "PlayStation", setOf("psx", "ps1", "playstation"), setOf("chd", "cue", "pbp", "m3u", "ccd", "iso", "img"), listOf(DUCKSTATION) + retroArch("swanstation", "pcsx_rearmed", "mednafen_psx_hw"), setOf("ps")),
-        EmuSystem("ps2", "PlayStation 2", setOf("ps2"), setOf("chd", "iso", "cso", "gz"), listOf(NETHERSX2) + ARMSX2_FAMILY + retroArch("pcsx2"), setOf("ps2")),
+        EmuSystem("psx", "PlayStation", setOf("psx", "ps1", "playstation"), setOf("chd", "cue", "pbp", "m3u", "ccd", "iso", "img"), retroArch("swanstation", "pcsx_rearmed", "mednafen_psx_hw") + DUCKSTATION, setOf("ps")),
+        EmuSystem("ps2", "PlayStation 2", setOf("ps2"), setOf("chd", "iso", "cso", "gz"), ARMSX2_FAMILY + NETHERSX2 + retroArch("pcsx2"), setOf("ps2")),
         EmuSystem("psp", "PSP", setOf("psp"), setOf("iso", "cso", "pbp", "chd"), PPSSPP + retroArch("ppsspp"), setOf("psp")),
         EmuSystem("megadrive", "Mega Drive", setOf("megadrive", "genesis"), setOf("md", "gen", "smd", "bin"), retroArch("genesis_plus_gx", "genesis_plus_gx_wide", "picodrive"), setOf("genesis-slash-megadrive")),
         EmuSystem("mastersystem", "Master System", setOf("mastersystem", "sms"), setOf("sms"), retroArch("genesis_plus_gx", "gearsystem", "smsplus", "picodrive"), setOf("sms")),
         EmuSystem("gamegear", "Game Gear", setOf("gamegear", "gg"), setOf("gg"), retroArch("genesis_plus_gx", "gearsystem", "smsplus"), setOf("gamegear")),
         EmuSystem("segacd", "Sega CD", setOf("segacd", "megacd"), setOf("chd", "cue"), retroArch("genesis_plus_gx", "picodrive"), setOf("sega-cd")),
-        EmuSystem("dreamcast", "Dreamcast", setOf("dreamcast", "dc"), setOf("chd", "cdi", "gdi"), listOf(FLYCAST) + retroArch("flycast"), setOf("dc")),
+        EmuSystem("dreamcast", "Dreamcast", setOf("dreamcast", "dc"), setOf("chd", "cdi", "gdi"), retroArch("flycast") + FLYCAST, setOf("dc")),
         EmuSystem("pcengine", "PC Engine", setOf("pcengine", "tg16", "turbografx16"), setOf("pce", "chd", "cue"), retroArch("mednafen_pce_fast", "mednafen_pce"), setOf("turbografx16--1")),
         EmuSystem("atari2600", "Atari 2600", setOf("atari2600"), setOf("a26", "bin"), retroArch("stella", "stella2014"), setOf("atari2600")),
         EmuSystem("arcade", "Arcade", setOf("arcade", "fbneo", "mame"), setOf("zip", "7z"), retroArch("fbneo", "mame2003_plus", "mamearcade"), setOf("arcade")),

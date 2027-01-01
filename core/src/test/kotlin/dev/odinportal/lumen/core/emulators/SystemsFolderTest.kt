@@ -24,6 +24,11 @@ class SystemsFolderTest {
         override suspend fun write(files: List<Pair<String, ByteArray>>) = true.also { files.forEach { (path, bytes) -> disk[path] = String(bytes) } }
     }
     private val card = "/storage/1234-ABCD"
+
+    /** Folders with nothing in them, as LumenDo makes them. */
+    private val made = mutableSetOf<String>()
+    private var held: Boolean? = null
+    private var allFiles: Boolean? = null
     private var systems: String? = tree("SYSTEMS")
     private var emulator: String? = null
     private val editor = EmulatorFileEditor(files) { LeftoverEnd.ENDED }
@@ -34,15 +39,22 @@ class SystemsFolderTest {
         bios = { tree("BIOS") },
         roms = { tree("ROMS") },
         list = ::list,
-        exists = { path -> if ("/Android/" in path) null else disk.keys.any { it.startsWith("$path/") } },
+        exists = { path -> if ("/Android/" in path) null else disk.keys.any { it.startsWith("$path/") } || path in made },
         emulatorOf = { emulator },
+        make = { location, name ->
+            made += EmulatorSettings.pathOf(location)!! + "/$name"
+            SafLocation.folderInside(Uri.parse(location), SafLocation.documentId(Uri.parse(location)) + "/$name").toString()
+        },
+        holdsFiles = { held },
+        allFiles = { allFiles },
     )
 
     private fun tree(name: String) = "content://com.android.externalstorage.documents/tree/1234-ABCD%3A$name"
 
     private fun list(location: String): List<FolderEntry>? {
         val top = EmulatorSettings.pathOf(location)!!
-        val inside = disk.keys.filter { it.startsWith("$top/") }.map { it.removePrefix("$top/") }.ifEmpty { return null }
+        val inside = (disk.keys + made.map { "$it/" }).filter { it.startsWith("$top/") }.map { it.removePrefix("$top/") }.filter { it.isNotEmpty() }
+        if (inside.isEmpty() && top !in made) return null
         val id = SafLocation.documentId(Uri.parse(location))
         return inside.groupBy { it.substringBefore('/') }.map { (name, paths) ->
             FolderEntry(SafLocation.folderInside(Uri.parse(location), "$id/$name").toString(), name, isDirectory = paths.any { '/' in it })
@@ -59,7 +71,7 @@ class SystemsFolderTest {
 
     @Test
     fun retroArchLeavesAFolderThatIsGoneForTheOnesInSystemsAndBios() {
-        disk[cfg] = "savefile_directory = \"$card/Saves/RetroArch\"\nsystem_directory = \"$card/Saves/bios\"\nvideo_smooth = \"true\"\n"
+        disk[cfg] = "savefile_directory = \"$card/Old/RetroArch\"\nsystem_directory = \"$card/Old/bios\"\nvideo_smooth = \"true\"\n"
         disk["$card/SYSTEMS/RetroArch/saves/mGBA/Zelda.srm"] = "1"
         disk["$card/SYSTEMS/RetroArch/states/mGBA/Zelda.state"] = "1"
         disk["$card/BIOS/scph1001.bin"] = "1"
@@ -99,9 +111,9 @@ class SystemsFolderTest {
     fun anEmulatorIsPointedAtItsFolderOnlyWhenItsDataIsThere() {
         val app = "com.armsx2"
         val prefs = "/data/user/0/$app/shared_prefs/ARMSX2.xml"
-        disk[prefs] = "<map>\n    <string name=\"systemDir\">$card/Saves/ARMSX2</string>\n</map>"
+        disk[prefs] = "<map>\n    <string name=\"systemDir\">$card/Old/ARMSX2</string>\n</map>"
         disk["$card/SYSTEMS/RetroArch/saves/a"] = "1"
-        assertEquals(EmulatorPlan.MakeFolder("ARMSX2"), plan(app))
+        assertEquals(EmulatorPlan.MakeFolder("armsx2"), plan(app))
         disk["$card/SYSTEMS/armsx2/memcards/Mcd001.ps2"] = "1"
         assertEquals("saves alone aren't its data folder", EmulatorPlan.ChooseInApp("armsx2"), plan(app))
         disk["$card/SYSTEMS/armsx2/PCSX2-Android.ini"] = "[UI]\n"
@@ -110,7 +122,7 @@ class SystemsFolderTest {
         assertEquals("<map>\n    <string name=\"systemDir\">$card/SYSTEMS/armsx2</string>\n</map>", disk[prefs])
         assertEquals(EmulatorPlan.InPlace, plan(app))
         // picked with Android's picker: the access is the emulator's, so only it can change it
-        disk[prefs] = "<map>\n    <string name=\"systemDir\">${tree("Saves")}</string>\n</map>"
+        disk[prefs] = "<map>\n    <string name=\"systemDir\">${tree("Old")}</string>\n</map>"
         assertEquals(EmulatorPlan.ChooseInApp("armsx2"), plan(app))
         assertEquals(EmulatorEdit.NOT_SET_UP, apply(app))
     }
@@ -118,7 +130,7 @@ class SystemsFolderTest {
     @Test
     fun ppssppAndDolphinAreSetInTheirOwnWay() {
         val ppsspp = "/data/user/0/org.ppsspp.ppsspp/files/memstick_dir.txt"
-        disk[ppsspp] = "$card/Saves/PPSSPP"
+        disk[ppsspp] = "$card/Old/PPSSPP"
         disk["$card/SYSTEMS/PPSSPP/PSP/SYSTEM/ppsspp.ini"] = "[Graphics]\n"
         assertEquals(EmulatorEdit.DONE, apply("org.ppsspp.ppsspp"))
         assertEquals("$card/SYSTEMS/PPSSPP", disk[ppsspp])
@@ -130,49 +142,90 @@ class SystemsFolderTest {
         disk["$card/SYSTEMS/Dolphin/Config/Dolphin.ini"] = "[Core]\n"
         disk[prefs] = "<map><string name=\"userDirectoryMode\">0</string></map>"
         assertEquals("in its own folder: chosen in the app", EmulatorPlan.ChooseInApp("Dolphin"), plan(dolphin))
-        disk[prefs] = "<map><string name=\"userDirectoryMode\">3</string><string name=\"customUserDirPath\">$card/Saves/Dolphin</string></map>"
+        disk[prefs] = "<map><string name=\"userDirectoryMode\">3</string><string name=\"customUserDirPath\">$card/Old/Dolphin</string></map>"
         assertEquals(EmulatorEdit.DONE, apply(dolphin))
         assertTrue(disk.getValue(prefs), "$card/SYSTEMS/Dolphin</string>" in disk.getValue(prefs))
         emulator = dolphin
         assertEquals("$card/SYSTEMS/Dolphin/GC", saves("gc"))
     }
 
-    /** user, 2027-01-01: SAVES came back after it was renamed; everything of RetroArch's that isn't his stays at its default. */
     @Test
-    fun nothingOfRetroArchsNamesTheOldSavesAnyMore() {
-        disk[cfg] = "savefile_directory = \"$card/SYSTEMS/RetroArch/saves\"\nsavestate_directory = \"$card/SAVES/RetroArch/states\"\n" +
-            "screenshot_directory = \"$card/Saves/RetroArch/screenshots\"\nplaylist_directory = \"$card/Other\"\nsystem_directory = \"$card/BIOS\"\n"
-        disk["$card/SYSTEMS/RetroArch/saves/a.srm"] = "1"
-        disk["$card/BIOS/scph1001.bin"] = "1"
-        disk["$card/SAVES/RetroArch/states/a.state"] = "1"
-        val core = "$card/SYSTEMS/RetroArch/config/mGBA/mGBA.cfg"
-        disk[core] = "savefile_directory = \"$card/Saves/RetroArch/saves\"\naspect_ratio_index = \"22\"\n"
-        assertEquals(EmulatorPlan.Set(), plan(retroArch))
-        assertEquals(EmulatorEdit.DONE, apply(retroArch))
-        assertEquals("the core's own folder goes, its other settings stay", "aspect_ratio_index = \"22\"\n", disk[core])
-        assertTrue(config(), "screenshot_directory = \"default\"" in config() && "playlist_directory = \"$card/Other\"" in config())
-        assertEquals("its states are still there", "1", disk["$card/SAVES/RetroArch/states/a.state"])
-        assertEquals(EmulatorPlan.MakeFolder("RetroArch/states"), plan(retroArch))
-        disk["$card/SYSTEMS/RetroArch/states/a.state"] = "1"
-        assertEquals(EmulatorEdit.DONE, apply(retroArch))
-        assertEquals(EmulatorPlan.InPlace, plan(retroArch))
-        assertTrue(config(), "/saves/" !in config().lowercase())
-    }
-
-    @Test
-    fun dolphinsFolderIsTheOneInsideAndASettingLeftInSavesIsNamed() {
+    fun dolphinsFolderIsTheOneInside() {
         val dolphin = "com.joeyos.dolphinemu"
         val prefs = "/data/user/0/$dolphin/shared_prefs/${dolphin}_preferences.xml"
         disk["$card/SYSTEMS/RetroArch/saves/a"] = "1"
         assertEquals(EmulatorPlan.MakeFolder("dolphin/dolphin-emu"), plan(dolphin))
-        disk["$card/SYSTEMS/dolphin/dolphin-emu/Config/Dolphin.ini"] = "[Core]\nSlotA = 8\nGCIFolderAPath = $card/Saves/Dolphin/GC\n"
-        disk[prefs] = "<map><string name=\"userDirectoryMode\">3</string><string name=\"customUserDirPath\">$card/Saves/Dolphin</string></map>"
+        disk["$card/SYSTEMS/dolphin/dolphin-emu/Config/Dolphin.ini"] = "[Core]\nSlotA = 8\n"
+        disk[prefs] = "<map><string name=\"userDirectoryMode\">3</string><string name=\"customUserDirPath\">$card/Old/Dolphin</string></map>"
         assertEquals(EmulatorEdit.DONE, apply(dolphin))
         assertTrue(disk.getValue(prefs), "$card/SYSTEMS/dolphin/dolphin-emu</string>" in disk.getValue(prefs))
         emulator = dolphin
         assertEquals("$card/SYSTEMS/dolphin/dolphin-emu/GC", saves("gc"))
-        assertEquals(EmulatorPlan.NamesOldSaves("GCIFolderAPath"), plan(dolphin))
+        assertEquals(EmulatorPlan.InPlace, plan(dolphin))
+    }
+
+    /** user, 2027-01-01: a console where everything is new: nothing in SYSTEMS, and emulators opened once at most. */
+    @Test
+    fun aNewRetroArchGetsItsFoldersWithNothingInThem() {
+        made += "$card/SYSTEMS"
+        assertEquals("never opened", EmulatorPlan.Unknown, plan(retroArch))
+        assertTrue(runBlocking { folder.makeFolders(retroArch) })
+        assertEquals(setOf("", "/RetroArch", "/RetroArch/saves", "/RetroArch/states", "/RetroArch/config").map { "$card/SYSTEMS$it" }.toSet(), made)
+        val again = made.toSet()
+        assertTrue("there already", runBlocking { folder.makeFolders(retroArch) })
+        assertEquals(again, made)
+        disk[cfg] = "video_smooth = \"true\"\n"
+        disk["/storage/emulated/0/RetroArch/system/readme"] = "1"
+        made += "/storage/emulated/0/RetroArch/saves"
+        for (unsure in listOf(null, true)) {
+            held = unsure
+            assertEquals("its saves would stay behind", EmulatorPlan.MoveSaves("RetroArch/saves"), plan(retroArch))
+        }
+        held = false
+        assertEquals(EmulatorPlan.Set(), plan(retroArch))
+        assertEquals(EmulatorEdit.DONE, apply(retroArch))
+        for ((key, name) in listOf("savefile_directory" to "saves", "savestate_directory" to "states", "rgui_config_directory" to "config")) {
+            assertTrue(config(), "$key = \"$card/SYSTEMS/RetroArch/$name\"" in config())
+        }
+        allFiles = false
+        assertEquals(EmulatorPlan.AllowFiles, plan(retroArch))
+        allFiles = true
+        assertEquals(EmulatorPlan.InPlace, plan(retroArch))
+    }
+
+    @Test
+    fun aNewDolphinMovesToSystemsWithItsSettings() {
+        val dolphin = "com.joeyos.dolphinemu"
+        val prefs = "/data/user/0/$dolphin/shared_prefs/${dolphin}_preferences.xml"
+        val own = "/storage/emulated/0/Android/data/$dolphin/files/Config/Dolphin.ini"
+        val target = "$card/SYSTEMS/dolphin/dolphin-emu"
+        made += "$card/SYSTEMS"
+        assertTrue(runBlocking { folder.makeFolders(dolphin) })
+        assertTrue(target in made)
+        assertEquals("never opened", EmulatorPlan.Unknown, plan(dolphin))
+        disk[prefs] = "<map>\n    <string name=\"sysDirectoryVersion\">1</string>\n</map>\n"
+        disk[own] = "[Core]\nCPUThread = True\n"
+        held = true
+        assertEquals("games were saved there", EmulatorPlan.ChooseInApp("dolphin/dolphin-emu"), plan(dolphin))
+        held = false
+        assertEquals(EmulatorPlan.Set(), plan(dolphin))
+        assertEquals(EmulatorEdit.DONE, apply(dolphin))
+        val xml = disk.getValue(prefs)
+        assertTrue(xml, "<int name=\"userDirectoryMode\" value=\"3\" />" in xml && "<string name=\"customUserDirPath\">$target</string>" in xml && "sysDirectoryVersion" in xml)
+        assertEquals(disk[own], disk["$target/Config/Dolphin.ini"])
+        assertEquals(EmulatorPlan.InPlace, plan(dolphin))
+    }
+
+    @Test
+    fun aNewDolphinTakesTheSettingsCopiedFromAnotherConsole() {
+        val dolphin = "com.joeyos.dolphinemu"
+        val prefs = "/data/user/0/$dolphin/shared_prefs/${dolphin}_preferences.xml"
+        disk[prefs] = "<map />"
+        disk["/storage/emulated/0/Android/data/$dolphin/files/Config/Dolphin.ini"] = "[Core]\n"
         disk["$card/SYSTEMS/dolphin/dolphin-emu/Config/Dolphin.ini"] = "[Core]\nSlotA = 8\n"
+        held = false
+        assertEquals(EmulatorEdit.DONE, apply(dolphin))
+        assertEquals("[Core]\nSlotA = 8\n", disk["$card/SYSTEMS/dolphin/dolphin-emu/Config/Dolphin.ini"])
         assertEquals(EmulatorPlan.InPlace, plan(dolphin))
     }
 

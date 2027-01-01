@@ -8,6 +8,7 @@ import dev.odinportal.lumen.core.retro.DolphinCsProfile
 import dev.odinportal.lumen.core.retro.EmulatorProfile
 import dev.odinportal.lumen.core.retro.PpssppProfile
 import dev.odinportal.lumen.core.retro.RetroArchProfile
+import dev.odinportal.lumen.privileged.EmulatorOwnFolder
 
 /** LumenDo: what an emulator's folder in SYSTEMS is called and holds, laid out as the emulator itself does it. */
 internal class EmulatorHome(
@@ -31,9 +32,9 @@ internal class EmulatorHome(
         /** Null for an emulator whose data can't leave its own folder (Dolphin, DuckStation, NetherSX2, Flycast). */
         fun of(packageName: String): EmulatorHome? = when (packageName) {
             "com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32" -> EmulatorHome(listOf("RetroArch"))
-            "org.ppsspp.ppsspp", "org.ppsspp.ppssppgold" -> EmulatorHome(listOf("PPSSPP"), "PSP/SYSTEM/ppsspp.ini")
+            "org.ppsspp.ppsspp", "org.ppsspp.ppssppgold" -> EmulatorHome(listOf("ppsspp"), "PSP/SYSTEM/ppsspp.ini")
             "com.joeyos.dolphinemu" -> EmulatorHome(listOf("dolphin", "DolphinCS", "dolphin-emu"), "Config/Dolphin.ini", inner = "dolphin-emu")
-            "com.armsx2", "com.armsx2.nightly" -> EmulatorHome(listOf("ARMSX2"), "PCSX2-Android.ini")
+            "com.armsx2", "com.armsx2.nightly" -> EmulatorHome(listOf("armsx2"), "PCSX2-Android.ini")
             "me.magnum.melonds" -> EmulatorHome(listOf("melonDS"), saves = "")
             "org.azahar_emu.azahar" -> EmulatorHome(listOf("Azahar"), saves = "sdmc/Nintendo 3DS")
             else -> null
@@ -58,8 +59,8 @@ sealed interface EmulatorPlan {
     /** Files of its own are still elsewhere: they go to [name] in SYSTEMS first, or its games would start without them. */
     data class MoveSaves(val name: String) : EmulatorPlan
 
-    /** Its data is in SYSTEMS, but its setting [key] still names the old SAVES folder, and it would make that again. */
-    data class NamesOldSaves(val key: String) : EmulatorPlan
+    /** Its folders are set, but Android doesn't let it use them yet: it needs All files access. */
+    data object AllowFiles : EmulatorPlan
 
     /** Its data can't be moved out of the app's own folder. */
     data object Stays : EmulatorPlan
@@ -71,7 +72,8 @@ sealed interface EmulatorPlan {
 
 /**
  * LumenDo (user, 2026-12-30): SYSTEMS holds a folder per emulator with its saves and settings; from it come where each
- * platform's saves are and which folders to set in the emulators. Never moves or deletes a file.
+ * platform's saves are and which folders to set in the emulators. Never moves or deletes a file; a folder that isn't there
+ * is made for an emulator LumenDo sets up ([makeFolders]).
  */
 class SystemsFolder(
     private val editor: EmulatorFileEditor,
@@ -86,6 +88,12 @@ class SystemsFolder(
     private val exists: (String) -> Boolean?,
     /** The emulator (its id) that plays a platform; null when none is installed. */
     private val emulatorOf: suspend (String) -> String?,
+    /** Makes a folder in a location by its name; its own location, or null when it can't be made. */
+    private val make: suspend (String, String) -> String? = { _, _ -> null },
+    /** Whether an emulator has any file in a folder of its own; null when Lumen can't tell. */
+    private val holdsFiles: suspend (EmulatorOwnFolder) -> Boolean? = { null },
+    /** Whether Android lets an app use every folder of the storage; null when Lumen can't tell, or it has no need of it. */
+    private val allFiles: suspend (String) -> Boolean? = { null },
 ) {
     /** Where [packageName] keeps its data now; null when Lumen can't tell. */
     suspend fun folders(packageName: String): EmulatorFolders? =
@@ -106,6 +114,11 @@ class SystemsFolder(
 
     /** What pressing [packageName]'s row does ([EmulatorPlan.Set]), or why there is nothing to do. */
     suspend fun plan(packageName: String): EmulatorPlan {
+        val plan = planned(packageName)
+        return if (plan == EmulatorPlan.InPlace && allFiles(packageName) == false) EmulatorPlan.AllowFiles else plan
+    }
+
+    private suspend fun planned(packageName: String): EmulatorPlan {
         if (systems() == null) return EmulatorPlan.NoSystemsFolder
         val home = EmulatorHome.of(packageName) ?: return EmulatorPlan.Stays
         val name = home.suggested
@@ -113,10 +126,25 @@ class SystemsFolder(
         if (profile == RetroArchProfile) return retroArchPlan(packageName, name)
         if (profile != null) {
             val now = folders(packageName)
-            if (now != null && now.there && isIn(systems(), now.data)) return oldKey(packageName, profile)?.let(EmulatorPlan::NamesOldSaves) ?: EmulatorPlan.InPlace
+            if (now != null && now.there && isIn(systems(), now.data)) return EmulatorPlan.InPlace
             if (repointed(packageName) != null) return EmulatorPlan.Set()
         }
-        return homeOf(packageName)?.let { EmulatorPlan.ChooseInApp(it.name) } ?: EmulatorPlan.MakeFolder(name)
+        val folder = homeOf(packageName) ?: return EmulatorPlan.MakeFolder(name)
+        // never opened: it makes its settings as it starts
+        if (profile == DolphinCsProfile && profile.settingsPath(packageName)?.let { readText(it) } == null) return EmulatorPlan.Unknown
+        return EmulatorPlan.ChooseInApp(folder.name)
+    }
+
+    /** Makes [packageName]'s folder in SYSTEMS, as it lays it out itself; one that is there stays as it is. False when it can't. */
+    suspend fun makeFolders(packageName: String): Boolean {
+        val home = EmulatorHome.of(packageName) ?: return false
+        val systems = systems() ?: return false
+        val there = list(systems) ?: return false
+        val folder = homeOf(packageName)?.location ?: there.firstOrNull { it.isDirectory && home.isNamed(it.name) }?.location
+            ?: make(systems, home.names.first()) ?: return false
+        if (home.inner != null && !folder.trimEnd('/').endsWith(home.inner) && list(folder).isNullOrEmpty()) return make(folder, home.inner) != null
+        if (EmulatorProfile.of(packageName) != RetroArchProfile) return true
+        return RETROARCH_FOLDERS.all { inside(folder, it) != null || make(folder, it) != null }
     }
 
     /** Writes the folders [plan] found in [packageName]'s settings; the emulator has to be closed. */
@@ -124,36 +152,36 @@ class SystemsFolder(
         if (EmulatorProfile.of(packageName) == RetroArchProfile) {
             val cfg = retroArchCfg(packageName)
             val found = retroArchValues(packageName, readText(cfg) ?: return EmulatorEdit.NOT_SET_UP)
-            if (!found.toWrite) return EmulatorEdit.NOT_SET_UP
-            return editor.edit(packageName, listOf(cfg) + found.overrides) { texts ->
-                texts.mapNotNull { (path, text) ->
-                    if (text == null) null else path to if (path == cfg) ConfigText.set(text, null, found.values, quoted = true) else withoutOld(text, found.top)
-                }.toMap()
+            if (found.values.isEmpty()) return EmulatorEdit.NOT_SET_UP
+            return editor.edit(packageName, listOf(cfg)) { texts -> mapOf(cfg to ConfigText.set(texts[cfg].orEmpty(), null, found.values, quoted = true)) }
+        }
+        val pointed = repointed(packageName) ?: return EmulatorEdit.NOT_SET_UP
+        val target = bytes(pointed.target)
+        if (!pointed.isNew) return editor.edit(packageName, listOf(pointed.path)) { texts -> mapOf(pointed.path to withPointer(packageName, texts[pointed.path].orEmpty(), target)) }
+        // its settings go with it: they are what LumenDo sets its graphics and controllers in
+        val own = "${EmulatorProfile.appFolder(packageName)}/$DOLPHIN_INI"
+        val new = "${pointed.target}/$DOLPHIN_INI"
+        if (inside(pointed.location, "Config") == null) make(pointed.location, "Config") ?: return EmulatorEdit.FAILED
+        return editor.edit(packageName, listOf(pointed.path, own, new)) { texts ->
+            buildMap {
+                val xml = ConfigText.putPreference(texts[pointed.path].orEmpty(), DOLPHIN_MODE, "3", isNumber = true)
+                put(pointed.path, ConfigText.putPreference(xml, DOLPHIN_KEY, target))
+                if (texts[new] == null) texts[own]?.let { put(new, it) }
             }
         }
-        val (path, target) = repointed(packageName) ?: return EmulatorEdit.NOT_SET_UP
-        return editor.edit(packageName, listOf(path)) { texts -> mapOf(path to withPointer(packageName, texts.getValue(path).orEmpty(), bytes(target))) }
     }
 
     private class RetroArchValues(
         val values: Map<String, String>,
-        /** The cores' and games' own files that still name the old SAVES folder. */
-        val overrides: List<String>,
         val savesInSystems: Boolean,
         val savesFolderMissing: Boolean,
-        /** What has to be done by hand for its states or config to leave SAVES. */
-        val left: EmulatorPlan?,
-        /** The folder SYSTEMS is in. */
-        val top: String?,
-    ) {
-        val toWrite get() = values.isNotEmpty() || overrides.isNotEmpty()
-    }
+    )
 
     private suspend fun retroArchPlan(packageName: String, name: String): EmulatorPlan {
         val found = retroArchValues(packageName, readText(retroArchCfg(packageName)) ?: return EmulatorPlan.Unknown)
         return when {
-            found.toWrite -> EmulatorPlan.Set(savesStay = !found.savesInSystems)
-            found.savesInSystems -> found.left ?: EmulatorPlan.InPlace
+            found.values.isNotEmpty() -> EmulatorPlan.Set(savesStay = !found.savesInSystems)
+            found.savesInSystems -> EmulatorPlan.InPlace
             found.savesFolderMissing -> EmulatorPlan.MakeFolder("$name/$SAVES")
             else -> EmulatorPlan.MoveSaves("$name/$SAVES")
         }
@@ -161,107 +189,66 @@ class SystemsFolder(
 
     /**
      * RetroArch's folders to change: saves, states and config to its folder in SYSTEMS, BIOS files to BIOS. Each only when
-     * the new folder is there and has something in it, or the one in use is gone: it doesn't move the files itself. Any other
-     * folder of its own still in the old SAVES goes back to RetroArch's default (user, 2027-01-01).
+     * the new folder is there, and it has something in it or nothing would stay behind: the one in use is gone, or it is
+     * RetroArch's own and empty. It doesn't move the files itself.
      */
     private suspend fun retroArchValues(packageName: String, cfg: String): RetroArchValues {
         val home = homeOf(packageName)
-        val top = topFolder()
-        var left: EmulatorPlan? = null
         val values = mutableMapOf<String, String>()
-        suspend fun move(key: String, now: String?, target: String?) {
+        suspend fun move(key: String, now: String?, target: String?, own: EmulatorOwnFolder? = null) {
             if (target == null) return
             val path = EmulatorSettings.pathOf(target) ?: return
             if (now.equals(path, ignoreCase = true)) return
-            if (!list(target).isNullOrEmpty() || (now != null && exists(now) == false)) values[key] = bytes(path)
+            val isOwn = own != null && (now == null || own.folders.any { it.equals(now, ignoreCase = true) })
+            val inNew = list(target) ?: return
+            if (inNew.isNotEmpty() || (now != null && exists(now) == false) || (isOwn && holdsFiles(own) == false)) values[key] = bytes(path)
         }
         val saves = home?.let { inside(it.location, SAVES) }
         val savesNow = RetroArchOptions.savesIn(cfg)
         val savesStand = savesNow != null && isIn(systems(), savesNow) && exists(savesNow) != false
         if (!savesStand) {
-            move(SAVES_KEY, savesNow, saves)
+            move(SAVES_KEY, savesNow, saves, EmulatorOwnFolder.RETROARCH_SAVES.takeIf { savesNow != null })
             // beside the games until now
             if (savesNow == null && SAVES_KEY in values) values["savefiles_in_content_dir"] = "false"
         }
-        for ((key, folder) in listOf("savestate_directory" to "states", "rgui_config_directory" to "config")) {
+        for ((key, folder, own) in listOf(
+            Triple("savestate_directory", "states", EmulatorOwnFolder.RETROARCH_STATES),
+            Triple("rgui_config_directory", "config", EmulatorOwnFolder.RETROARCH_CONFIG),
+        )) {
             val now = RetroArchOptions.folderIn(cfg, key)
             if (now != null && isIn(systems(), now) && exists(now) != false) continue
-            val target = home?.let { inside(it.location, folder) }
-            move(key, now, target)
-            if (key !in values && left == null && now != null && isOld(now, top)) {
-                val name = "RetroArch/$folder"
-                left = if (target == null) EmulatorPlan.MakeFolder(name) else EmulatorPlan.MoveSaves(name)
-            }
+            move(key, now, home?.let { inside(it.location, folder) }, own)
         }
         val biosNow = RetroArchOptions.biosIn(cfg)
         if (biosNow != null && !(isIn(bios(), biosNow) && exists(biosNow) != false)) move("system_directory", biosNow, bios())
-        oldKeys(cfg, top).filter { it !in OWN_KEYS }.forEach { values[it] = "default" }
-        val savesInSystems = savesStand || SAVES_KEY in values
-        // a core's own folder wins over the main one: it goes only once the main one is right
-        val overrides = if (savesInSystems) home?.let { overridesIn(it.location) }.orEmpty() else emptyList()
-        val old = if (overrides.isEmpty()) emptyList() else editor.read(overrides)?.let { texts ->
-            overrides.filterIndexed { i, _ -> texts[i]?.let { oldKeys(utf8(it), top).isNotEmpty() } == true }
-        }.orEmpty()
-        return RetroArchValues(values, old, savesInSystems, savesFolderMissing = saves == null, left = left, top = top)
+        return RetroArchValues(values, savesStand || SAVES_KEY in values, savesFolderMissing = saves == null)
     }
 
-    /** The settings files RetroArch keeps per core and per game in its config folder in SYSTEMS, as paths. */
-    private suspend fun overridesIn(home: String): List<String> {
-        val config = inside(home, "config")?.let { list(it) }.orEmpty()
-        val files = config + config.filter { it.isDirectory }.flatMap { list(it.location).orEmpty() }
-        return files.filter { !it.isDirectory && it.name.endsWith(".cfg", ignoreCase = true) }.mapNotNull { EmulatorSettings.pathOf(it.location) }.take(MAX_OVERRIDES)
-    }
+    /** [path]: the file that names an emulator's folder; [target]: the folder in SYSTEMS to name there, at [location]. */
+    private class Pointed(val path: String, val target: String, val location: String, val isNew: Boolean = false)
 
-    /** The folder ROMS, SYSTEMS and BIOS are in, as a path. */
-    private suspend fun topFolder(): String? = systems()?.let(EmulatorSettings::pathOf)?.substringBeforeLast('/')
-
-    /** Whether [path] is in the SAVES folder that was there before SYSTEMS, beside it in [top]. */
-    private fun isOld(path: String, top: String?): Boolean =
-        top != null && OLD_NAMES.any { path.equals("$top/$it", ignoreCase = true) || path.startsWith("$top/$it/", ignoreCase = true) }
-
-    /** The folders [cfg] (a RetroArch settings file) sets in the old SAVES. */
-    private fun oldKeys(cfg: String, top: String?): List<String> = cfg.lines().mapNotNull { oldKeyOf(it, top) }.distinct()
-
-    private fun oldKeyOf(line: String, top: String?): String? {
-        val key = line.substringBefore('=', "").trim()
-        val value = line.substringAfter('=').trim().removeSurrounding("\"")
-        return key.takeIf { it.endsWith("_directory") && isOld(value, top) }
-    }
-
-    /** [text], read byte by byte, without the folders it sets in the old SAVES; every other line stays. */
-    private fun withoutOld(text: String, top: String?): String = text.split('\n').filter { oldKeyOf(utf8(it), top) == null }.joinToString("\n")
-
-    /** The first setting of [packageName]'s that names a folder in the old SAVES; null when none does. */
-    private suspend fun oldKey(packageName: String, profile: EmulatorProfile): String? {
-        val top = topFolder()
-        val settingsPath = profile.settingsPath(packageName)
-        val settingsText = settingsPath?.let { readText(it) }
-        val folder = profile.folder(packageName, settingsText, null)
-        val texts = listOfNotNull(settingsText, folder?.let { readText("$it/${profile.files.first()}") })
-        val named = Regex("<string name=\"([^\"]+)\">([^<]*)</string>|^\\s*([^=<\\[#;]+?)\\s*=\\s*(.*?)\\s*$", RegexOption.MULTILINE)
-        return texts.firstNotNullOfOrNull { text ->
-            named.findAll(text).firstOrNull { match ->
-                val value = match.groupValues[2].ifEmpty { match.groupValues[4] }
-                EmulatorProfile.pathOf(value)?.let { isOld(it, top) } == true
-            }?.let { it.groupValues[1].ifEmpty { it.groupValues[3] } }
-        }
-    }
-
-    /** The file that names [packageName]'s folder, and the folder in SYSTEMS to name there; null when Lumen can't change it. */
-    private suspend fun repointed(packageName: String): Pair<String, String>? {
+    /** Null when Lumen can't change [packageName]'s folder. */
+    private suspend fun repointed(packageName: String): Pointed? {
         val signature = EmulatorHome.of(packageName)?.signature ?: return null
         val path = EmulatorProfile.of(packageName)?.settingsPath(packageName) ?: return null
-        // one picked with Android's picker is a permission of the emulator's own: a new path there would be refused
-        val now = editor.read(listOf(path))?.single()?.let { pointer(packageName, it) }?.takeIf { it.startsWith("/") } ?: return null
+        val settings = editor.read(listOf(path))?.single() ?: return null
         val home = homeOf(packageName) ?: return null
-        inside(home.location, signature) ?: return null
         val target = EmulatorSettings.pathOf(home.location) ?: return null
-        return (path to target).takeUnless { utf8(now).trimEnd('/').equals(target, ignoreCase = true) }
+        val signed = inside(home.location, signature) != null
+        if (EmulatorProfile.of(packageName) == DolphinCsProfile && (ConfigText.preference(settings, DOLPHIN_MODE) ?: "0") == "0") {
+            // still in the app's own folder: it leaves it only with nothing saved there
+            val free = signed || list(home.location).orEmpty().all { it.name == "Config" }
+            return if (free && holdsFiles(EmulatorOwnFolder.DOLPHIN_CS) == false) Pointed(path, target, home.location, isNew = true) else null
+        }
+        // one picked with Android's picker is a permission of the emulator's own: a new path there would be refused
+        val now = pointer(packageName, settings)?.takeIf { it.startsWith("/") } ?: return null
+        if (!signed) return null
+        return Pointed(path, target, home.location).takeUnless { utf8(now).trimEnd('/').equals(target, ignoreCase = true) }
     }
 
     private fun pointer(packageName: String, text: String): String? = when (EmulatorProfile.of(packageName)) {
         PpssppProfile -> text.trim()
-        DolphinCsProfile -> ConfigText.preference(text, DOLPHIN_KEY).takeIf { ConfigText.preference(text, "userDirectoryMode") == "3" }
+        DolphinCsProfile -> ConfigText.preference(text, DOLPHIN_KEY).takeIf { ConfigText.preference(text, DOLPHIN_MODE) == "3" }
         Armsx2Profile -> ConfigText.preference(text, ARMSX2_KEY)
         else -> null
     }
@@ -302,11 +289,9 @@ class SystemsFolder(
     private companion object {
         const val SAVES = "saves"
         const val SAVES_KEY = "savefile_directory"
-        val OWN_KEYS = setOf(SAVES_KEY, "savestate_directory", "rgui_config_directory", "system_directory")
-
-        /** What SYSTEMS was called before. */
-        val OLD_NAMES = listOf("Saves", "Save")
-        const val MAX_OVERRIDES = 300
+        val RETROARCH_FOLDERS = listOf(SAVES, "states", "config")
+        const val DOLPHIN_INI = "Config/Dolphin.ini"
+        const val DOLPHIN_MODE = "userDirectoryMode"
         const val DOLPHIN_KEY = "customUserDirPath"
         const val ARMSX2_KEY = "systemDir"
     }

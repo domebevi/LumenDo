@@ -108,7 +108,7 @@ class EmulatorSettings(private val editor: EmulatorFileEditor, private val sdCar
 
         private const val PRIMARY = "/storage/emulated/0"
 
-        /** [path] (`/storage/1234-ABCD/SAVE/Dolphin/GC`) as a folder inside the granted [tree]; null when it is outside it. */
+        /** [path] (`/storage/1234-ABCD/SYSTEMS/Dolphin/GC`) as a folder inside the granted [tree]; null when it is outside it. */
         fun folderInside(tree: Uri, path: String): Uri? {
             val top = EmulatorProfile.pathOf(tree.toString()) ?: return null
             // Android's shared storage doesn't tell Systems from SYSTEMS
