@@ -4,13 +4,16 @@ import dev.odinportal.lumen.core.diagnostics.LumenLog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.result.ActivityResultLauncher
 import dev.odinportal.lumen.home.shell.BackupFiles
+import dev.odinportal.lumen.home.shell.BackupSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
+import java.io.OutputStream
 
 /**
  * Backup files through the current MainActivity's document pickers (create and open). The pending work lives here so a
@@ -19,8 +22,8 @@ import java.io.IOException
 class ActivityBackupFiles(private val context: Context, private val scope: CoroutineScope) : BackupFiles {
     private var createLauncher: ActivityResultLauncher<String>? = null
     private var openLauncher: ActivityResultLauncher<Array<String>>? = null
-    private var pendingSave: Pair<String, (Boolean) -> Unit>? = null
-    private var pendingOpen: ((String?) -> Unit)? = null
+    private var pendingSave: Pair<suspend (OutputStream) -> Unit, (Boolean) -> Unit>? = null
+    private var pendingOpen: ((BackupSource?) -> Unit)? = null
 
     fun attach(create: ActivityResultLauncher<String>, open: ActivityResultLauncher<Array<String>>) {
         createLauncher = create
@@ -35,7 +38,7 @@ class ActivityBackupFiles(private val context: Context, private val scope: Corou
     }
 
     fun onCreated(uri: Uri?) {
-        val (text, done) = pendingSave ?: return
+        val (write, done) = pendingSave ?: return
         pendingSave = null
         if (uri == null) {
             done(false)
@@ -43,15 +46,18 @@ class ActivityBackupFiles(private val context: Context, private val scope: Corou
         }
         scope.launch {
             val written = withContext(Dispatchers.IO) {
-                try {
-                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
-                } catch (e: IOException) {
-                    LumenLog.w(TAG, "Backup not written", e.message)
-                    false
-                } catch (e: SecurityException) {
+                val complete = try {
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { write(it) } != null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // no space left, the card taken out, art that can't be read...
                     LumenLog.w(TAG, "Backup not written", e.message)
                     false
                 }
+                // half a backup is never left to be taken for a whole one
+                if (!complete) runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                complete
             }
             done(written)
         }
@@ -60,29 +66,12 @@ class ActivityBackupFiles(private val context: Context, private val scope: Corou
     fun onOpened(uri: Uri?) {
         val done = pendingOpen ?: return
         pendingOpen = null
-        if (uri == null) {
-            done(null)
-            return
-        }
-        scope.launch {
-            val text = withContext(Dispatchers.IO) {
-                try {
-                    context.contentResolver.openInputStream(uri)?.use(::readCapped)
-                } catch (e: IOException) {
-                    LumenLog.w(TAG, "Backup not read", e.message)
-                    null
-                } catch (e: SecurityException) {
-                    LumenLog.w(TAG, "Backup not read", e.message)
-                    null
-                }
-            }
-            done(text)
-        }
+        done(uri?.let { BackupSource { context.contentResolver.openInputStream(it) } })
     }
 
-    override fun save(name: String, text: String, done: (Boolean) -> Unit): Boolean {
+    override fun save(name: String, write: suspend (OutputStream) -> Unit, done: (Boolean) -> Unit): Boolean {
         val launcher = createLauncher ?: return false
-        pendingSave = text to done
+        pendingSave = write to done
         return try {
             launcher.launch(name)
             true
@@ -92,11 +81,11 @@ class ActivityBackupFiles(private val context: Context, private val scope: Corou
         }
     }
 
-    override fun open(done: (String?) -> Unit): Boolean {
+    override fun open(done: (BackupSource?) -> Unit): Boolean {
         val launcher = openLauncher ?: return false
         pendingOpen = done
         return try {
-            launcher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            launcher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "application/zip", "application/x-zip-compressed"))
             true
         } catch (_: ActivityNotFoundException) {
             pendingOpen = null
@@ -106,12 +95,5 @@ class ActivityBackupFiles(private val context: Context, private val scope: Corou
 
     companion object {
         private const val TAG = "LumenBackup"
-        internal const val MAX_BYTES = 2 * 1024 * 1024
-
-        /** The file as text, or null when it is larger than [MAX_BYTES]: never more than that is read into memory. */
-        internal fun readCapped(input: java.io.InputStream): String? {
-            val bytes = input.readNBytes(MAX_BYTES + 1)
-            return if (bytes.size > MAX_BYTES) null else String(bytes, Charsets.UTF_8)
-        }
     }
 }

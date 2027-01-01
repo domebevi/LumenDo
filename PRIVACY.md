@@ -63,11 +63,15 @@ downloads altogether, in Settings > Art and Downloads.
   kept on the device (`save-sync.json`).
 - **Platform logos** (LumenDo, Settings > Platforms): a picture you pick, or the logo your RomM server lists for the
   platform (fetched from IGDB's image host), is copied into LumenDo's own storage.
-- **Backups** you make in Settings > Folders are files you choose where to save. With Auto backup on (LumenDo), the
-  same file is also written once a day as `lumendo/LumenDo-backup.json` in your games folder, and stays on the device. They hold your settings, favourites,
-  hidden games, collections, chosen emulators and PC runners, the kids' PIN as a salted hash, your RetroAchievements username and
-  your play history (each session's game, app, start and end time). Restoring adds the sessions the device doesn't
-  have and never removes any. Lumen is left out of Android's cloud backup; a device-to-device transfer can copy its data, but never your keys or sign-ins.
+- **Backups** you make in Settings > System > Backups are files you choose where to save, with only the parts you leave
+  on: your settings (with chosen emulators and PC runners, the kids' PIN as a salted hash and your RetroAchievements
+  username); each game's info, names, artwork and platform logos; its videos; your play history (each session's game,
+  app, start and end time); favourites and hidden games; collections and platforms. They never hold a sign-in, key or
+  token. With Auto backup on (LumenDo), all of it but the artwork and videos is also written once a day as
+  `lumendo/LumenDo-backup.json` in your games folder, and stays on the device. Restoring changes only the parts you
+  leave on, adds the sessions the device doesn't have and never removes any; what it has for games that aren't on the
+  device yet is kept in LumenDo's own storage (`restored`) until they are, or until you delete it there. Lumen is left
+  out of Android's cloud backup; a device-to-device transfer can copy its data, but never your keys or sign-ins.
 - **Report a problem** (Settings > System) builds a short text report only when you choose it and puts it on the
   clipboard; nothing is sent. It holds Lumen's version, the device model, Android version and screen, the colours and
   changed settings, how many games each source has, which sign-ins and permissions are on (yes/no), and Lumen's recent

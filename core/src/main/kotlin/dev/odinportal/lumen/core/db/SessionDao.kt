@@ -32,6 +32,10 @@ interface SessionDao {
     @Query("SELECT * FROM sessions ORDER BY startedAt")
     suspend fun allSessions(): List<SessionEntity>
 
+    /** LumenDo: [from]'s sessions are [to]'s: the same game, under its id on this device. */
+    @Query("UPDATE sessions SET gameId = :to WHERE gameId = :from")
+    suspend fun moveSessions(from: String, to: String): Int
+
     @Insert
     suspend fun insertAll(sessions: List<SessionEntity>)
 

@@ -369,6 +369,8 @@ class AppGraph(private val app: Application) {
     val metadataRepository: SteamMetadataRepository by lazy {
         SteamMetadataRepository(app, database, libraryRepository, backgroundScope, mediaDownloads, artServerDefault = BuildConfig.ART_SERVER_URL, gameInfoServer = BuildConfig.GAME_INFO_SERVER_URL, serverArt = romm)
     }
+    /** LumenDo: the games' info, art and videos in a backup. */
+    val gameBackup by lazy { dev.odinportal.lumen.core.backup.StoredGameBackup(database, metadataRepository, File(app.filesDir, "restored")) }
     val artworkKeys: SteamGridDbArtworkKeys by lazy { SteamGridDbArtworkKeys(metadataRepository, backgroundScope, BuildConfig.ART_SERVER_URL) }
     val soundPlayer: SoundPoolPlayer by lazy { SoundPoolPlayer(app) }
     private val trailerCache: TrailerCache by lazy { TrailerCache(app, TrailerCacheSize.MB_300.bytes) }
@@ -436,6 +438,7 @@ class AppGraph(private val app: Application) {
             gameNativeCompat = gameNativeCompat,
             achievementsSeen = dev.odinportal.lumen.home.screens.AchievementSeenStore(java.io.File(app.filesDir, "achievements_seen.json")),
             backupFiles = backupFiles,
+            gameBackup = gameBackup,
             profileStore = SharedPrefsProfileStore(app),
             collectionStore = dev.odinportal.lumen.home.shell.SharedPrefsCollectionStore(app),
             platformStore = dev.odinportal.lumen.home.shell.SharedPrefsCollectionStore(app, "lumen_platforms"),

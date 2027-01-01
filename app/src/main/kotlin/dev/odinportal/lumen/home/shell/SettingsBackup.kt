@@ -10,6 +10,8 @@ import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.display.RefreshPolicy
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * Lumen's settings, favourites, hidden games, collections and play history, for a new device or after a reset. No sign-ins, keys or folder grants
@@ -37,6 +39,8 @@ data class SettingsBackup(
     val emulators: EmulatorChoices = EmulatorChoices(),
     /** The player's own collections (game ids not on this device are kept, and show once the game does). */
     val collections: List<GameCollection> = emptyList(),
+    /** LumenDo: the player's own platforms, kept as the collections are. */
+    val platforms: List<GameCollection> = emptyList(),
     /**
      * The parent's PIN for kids' profiles as its salted hash (never the PIN), or null with none set. Restoring keeps a PIN
      * already set on the device; the file is the user's own, kept where they choose.
@@ -78,6 +82,7 @@ data class SettingsBackup(
             .putLook(ui.look)
             .put("shuffleWallpapers", ui.shuffleWallpapers)
             .put("startUpSound", ui.startUpSound)
+            .put("playTrailers", ui.playTrailers)
             // (its own object since the settings were made: older backups and builds read it here)
             .put("spotlight", JSONObject()
                 .put("trailerDelay", ui.library.trailerDelay.name)
@@ -115,6 +120,7 @@ data class SettingsBackup(
             .put("games", JSONObject(emulators.games.toSortedMap() as Map<*, *>))
             .put("runners", JSONObject(emulators.runners.toSortedMap() as Map<*, *>)))
         .put("collections", GameCollection.toJson(collections))
+        .put("platforms", GameCollection.toJson(platforms))
         .put("parental", JSONObject().put("pinSet", parentalPin != null).put("pinHash", parentalPin ?: JSONObject.NULL))
         .put("retroAchievements", JSONObject().put("username", retroAchievementsUser ?: JSONObject.NULL))
         .apply { if (playHistory.isNotEmpty()) put("playHistory", sessionsJson(playHistory)) }
@@ -156,7 +162,8 @@ data class SettingsBackup(
                 batterySaver = enumOr(shell.optString("batterySaver"), current.batterySaver),
                 refreshPolicy = enumOr(shell.optString("refreshPolicy"), current.refreshPolicy),
                 loadingScreen = bool(shell, "loadingScreen", current.loadingScreen),
-                ui = UiSettings(
+                // (a copy: what the backup doesn't know of stays as it is)
+                ui = current.ui.copy(
                     uiSize = enumOr(ui.optString("uiSize"), current.ui.uiSize),
                     textSize = enumOr(ui.optString("textSize"), current.ui.textSize),
                     reducedMotion = bool(ui, "reducedMotion", current.ui.reducedMotion),
@@ -173,6 +180,7 @@ data class SettingsBackup(
                     look = ui.look(themeKey = "themeId", current = current.ui.look),
                     shuffleWallpapers = bool(ui, "shuffleWallpapers", current.ui.shuffleWallpapers),
                     startUpSound = bool(ui, "startUpSound", current.ui.startUpSound),
+                    playTrailers = bool(ui, "playTrailers", current.ui.playTrailers),
                     library = current.ui.library.let { l ->
                         LibrarySettings(
                             trailers = bool(library, "trailers", l.trailers),
@@ -219,6 +227,7 @@ data class SettingsBackup(
                     )
                 } ?: current.emulators,
                 collections = if (root.has("collections")) GameCollection.fromJson(root.optJSONArray("collections")) else current.collections,
+                platforms = if (root.has("platforms")) GameCollection.fromJson(root.optJSONArray("platforms")) else current.platforms,
                 parentalPin = root.optJSONObject("parental")?.let { parental ->
                     if (parental.optBoolean("pinSet")) parental.optString("pinHash").takeIf(ParentalPin::isHash) else null
                 } ?: current.parentalPin,
@@ -267,16 +276,24 @@ data class SettingsBackup(
     }
 }
 
+/** A backup file the user picked, read from its start each time; null when it can't be opened. */
+fun interface BackupSource {
+    fun open(): InputStream?
+}
+
 /** Saving and opening a backup file where the user picks (Android's document picker). */
 interface BackupFiles {
-    /** Asks where to save [text] as [name]; [done] says whether it was written. False when no picker could open. */
-    fun save(name: String, text: String, done: (Boolean) -> Unit): Boolean
+    /**
+     * Asks where to save a file called [name], which [write] then fills off the main thread; [done] says whether it was
+     * written. False when no picker could open.
+     */
+    fun save(name: String, write: suspend (OutputStream) -> Unit, done: (Boolean) -> Unit): Boolean
 
-    /** Asks for a backup file; [done] gets its text, or null when none was picked or it couldn't be read. */
-    fun open(done: (String?) -> Unit): Boolean
+    /** Asks for a backup file; [done] gets it, or null when none was picked. */
+    fun open(done: (BackupSource?) -> Unit): Boolean
 }
 
 object NoBackupFiles : BackupFiles {
-    override fun save(name: String, text: String, done: (Boolean) -> Unit): Boolean = false
-    override fun open(done: (String?) -> Unit): Boolean = false
+    override fun save(name: String, write: suspend (OutputStream) -> Unit, done: (Boolean) -> Unit): Boolean = false
+    override fun open(done: (BackupSource?) -> Unit): Boolean = false
 }

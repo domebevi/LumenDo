@@ -136,7 +136,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Space", listOf(DownloadSettingsKeys.TRAILER_CACHE, DownloadSettingsKeys.CLEAR)),
     ),
     SettingsGroup.SETUP to listOf(SettingsSection(null, listOf("setup_check", "usage_access", SettingsKeys.SYSTEM_STATUS))),
-    SettingsGroup.BACKUPS to listOf(SettingsSection(null, listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore"))),
+    SettingsGroup.BACKUPS to listOf(SettingsSection(null, listOf(FolderSettingsKeys.AUTO_BACKUP, "back_up", "restore", BackupKeys.WAITING))),
 )
 
 private fun sectionOf(key: String): SettingsSection? = SETTINGS_LAYOUT.values.firstNotNullOfOrNull { sections -> sections.firstOrNull { it.has(key) } }
