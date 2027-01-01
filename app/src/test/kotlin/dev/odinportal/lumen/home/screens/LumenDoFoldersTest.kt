@@ -183,4 +183,13 @@ class LumenDoAutoBackupTest {
             assertEquals(key, SettingsGroup.BACKUPS, settingsGroupOf(key))
         }
     }
+
+    @Test
+    fun ofTheSwitchOnlyPeanutsNativesSavesSync() {
+        // user, 2027-01-01: "Solo Peanuts Native"
+        assertEquals(listOf(PEANUTS), foldersEmulators { if (it == "switch") listOf("dev.eden.eden_emulator", PEANUTS) else emptyList() })
+        val rows = emulatorFolderItems(listOf(PEANUTS), mapOf(PEANUTS to EmulatorPlace(null, EmulatorPlan.ChooseInApp("peanuts"))), null, null) { _, _ -> }
+        assertEquals("A opens it: in Settings > Library > Add folder > Saves, choose SYSTEMS/peanuts.", (rows.single() as SettingsItem.Action).about)
+        assertEquals("Only Peanuts Native's sync, once its saves folder is in SYSTEMS.", (platformSavesItem(null, null, switch = true, openEmulators = null) as SettingsItem.Action).about)
+    }
 }

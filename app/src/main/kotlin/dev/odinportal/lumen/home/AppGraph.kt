@@ -269,7 +269,13 @@ class AppGraph(private val app: Application) {
             enabled = { system ->
                 uiSettingsRepository.currentAppPreferences().let { system in it.saveSyncSystems && it.savesPlace != dev.odinportal.lumen.core.saves.SaveServer.NOWHERE }
             },
-            folderFor = { system -> systemsFolder.savesOf(system)?.let { dev.odinportal.lumen.core.saves.AndroidSavesFolder(app, android.net.Uri.parse(it)) } },
+            folderFor = { system ->
+                systemsFolder.savesOf(system)?.let { android.net.Uri.parse(it) }?.let { location ->
+                    if (system != "switch") return@let dev.odinportal.lumen.core.saves.AndroidSavesFolder(app, location)
+                    val folder = dev.odinportal.lumen.core.saves.AndroidSavesFolder(app, location, dev.odinportal.lumen.core.saves.PeanutsSaves.MAX_DEPTH)
+                    dev.odinportal.lumen.core.saves.PeanutsSaves(folder)
+                }
+            },
             server = {
                 val prefs = uiSettingsRepository.currentAppPreferences()
                 when (prefs.savesPlace) {

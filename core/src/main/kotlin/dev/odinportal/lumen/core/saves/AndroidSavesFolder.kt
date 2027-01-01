@@ -9,9 +9,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * LumenDo: a platform's saves folder through the Storage Access Framework: [location] (a granted tree or a folder in
- * one) and paths inside it. Listing walks [MAX_DEPTH] folders down (`Card A/EUR/x.gci` is three).
+ * one) and paths inside it. Listing walks [maxDepth] folders down (`Card A/EUR/x.gci` is three).
  */
-class AndroidSavesFolder(private val context: Context, location: Uri) : SavesFolder {
+class AndroidSavesFolder(private val context: Context, location: Uri, private val maxDepth: Int = MAX_DEPTH) : SavesFolder {
     private val tree: Uri = SafLocation.grantUri(location)
     private val rootId: String = SafLocation.documentId(location)
 
@@ -49,7 +49,7 @@ class AndroidSavesFolder(private val context: Context, location: Uri) : SavesFol
                 if (child.name.isEmpty() || child.name.startsWith(".")) continue
                 val path = prefix + child.name
                 if (child.isDirectory) {
-                    if (depth < MAX_DEPTH) walk(child.id, "$path/", depth + 1)
+                    if (depth < maxDepth) walk(child.id, "$path/", depth + 1)
                 } else if (out.size < MAX_FILES) {
                     out += SaveBundle.SaveFile(path, child.modified)
                 }
@@ -78,7 +78,7 @@ class AndroidSavesFolder(private val context: Context, location: Uri) : SavesFol
     override suspend fun read(path: String): ByteArray? = withContext(Dispatchers.IO) {
         runCatching {
             val id = find(path)?.second ?: return@runCatching null
-            context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id))?.use { it.readNBytes(SaveBundle.MAX_BYTES) }
+            context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id))?.use { it.readNBytes(SaveBundle.MAX_BYTES + 1) }
         }.getOrNull()
     }
 

@@ -261,4 +261,43 @@ class SaveSyncTest {
         server.failure = java.net.ConnectException()
         assertEquals("Can't reach RomM.", sync.sendAll("nes", listOf(nes)).problem)
     }
+
+    private val id = "0100F2C0115B6000"
+    private fun switchGame(file: String) = game.copy(
+        id = "rom:switch:$file",
+        launchExtras = mapOf(Emulation.EXTRA_SYSTEM to "switch", Emulation.EXTRA_DOCUMENT_ID to "primary:ROMS/switch/$file"),
+    )
+    private fun peanuts() = SaveSync(File(dir, "state.json"), File(dir, "backups"), { on }, { PeanutsSaves(folder) }, { server }, discOf = { DiscId(id) }, clock = { 42L })
+
+    @Test
+    fun aPeanutsGameSendsItsWholeSaveWithoutWorkingFiles() = runBlocking {
+        for (path in listOf("$id/system.dat", "${id}_device/d", "$id.work/system.dat", "$id.lock", "0100000000010000/other")) folder.files[path] = byteArrayOf(1) to 1_000L
+        folder.files["$id/slot/1.sav"] = byteArrayOf(2) to 50_000L
+        val nup = switchGame("Zelda.nup")
+        peanuts().launched(nup, 40_000L)
+        assertEquals(SaveSyncResult.SENT, peanuts().ended(nup, 60_000L))
+        assertEquals(setOf("$id/system.dat", "$id/slot/1.sav", "${id}_device/d"), SaveBundle.unzip(server.bytes!!).keys)
+        // Eden's games don't sync
+        assertEquals(false, peanuts().syncs(switchGame("Zelda.nsp")))
+        assertEquals(SavesMoved(), peanuts().getAll("switch", listOf(switchGame("Zelda.nsp"))))
+    }
+
+    @Test
+    fun aSavePeanutsIsHalfwayThroughIsLeftAlone() = runBlocking {
+        folder.files["$id/system.dat"] = byteArrayOf(1) to 1_000L
+        folder.files["$id.pend2"] = byteArrayOf(0) to 1_000L
+        val nup = switchGame("Zelda.nup")
+        assertEquals(SavesMoved(), peanuts().sendAll("switch", listOf(nup)))
+        server.bytes = SaveBundle.zip(mapOf("$id/system.dat" to byteArrayOf(9)))
+        server.stored = RemoteSave("1", "v5")
+        assertEquals(SaveSyncResult.FAILED, peanuts().beforeLaunch(nup))
+        assertEquals(listOf<Byte>(1), folder.files["$id/system.dat"]!!.first.toList())
+    }
+
+    @Test
+    fun savesTooBigAreSaidAndNeverCut() = runBlocking {
+        folder.files["nes/Tetris.srm"] = ByteArray(SaveBundle.MAX_BYTES + 1) to 1_000L
+        assertEquals(SavesMoved(tooBig = 1), sync.sendAll("nes", listOf(nes)))
+        assertEquals(0, server.sends)
+    }
 }

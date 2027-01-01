@@ -93,12 +93,13 @@ internal fun platformFolderItem(system: String, romsFolder: String?, found: Map<
 
 /**
  * A platform page's saves folder: where its emulator keeps them ([emulators], a path). They sync when that is inside SYSTEMS
- * or ROMS ([location]); A opens the emulators' folders, to set it.
+ * or ROMS ([location]); A opens the emulators' folders, to set it. [switch]: only Peanuts Native's sync (user, 2027-01-01).
  */
-internal fun platformSavesItem(emulators: String?, location: String?, openEmulators: (() -> Unit)?): SettingsItem = SettingsItem.Action(
+internal fun platformSavesItem(emulators: String?, location: String?, switch: Boolean = false, openEmulators: (() -> Unit)?): SettingsItem = SettingsItem.Action(
     key = PlatformKeys.SAVES,
     label = "Saves folder",
     about = when {
+        switch -> if (location != null) "Peanuts Native's. Eden's don't sync." else "Only Peanuts Native's sync, once its saves folder is in SYSTEMS."
         location != null -> null
         emulators != null -> "Not in SYSTEMS, so they don't sync."
         else -> "LumenDo can't tell where the emulator keeps them, so they don't sync."
@@ -313,8 +314,12 @@ private fun EmulatedPlatformScreen(controller: ShellController, entry: BackStack
             label = "Emulator settings",
             onActivate = { controller.navigate(Destination.EmulatorSettings(system)) },
         ).takeIf { emulatorSettings?.hasDisplay == true },
-        // the Switch's emulators aren't in SYSTEMS (user, 2026-12-30)
-        platformSavesItem(emulatorSaves, saves, { controller.navigate(Destination.EmulatorFolders) }.takeIf { system != "switch" }).takeIf { emulator != null },
+        platformSavesItem(
+            emulatorSaves,
+            saves,
+            switch = system == "switch",
+            openEmulators = { controller.navigate(Destination.EmulatorFolders) }.takeIf { system != "switch" || PEANUTS in packages },
+        ).takeIf { emulator != null },
         *platformSaveSyncItems(
             place = savesPlace,
             on = system in syncing,

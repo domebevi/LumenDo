@@ -127,4 +127,21 @@ class SaveMatchTest {
         blocks.forEach(out::write)
         return out.toByteArray()
     }
+
+    @Test
+    fun aNupsTitleIdIsReadFromItsPackages() {
+        fun nup(vararg packages: Pair<Long, Int>): ByteArray {
+            val out = ByteBuffer.allocate(0x80 + 0x30 + 0x40 * packages.size).order(ByteOrder.LITTLE_ENDIAN)
+            out.put("NUP\u0001".toByteArray()).putLong(8, 0x80L).putInt(0x48, packages.size)
+            "TOC\u0001".toByteArray().copyInto(out.array(), 0x80)
+            packages.forEachIndexed { i, (id, kind) -> out.putLong(0xB0 + 0x40 * i, id).put(0xB0 + 0x40 * i + 0x18, kind.toByte()) }
+            return out.array()
+        }
+        val zelda = 0x0100F2C0115B6000L
+        assertEquals(DiscId("0100F2C0115B6000"), DiscId.of("switch", reader(nup(zelda to 0, zelda + 0x800 to 1, zelda + 0x1001 to 2))))
+        assertEquals("an update that holds the game", DiscId("0100F2C0115B6000"), DiscId.of("switch", reader(nup(zelda + 0x800 to 1))))
+        assertNull("a collection", DiscId.of("switch", reader(nup(zelda + 1 to 0, zelda + 2 to 0))))
+        assertEquals(true, DiscId.owns("switch", "0100F2C0115B6000", "0100F2C0115B6000_device/a"))
+        assertEquals(false, DiscId.owns("switch", "0100F2C0115B6000", "0100F2C0115B7000/a"))
+    }
 }

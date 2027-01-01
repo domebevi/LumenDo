@@ -117,6 +117,7 @@ internal fun sentNotice(moved: dev.odinportal.lumen.core.saves.SavesMoved, place
     val problem = moved.problem
     val rest = when {
         moved.differ > 0 -> "$place has other saves for ${gamesCount(moved.differ)}"
+        moved.tooBig > 0 -> "Too big to sync: ${gamesCount(moved.tooBig)}"
         moved.unmatched > 0 -> if (moved.games > 0) "For the others, play and save once" else "Play and save once in each game first"
         moved.absent > 0 -> "${gamesCount(moved.absent)} not on $place"
         else -> null
@@ -134,7 +135,7 @@ internal fun gotNotice(moved: dev.odinportal.lumen.core.saves.SavesMoved, place:
     return when {
         problem != null -> Triple(if (moved.games > 0) "Only some saves fetched" else "Saves not fetched", problem, NoticeKind.ALERT)
         moved.games > 0 -> Triple("Saves from $place", gamesCount(moved.games), NoticeKind.DONE)
-        else -> Triple("No new saves", "", NoticeKind.INFO)
+        else -> Triple("No new saves", if (moved.tooBig > 0) "Too big to sync: ${gamesCount(moved.tooBig)}" else "", NoticeKind.INFO)
     }
 }
 

@@ -52,10 +52,13 @@ interface SaveServer {
 
 /**
  * What Send saves or Get saves did: [games] whose saves went or came, and why others didn't. [unmatched]: files that may be
- * any game's; [differ]: games with other saves on the server; [absent]: games the server doesn't have; [problem]: what
- * stopped it, for the player.
+ * any game's; [differ]: games with other saves on the server; [absent]: games the server doesn't have; [tooBig]: games
+ * whose saves are over [SaveBundle.MAX_BYTES]; [problem]: what stopped it, for the player.
  */
-data class SavesMoved(val games: Int = 0, val unmatched: Int = 0, val differ: Int = 0, val absent: Int = 0, val problem: String? = null)
+data class SavesMoved(val games: Int = 0, val unmatched: Int = 0, val differ: Int = 0, val absent: Int = 0, val tooBig: Int = 0, val problem: String? = null)
+
+/** A game's saves are over [SaveBundle.MAX_BYTES]: none of them go, as a part would be no save at all. */
+private class SavesTooBig : Exception()
 
 /** What one sync did. */
 enum class SaveSyncResult { NOTHING, SENT, FETCHED, KEPT_LOCAL, FAILED, OFF }
@@ -93,7 +96,8 @@ class SaveSync(
 
     suspend fun record(gameId: String): Record? = lock.withLock { load()[gameId] }
 
-    private fun systemOf(game: GameEntry): String? = game.launchExtras[Emulation.EXTRA_SYSTEM]?.takeIf { game.id.startsWith("rom:") }
+    private fun systemOf(game: GameEntry): String? = game.launchExtras[Emulation.EXTRA_SYSTEM]
+        ?.takeIf { game.id.startsWith("rom:") && (it != "switch" || PeanutsSaves.plays(game)) }
 
     /** Whether [game]'s saves sync: a ROM on a platform it is on for. */
     suspend fun syncs(game: GameEntry): Boolean = systemOf(game)?.let { enabled(it) } == true
@@ -114,7 +118,9 @@ class SaveSync(
         val files = folder.list()
         val changed = SaveBundle.changedDuring(files, launchedAt, at)
         // one that isn't there now stays known: with the folder gone or moved, the server's saves are still this game's
-        val paths = record.paths + changed
+        // a Switch save is many files that only work together: all of them, also those that didn't change
+        val whole = if (system == "switch") SaveMatch.of(system, listOf(game), files, discOf).files[game.id].orEmpty() else emptySet()
+        val paths = record.paths + changed + whole
         update(game.id) { it.copy(paths = paths, launchedAt = null) }
         if (paths.isEmpty()) return@guarded SaveSyncResult.NOTHING
         send(game, folder, paths, force = false)
@@ -187,6 +193,8 @@ class SaveSync(
         action()
     } catch (e: CancellationException) {
         throw e
+    } catch (_: SavesTooBig) {
+        now.copy(tooBig = now.tooBig + 1)
     } catch (e: DriveException) {
         now.copy(problem = e.message)
     } catch (e: RomMException) {
@@ -271,7 +279,15 @@ class SaveSync(
         update(game.id) { it.copy(paths = it.paths + paths, steps = it.steps + (remote.place to Step(hash, save.version))) }
 
     private suspend fun readAll(folder: SavesFolder, paths: Set<String>): Map<String, ByteArray> =
-        paths.mapNotNull { path -> folder.read(path)?.let { path to it } }.toMap()
+        buildMap {
+            var total = 0L
+            for (path in paths) {
+                val bytes = folder.read(path) ?: continue
+                total += bytes.size
+                if (total > SaveBundle.MAX_BYTES) throw SavesTooBig()
+                put(path, bytes)
+            }
+        }
 
     /** [files] zipped into `backups/<game>/<when>-<side>.zip`; the newest [KEEP_BACKUPS] of a game stay. */
     private fun keepBackup(gameId: String, side: String, files: Map<String, ByteArray>) {

@@ -6,7 +6,7 @@ import dev.odinportal.lumen.core.library.GameEntry
 
 /**
  * LumenDo (user, 2027-01-01): whose the saves are that were there before the sync. Only what is certain: a file named as
- * the ROM (RetroArch, melonDS), or one under the code the game's disc carries (GameCube, Wii, PSP, PlayStation 2).
+ * the ROM (RetroArch, melonDS), or one under the code the game's disc carries (GameCube, Wii, PSP, PlayStation 2, Switch in Peanuts Native).
  */
 class SaveMatch(
     /** Each game's files, by its id. */
@@ -15,7 +15,7 @@ class SaveMatch(
     val left: List<String>,
 ) {
     companion object {
-        private val WITH_CODES = setOf("gc", "wii", "psp", "ps2")
+        private val WITH_CODES = setOf("gc", "wii", "psp", "ps2", "switch")
 
         /** [games]: every platform's, as a name on two platforms says nothing by itself; [files] of [system]'s saves folder. */
         suspend fun of(system: String, games: List<GameEntry>, files: List<SaveBundle.SaveFile>, discOf: suspend (GameEntry) -> DiscId?): SaveMatch {

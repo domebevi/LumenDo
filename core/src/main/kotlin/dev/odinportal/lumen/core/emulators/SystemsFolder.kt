@@ -37,8 +37,12 @@ internal class EmulatorHome(
             "com.armsx2", "com.armsx2.nightly" -> EmulatorHome(listOf("armsx2"), "PCSX2-Android.ini")
             "me.magnum.melonds" -> EmulatorHome(listOf("melonDS"), saves = "")
             "org.azahar_emu.azahar" -> EmulatorHome(listOf("Azahar"), saves = "sdmc/Nintendo 3DS")
+            PEANUTS -> EmulatorHome(listOf("peanuts", "Peanuts Native"), saves = "")
             else -> null
         }
+
+        /** Peanuts Native: only its saves go to SYSTEMS, in the folder its own settings name. */
+        const val PEANUTS = "dev.nxnative.android.peanuts"
     }
 }
 
@@ -96,21 +100,39 @@ class SystemsFolder(
     private val allFiles: suspend (String) -> Boolean? = { null },
 ) {
     /** Where [packageName] keeps its data now; null when Lumen can't tell. */
-    suspend fun folders(packageName: String): EmulatorFolders? =
+    suspend fun folders(packageName: String): EmulatorFolders? = if (packageName == EmulatorHome.PEANUTS) {
+        peanutsSaves()?.path?.let { EmulatorFolders(it, there = exists(it) != false) }
+    } else {
         settings.folders(packageName)?.let { if (exists(it.data) == false) it.copy(there = false) else it }
+    }
+
+    private class PeanutsFolder(val path: String?)
+
+    /** The saves folder Peanuts was given, without a path when it has none; null when Lumen can't read its settings. */
+    private suspend fun peanutsSaves(): PeanutsFolder? = editor.read(listOf(PEANUTS_SETTINGS))
+        ?.let { PeanutsFolder(it.single()?.let { xml -> ConfigText.preference(xml, "save_dir") }?.let(::utf8)?.trimEnd('/')?.ifEmpty { null }) }
 
     /**
      * Where [system]'s saves are, as a location: where its emulator keeps them, when that is inside SYSTEMS or ROMS. Null
      * when they are elsewhere or Lumen can't tell, and then they don't sync.
      */
     suspend fun savesOf(system: String): String? {
+        if (system == "switch") {
+            // Peanuts Native's whatever plays the platform: Eden's don't sync (user, 2027-01-01)
+            val saves = peanutsSaves() ?: return homeOf(EmulatorHome.PEANUTS)?.location
+            return saves.path?.let { inGranted(it) }
+        }
         val choice = emulatorOf(system) ?: return null
         settings.savesFolder(choice, system)?.let { path ->
-            return listOfNotNull(systems(), roms()).firstNotNullOfOrNull { EmulatorSettings.folderInside(Uri.parse(it), path) }?.toString()
+            return inGranted(path)
         }
         val saves = EmulatorHome.of(choice.substringBefore('/'))?.saves ?: return null
         return homeOf(choice.substringBefore('/'))?.let { inside(it, saves) }
     }
+
+    /** [path] as a location inside SYSTEMS or ROMS; null when it is elsewhere. */
+    private suspend fun inGranted(path: String): String? =
+        listOfNotNull(systems(), roms()).firstNotNullOfOrNull { EmulatorSettings.folderInside(Uri.parse(it), path) }?.toString()
 
     /** What pressing [packageName]'s row does ([EmulatorPlan.Set]), or why there is nothing to do. */
     suspend fun plan(packageName: String): EmulatorPlan {
@@ -124,7 +146,7 @@ class SystemsFolder(
         val name = home.suggested
         val profile = EmulatorProfile.of(packageName)
         if (profile == RetroArchProfile) return retroArchPlan(packageName, name)
-        if (profile != null) {
+        if (profile != null || packageName == EmulatorHome.PEANUTS) {
             val now = folders(packageName)
             if (now != null && now.there && isIn(systems(), now.data)) return EmulatorPlan.InPlace
             if (repointed(packageName) != null) return EmulatorPlan.Set()
@@ -294,5 +316,6 @@ class SystemsFolder(
         const val DOLPHIN_MODE = "userDirectoryMode"
         const val DOLPHIN_KEY = "customUserDirPath"
         const val ARMSX2_KEY = "systemDir"
+        const val PEANUTS_SETTINGS = "/data/user/0/${EmulatorHome.PEANUTS}/shared_prefs/peanuts.xml"
     }
 }

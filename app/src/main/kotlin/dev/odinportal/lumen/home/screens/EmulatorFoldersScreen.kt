@@ -18,9 +18,11 @@ import dev.odinportal.lumen.home.shell.makeEmulatorFolders
 import dev.odinportal.lumen.home.shell.setEmulatorFolders
 import dev.odinportal.lumen.home.ui.SettingsItem
 
-/** The installed emulators, once each; the Switch's aren't here: Eden keeps its data its own way (user, 2026-12-30). */
+internal const val PEANUTS = "dev.nxnative.android.peanuts"
+
+/** The installed emulators, once each; of the Switch's only Peanuts Native: Eden keeps its data its own way (user, 2026-12-30). */
 internal fun foldersEmulators(installed: (String) -> List<String>): List<String> =
-    Emulation.systems.filter { it.id != "switch" }.flatMap { installed(it.id) }.map { it.substringBefore('/') }.distinct()
+    Emulation.systems.flatMap { system -> installed(system.id).filter { system.id != "switch" || it == PEANUTS } }.map { it.substringBefore('/') }.distinct()
 
 /** A path as the player knows it: without where the storage is mounted. */
 internal fun storageLabel(path: String): String {
@@ -48,7 +50,7 @@ internal fun emulatorFolderItems(
         SettingsItem.Action(
             key = "emulator_folders:$name",
             label = Emulation.emulatorName(name),
-            about = emulatorPlanAbout(plan, retroArch = name.startsWith("com.retroarch")) ?: biosAbout,
+            about = PEANUTS_ABOUT.takeIf { name == PEANUTS && plan is EmulatorPlan.ChooseInApp } ?: emulatorPlanAbout(plan, retroArch = name.startsWith("com.retroarch")) ?: biosAbout,
             onActivate = { activate(name, plan) },
             trailingText = when {
                 plan == EmulatorPlan.Stays -> "Its own folder"
@@ -61,6 +63,9 @@ internal fun emulatorFolderItems(
         )
     }
 }
+
+/** Peanuts Native names the folder by itself once it is chosen; it copies the saves it has there and keeps the old ones. */
+private const val PEANUTS_ABOUT = "A opens it: in Settings > Library > Add folder > Saves, choose SYSTEMS/peanuts."
 
 /** What an emulator's row says it needs; null when everything is in its place. */
 internal fun emulatorPlanAbout(plan: EmulatorPlan, retroArch: Boolean): String? = when (plan) {

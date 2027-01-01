@@ -254,4 +254,24 @@ class SystemsFolderTest {
         systems = null
         assertEquals(EmulatorPlan.NoSystemsFolder, plan(retroArch))
     }
+
+    @Test
+    fun peanutsNativesSavesAreWhereItsOwnSettingsSay() {
+        // user, 2027-01-01: the Switch's saves sync from Peanuts alone, whatever plays the platform
+        val peanuts = "dev.nxnative.android.peanuts"
+        val prefs = "/data/user/0/$peanuts/shared_prefs/peanuts.xml"
+        emulator = "dev.eden.eden_emulator"
+        disk["$card/SYSTEMS/RetroArch/retroarch.cfg"] = ""
+        assertEquals(EmulatorPlan.MakeFolder("peanuts"), plan(peanuts))
+        assertTrue(runBlocking { folder.makeFolders(peanuts) })
+        assertEquals(EmulatorPlan.ChooseInApp("peanuts"), plan(peanuts))
+        disk[prefs] = "<map><boolean name=\"x\" value=\"true\" /></map>"
+        assertNull("a folder it doesn't use", saves("switch"))
+        disk[prefs] = "<map>\n    <string name=\"save_dir\">$card/SYSTEMS/peanuts</string>\n</map>"
+        assertEquals("$card/SYSTEMS/peanuts", saves("switch"))
+        assertEquals(EmulatorPlan.InPlace, plan(peanuts))
+        disk[prefs] = "<map>\n    <string name=\"save_dir\">$card/Other</string>\n</map>"
+        assertNull(saves("switch"))
+        assertEquals(EmulatorPlan.ChooseInApp("peanuts"), plan(peanuts))
+    }
 }
