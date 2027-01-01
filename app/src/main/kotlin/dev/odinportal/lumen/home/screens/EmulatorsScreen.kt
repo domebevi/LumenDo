@@ -54,7 +54,7 @@ internal fun setupItem(next: SetupNext, busy: Boolean, go: () -> Unit): Settings
         SetupNext.ChooseSystems -> "A folder per emulator goes inside, with its saves and settings. Make a new one if you have none." to "Choose SYSTEMS"
         is SetupNext.SetFolders -> "A makes their folders in SYSTEMS and sets them." to "Set folders"
         is SetupNext.Open -> "Let ${next.app.name} start once, then close it and come back here." to "Open ${next.app.name}"
-        is SetupNext.Allow -> "A opens Android's page: allow it to use all files, or it can't reach SYSTEMS." to "Allow ${next.app.name}"
+        is SetupNext.Allow -> "A opens Android's page: let it use your files there, or in Permissions, or it can't reach SYSTEMS." to "Allow ${next.app.name}"
         is SetupNext.GiveBios -> "Copies them from BIOS/switch. The firmware can take a few minutes." to "Eden's ${if (BiosGift.FIRMWARE in next.gifts) "firmware" else "keys"}"
         is SetupNext.Cores -> "The RetroArch cores your games use." to "Install ${next.cores.size} ${if (next.cores.size == 1) "core" else "cores"}"
         is SetupNext.ChooseIn -> ("Choose SYSTEMS/${next.folder} as its folder" + (if (next.app.packageName == "com.armsx2") ", and your BIOS file in BIOS/ps2" else "") + ", then come back here.") to "Open ${next.app.name}"

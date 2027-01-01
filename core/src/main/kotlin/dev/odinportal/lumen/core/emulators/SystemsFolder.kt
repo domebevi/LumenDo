@@ -63,7 +63,7 @@ sealed interface EmulatorPlan {
     /** Files of its own are still elsewhere: they go to [name] in SYSTEMS first, or its games would start without them. */
     data class MoveSaves(val name: String) : EmulatorPlan
 
-    /** Its folders are set, but Android doesn't let it use them yet: it needs All files access. */
+    /** Its folders are set, but Android doesn't let it use them yet: it needs the files permission it asks for. */
     data object AllowFiles : EmulatorPlan
 
     /** Its data can't be moved out of the app's own folder. */

@@ -224,7 +224,13 @@ class AppGraph(private val app: Application) {
             },
             make = { location, name -> libraryRepository.makeFolder(location, name) },
             holdsFiles = { privilegedGateway.holdsFiles(it) },
-            allFiles = { name -> dev.odinportal.lumen.privileged.AllFilesApp.of(name)?.let { privilegedGateway.hasAllFiles(it) } },
+            allFiles = { name ->
+                when (dev.odinportal.lumen.home.update.FilesPermission.of(app, name)) {
+                    dev.odinportal.lumen.home.update.FilesPermission.ALL_FILES -> dev.odinportal.lumen.privileged.AllFilesApp.of(name)?.let { privilegedGateway.hasAllFiles(it) }
+                    dev.odinportal.lumen.home.update.FilesPermission.STORAGE_MISSING -> false
+                    else -> null
+                }
+            },
         )
     }
 

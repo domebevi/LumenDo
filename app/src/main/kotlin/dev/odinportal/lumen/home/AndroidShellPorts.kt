@@ -263,8 +263,12 @@ class AndroidSystemActions(private val context: Context) : SystemActions {
 
     override fun openUsageAccessSettings(): Boolean = open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
 
-    override fun openAllFilesAccess(packageName: String): Boolean =
-        open(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:$packageName")))
+    override fun openAllFilesAccess(packageName: String): Boolean {
+        val all = dev.odinportal.lumen.home.update.FilesPermission.of(context, packageName) == dev.odinportal.lumen.home.update.FilesPermission.ALL_FILES
+        // without that permission its switch there can't be pressed: the one it asks for is in its app page
+        val page = if (all) Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION else Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+        return open(Intent(page, android.net.Uri.parse("package:$packageName")))
+    }
 
     override fun openHomeSettings(): Boolean = open(Intent(Settings.ACTION_HOME_SETTINGS))
 
