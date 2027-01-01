@@ -13,7 +13,6 @@ import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.NoticeKind
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.ui.SettingsItem
-import dev.odinportal.lumen.home.update.AppSource
 import dev.odinportal.lumen.home.update.CatalogApp
 import dev.odinportal.lumen.home.update.EmulatorCatalog
 import dev.odinportal.lumen.home.update.InstallStep
@@ -41,7 +40,7 @@ internal fun emulatorItems(versions: Map<String, String?>, steps: Map<String, In
                 step == InstallStep.Looking -> "Looking"
                 step is InstallStep.Downloading -> "Downloading"
                 step == InstallStep.HandedOver -> "Installing"
-                version == null -> if (app.source is AppSource.Page) "Get it" else "Install"
+                version == null -> "Install"
                 else -> version.ifEmpty { "Installed" }
             },
             progress = (step as? InstallStep.Downloading)?.progress,
@@ -84,15 +83,6 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
     val saves by produceState<SavesByPlatform?>(null, visits, retroArch) { value = retroArch?.let { controller.deps.retroArchSaves?.state(it) } }
 
     fun install(app: CatalogApp) {
-        val source = app.source
-        if (source is AppSource.Page) {
-            if (versions[app.packageName] != null) {
-                controller.openApp(app.packageName, app.name)
-            } else if (!controller.deps.systemActions.openUrl(source.url)) {
-                controller.showNotice(app.name, "Couldn't open its page")
-            }
-            return
-        }
         installs.install(app) { end -> controller.showNotice(end.app.name, end.words, if (end.done) NoticeKind.DONE else NoticeKind.ALERT) }
     }
 

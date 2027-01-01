@@ -141,7 +141,7 @@ class ApkInstaller(
 ) {
     suspend fun download(url: String, fileName: String, progress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val start = URL(url)
-        require(start.protocol == "https" && isReleaseHost(start.host)) { "Apps come from GitHub and GitLab only" }
+        require(start.protocol == "https" && isReleaseHost(start.host)) { "Apps come from their makers' own sites only" }
         val folder = File(context.cacheDir, folder).apply { mkdirs() }
         folder.listFiles()?.forEach { it.delete() }
         val target = File(folder, fileName)
@@ -231,7 +231,9 @@ class ApkInstaller(
         private const val ACTION_STATUS = "dev.odinportal.lumen.home.UPDATE_STATUS"
         private const val EXTRA_APP = "app"
 
-        internal fun isReleaseHost(host: String): Boolean = host == "github.com" || host.endsWith(".githubusercontent.com") || host == "gitlab.com"
+        private val RELEASE_HOSTS = setOf("github.com", "gitlab.com", "buildbot.libretro.com", "www.ppsspp.org", "stable.eden-emu.dev")
+
+        internal fun isReleaseHost(host: String): Boolean = host in RELEASE_HOSTS || host.endsWith(".githubusercontent.com")
     }
 }
 
@@ -240,7 +242,7 @@ internal const val MAX_RELEASE_JSON_BYTES = 1024 * 1024
 
 internal fun readReleaseJson(input: java.io.InputStream): String {
     val bytes = input.readNBytes(MAX_RELEASE_JSON_BYTES + 1)
-    if (bytes.size > MAX_RELEASE_JSON_BYTES) throw IOException("GitHub's answer is larger than $MAX_RELEASE_JSON_BYTES bytes")
+    if (bytes.size > MAX_RELEASE_JSON_BYTES) throw IOException("The answer is larger than $MAX_RELEASE_JSON_BYTES bytes")
     return String(bytes, Charsets.UTF_8)
 }
 

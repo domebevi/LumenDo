@@ -66,7 +66,7 @@ class EmulatorEssentialsTest {
         pads = odin.copy(axes = other).let { Pads(it, listOf(it)) }
         disk["$dolphin/Dolphin.ini"] = "[Core]\n"
         launch("com.joeyos.dolphinemu")
-        assertEquals("`Axis 13-`" to "`Button L2`", pad("C-Stick/Up") to pad("Triggers/L"))
+        assertEquals("`Axis 13-`" to "`Button L2`", pad("C-Stick/Up") to pad("Triggers/L-Analog"))
     }
 
     @Test
@@ -85,6 +85,23 @@ class EmulatorEssentialsTest {
         pads = Pads(odin, listOf(odin, pro))
         launch("com.joeyos.dolphinemu")
         assertEquals("connected, it is the player's choice", "Android/2/Pro Controller", pad("Device"))
+    }
+
+    /** As in the user's own file: each key names its controller, and Players 2 to 4 wait for one like the built-in one. */
+    @Test
+    fun keysThatNameTheirControllerFollowItToo() {
+        disk["$dolphin/Dolphin.ini"] = "[Core]\nGFXBackend = Vulkan\n"
+        fun section(player: Int, built: Int = player) = "[GCPad$player]\nDevice = Android/$built/Odin Controller\n" +
+            "Buttons/A = `Android/$built/Odin Controller:Button A` | `Android/$player/Pro Controller:Button B`\n"
+        disk["$dolphin/GCPadNew.ini"] = section(1) + section(2)
+        val moved = odin.copy(number = 3)
+        pads = Pads(moved, listOf(moved))
+        launch("com.joeyos.dolphinemu")
+        assertEquals(section(1, built = 3) + section(2), disk["$dolphin/GCPadNew.ini"])
+        // the built-in one doesn't become Player 2 too
+        pads = Pads(moved, listOf(moved, pro), Pads.made(listOf(2), moved, listOf(moved, pro)))
+        launch("com.joeyos.dolphinemu")
+        assertEquals("Android/1/LumenDo Player 2" to "`Button A`", pad("Device", "GCPad2") to pad("Buttons/A", "GCPad2"))
     }
 
     @Test

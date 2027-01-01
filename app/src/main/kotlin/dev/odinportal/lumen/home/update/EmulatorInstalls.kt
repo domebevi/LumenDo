@@ -96,7 +96,8 @@ class AndroidEmulatorInstalls(private val context: Context, private val userAgen
 
     private fun isIn(app: CatalogApp, release: AppRelease): Boolean {
         val version = installedVersion(app.packageName) ?: return false
-        return version == release.version.removePrefix("v") || prefs.getString(app.packageName, null) == release.version
+        // RetroArch calls itself `1.22.2_GIT`
+        return version.removePrefix("v").substringBefore('_') == release.version.removePrefix("v") || prefs.getString(app.packageName, null) == release.version
     }
 
     private fun step(app: CatalogApp, step: InstallStep) = mutableSteps.update { mapOf(app.packageName to step) }

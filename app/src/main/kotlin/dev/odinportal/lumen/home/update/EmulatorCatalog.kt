@@ -17,10 +17,13 @@ sealed interface AppSource {
         override val api: String get() = "https://gitlab.com/api/v4/projects/${project.replace("/", "%2F")}/releases?per_page=1"
     }
 
-    /** Lumen can't download it: its own page is opened. */
-    data class Page(val url: String) : AppSource {
-        override val api: String get() = url
+    /** Eden's own site, which answers as GitHub does and keeps its files at [files]. */
+    data class Forgejo(val site: String, val repo: String, val files: String) : AppSource {
+        override val api: String get() = "$site/api/v1/repos/$repo/releases/latest"
     }
+
+    /** A page that lists versions: [version] finds each on it, and [file] is the address of one's app. */
+    data class Listing(override val api: String, val version: Regex, val file: (String) -> String) : AppSource
 }
 
 /** An app LumenDo recommends, and [apk]: which of a release's files is the one for this kind of device. */
@@ -37,12 +40,21 @@ data class AppRelease(val version: String, val apkUrl: String)
  * places as in RJNY's Obtainium-Emulation-Pack (public domain), checked on 2027-01-01.
  */
 object EmulatorCatalog {
+    private val RETROARCH = AppSource.Listing("https://buildbot.libretro.com/stable/", Regex("/stable/(\\d+(?:\\.\\d+)+)/")) {
+        "https://buildbot.libretro.com/stable/$it/android/RetroArch_aarch64.apk"
+    }
+    private val PPSSPP = AppSource.Listing("https://www.ppsspp.org/download/", Regex("/files/(\\d+(?:_\\d+)+)/ppsspp\\.apk")) {
+        "https://www.ppsspp.org/files/${it.replace('.', '_')}/ppsspp.apk"
+    }
+    private val EDEN = AppSource.Forgejo("https://git.eden-emu.dev", "eden-emu/eden", "https://stable.eden-emu.dev/")
+
     val apps: List<CatalogApp> = listOf(
-        CatalogApp("com.retroarch.aarch64", "RetroArch", "Everything else, with a core each", AppSource.Page("https://www.retroarch.com/?page=platforms")),
+        CatalogApp("com.retroarch.aarch64", "RetroArch", "Everything else, with a core each", RETROARCH),
         CatalogApp("com.joeyos.dolphinemu", "DolphinCS", "GameCube and Wii", AppSource.GitHub("JoeysRetroHandhelds/DolphinCS")),
         CatalogApp("com.armsx2", "ARMSX2", "PlayStation 2", AppSource.GitHub("ARMSX2/ARMSX2")),
-        CatalogApp("org.ppsspp.ppsspp", "PPSSPP", "PSP", AppSource.Page("https://www.ppsspp.org/download/")),
-        CatalogApp("dev.eden.eden_emulator", "Eden", "Nintendo Switch", AppSource.Page("https://eden-emu.dev")),
+        CatalogApp("org.ppsspp.ppsspp", "PPSSPP", "PSP", PPSSPP),
+        // the others are for older devices, or pose as another app
+        CatalogApp("dev.eden.eden_emulator", "Eden", "Nintendo Switch", EDEN, Regex("Eden-Android-.*-standard\\.apk")),
         CatalogApp("com.rfandango.haku_x", "hakuX", "Xbox. LumenDo can't start its games yet.", AppSource.GitHub("rfandango/hakuX")),
         // the others of a release pose as another app (`DroidDeck-0.9.2-pubg.apk`)
         CatalogApp("com.droiddeck.launcher", "DroidDeck", "Steam", AppSource.GitLab("droiddeck/DroidDeck"), Regex("DroidDeck-[0-9.]+\\.apk")),
@@ -51,16 +63,20 @@ object EmulatorCatalog {
 
     fun of(packageName: String): CatalogApp? = apps.firstOrNull { it.packageName == packageName }
 
-    /** [json], the source's answer, as [app]'s newest release for a device on Android [sdk]; null when it has none for it. */
-    fun release(app: CatalogApp, json: String, sdk: Int): AppRelease? = try {
+    /** [answer], the source's, as [app]'s newest release for a device on Android [sdk]; null when it has none for it. */
+    fun release(app: CatalogApp, answer: String, sdk: Int): AppRelease? = try {
         when (app.source) {
-            is AppSource.GitHub -> JSONObject(json).let { release ->
+            is AppSource.GitHub -> JSONObject(answer).let { release ->
                 pick(app, release, release.optJSONArray("assets"), "browser_download_url", "https://github.com/${app.source.repo}/", sdk)
             }
-            is AppSource.GitLab -> JSONArray(json).optJSONObject(0)?.let { release ->
+            is AppSource.Forgejo -> JSONObject(answer).let { release ->
+                pick(app, release, release.optJSONArray("assets"), "browser_download_url", app.source.files, sdk)
+            }
+            is AppSource.GitLab -> JSONArray(answer).optJSONObject(0)?.let { release ->
                 pick(app, release, release.optJSONObject("assets")?.optJSONArray("links"), "url", "https://gitlab.com/", sdk)
             }
-            is AppSource.Page -> null
+            is AppSource.Listing -> app.source.version.findAll(answer).map { it.groupValues[1].replace('_', '.') }
+                .maxWithOrNull(VERSIONS)?.let { AppRelease(it, app.source.file(it)) }
         }
     } catch (_: JSONException) {
         null
@@ -78,6 +94,11 @@ object EmulatorCatalog {
 
     private fun sdkOf(name: String): Int = SDK.find(name)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
+    /** 1.22.2 after 1.9.14. */
+    private val VERSIONS = Comparator<String> { one, other ->
+        val (a, b) = listOf(one, other).map { version -> version.split('.').map { it.toIntOrNull() ?: 0 } }
+        (0 until maxOf(a.size, b.size)).map { (a.getOrElse(it) { 0 }).compareTo(b.getOrElse(it) { 0 }) }.firstOrNull { it != 0 } ?: 0
+    }
     private val SDK = Regex("sdk(\\d+)")
     private val OTHER_DEVICES = listOf("x86", "armeabi", "armv7")
 }

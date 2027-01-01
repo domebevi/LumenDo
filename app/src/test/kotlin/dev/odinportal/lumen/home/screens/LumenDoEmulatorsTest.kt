@@ -44,6 +44,19 @@ class LumenDoEmulatorsTest {
     }
 
     @Test
+    fun retroArchPpssppAndEdenComeFromTheirOwnSites() {
+        fun release(name: String, answer: String) = EmulatorCatalog.release(app(name), answer, 33)
+        val stable = listOf("1.9.14", "1.22.2", "1.22.0").joinToString("") { "<a href=\"/stable/$it/\">$it</a>" }
+        assertEquals("1.22.2" to "https://buildbot.libretro.com/stable/1.22.2/android/RetroArch_aarch64.apk", release("RetroArch", stable)?.let { it.version to it.apkUrl })
+        val files = listOf("2_0_2/ppsspp_vr.apk", "2_0_2/ppsspp.apk", "1_19_3/ppsspp.apk").joinToString("") { "<a href=\"https://www.ppsspp.org/files/$it\">" }
+        assertEquals("2.0.2" to "https://www.ppsspp.org/files/2_0_2/ppsspp.apk", release("PPSSPP", files)?.let { it.version to it.apkUrl })
+        assertNull(release("PPSSPP", "<html>"))
+        val eden = listOf("legacy", "optimized", "standard").joinToString(",") { """{"name":"Eden-Android-v0.2.1-$it.apk","browser_download_url":"https://stable.eden-emu.dev/v0.2.1/Eden-Android-v0.2.1-$it.apk"}""" }
+        assertEquals("https://stable.eden-emu.dev/v0.2.1/Eden-Android-v0.2.1-standard.apk", release("Eden", """{"tag_name":"v0.2.1","assets":[$eden]}""")?.apkUrl)
+        for (app in EmulatorCatalog.apps) assertTrue(app.source.api.startsWith("https://"))
+    }
+
+    @Test
     fun aFileFromElsewhereOrAnAnswerThatIsNoneIsRefused() {
         assertNull(EmulatorCatalog.release(app("hakuX"), github("someone/else", "1", "hakuX.apk"), 33))
         assertNull(EmulatorCatalog.release(app("hakuX"), "<html>", 33))
@@ -61,7 +74,6 @@ class LumenDoEmulatorsTest {
         assertEquals("2609b", rows.getValue("emulators:com.joeyos.dolphinemu").trailingText)
         assertEquals(0.4f, rows.getValue("emulators:com.armsx2").progress)
         assertEquals("Install", rows.getValue("emulators:com.rfandango.haku_x").trailingText)
-        assertEquals("Get it", rows.getValue("emulators:org.ppsspp.ppsspp").trailingText)
         rows.getValue("emulators:com.armsx2").onActivate!!()
         assertEquals("ARMSX2", pressed?.name)
     }
