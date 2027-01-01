@@ -3,7 +3,6 @@ package dev.odinportal.lumen.privileged
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -33,7 +32,7 @@ class RetroArchCoreListTest {
     fun withoutItsFolderThereIsNoList() {
         assertNull(run(temp.root.path + "/none"))
         assertNull(RetroArchCoreList.parse(null))
-        assertTrue(RetroArchCoreList.command("com.retroarch.aarch64").length <= DeviceQuickSettings.MAX_COMMAND_BYTES)
-        assertThrows(IllegalArgumentException::class.java) { RetroArchCoreList.command("x;reboot") }
+        for (app in RetroArchApp.entries) assertTrue(RetroArchCoreList.command(app).length <= DeviceQuickSettings.MAX_COMMAND_BYTES)
+        assertNull(RetroArchApp.of("com.retroarch.ra32"))
     }
 }

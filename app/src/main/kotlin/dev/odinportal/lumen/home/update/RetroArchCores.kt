@@ -26,7 +26,7 @@ data class CoresEnd(val installed: Int, val failed: List<String>)
  * own Core Downloader gets them, and put with its others. Only ones that aren't there: RetroArch updates them itself.
  */
 class RetroArchCores(
-    /** RetroArch's cores, each file's name to its size; null when its folder can't be read, or isn't there yet. */
+    /** RetroArch's cores, each file's name to its size; null when its folder can't be read, isn't there yet, or it is the 32-bit one. */
     private val installed: suspend (String) -> Map<String, Long>?,
     private val files: EmulatorFiles,
     /** The emulators the library's games play in (`com.retroarch.aarch64/mgba`). */
@@ -41,7 +41,6 @@ class RetroArchCores(
 
     /** The cores [packageName]'s games need and it doesn't have; null when that can't be told. */
     suspend fun missing(packageName: String): List<String>? {
-        if (packageName !in SUPPORTED) return null
         val there = installed(packageName) ?: return null
         val wanted = inUse().filter { it.startsWith("$packageName/") }.map { it.substringAfter('/') }.distinct().filter(NAME::matches)
         return wanted.filter { core -> there[fileOf(core)].let { size -> size == null || size != cut(packageName, core, size) } }
@@ -91,9 +90,6 @@ class RetroArchCores(
         private const val SERVER = "https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/"
         private val NAME = Regex("[a-z0-9_-]+")
         private const val MAX_CORE_BYTES = 512L * 1024 * 1024
-
-        /** The 64-bit ones, which that server folder is for. */
-        private val SUPPORTED = setOf("com.retroarch.aarch64", "com.retroarch")
 
         internal fun fileOf(core: String) = "${core}_libretro_android.so"
 

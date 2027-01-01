@@ -184,7 +184,7 @@ class CompositeGateway internal constructor(
 
     override suspend fun copyEmulatorFiles(): Boolean = rootOrNull()?.copyEmulatorFiles() == true
 
-    override suspend fun retroArchCores(packageName: String): Map<String, Long>? = rootOrNull()?.retroArchCores(packageName)
+    override suspend fun retroArchCores(app: RetroArchApp): Map<String, Long>? = rootOrNull()?.retroArchCores(app)
 
     override suspend fun grantQuickSettings(): Boolean = rootOrNull()?.grantQuickSettings() == true
 

@@ -1,14 +1,22 @@
 package dev.odinportal.lumen.privileged
 
+/** LumenDo: the 64-bit RetroArch apps. */
+enum class RetroArchApp(val packageName: String) {
+    AARCH64("com.retroarch.aarch64"),
+    UNIVERSAL("com.retroarch"),
+    ;
+
+    companion object {
+        fun of(packageName: String): RetroArchApp? = entries.firstOrNull { it.packageName == packageName }
+    }
+}
+
 /**
  * LumenDo: the cores RetroArch has and how large each is, read as root through PServer: they are in its own data, where
- * only it can look (user, 2027-01-01). The package name is checked against [AppFreezePolicy]'s strict pattern.
+ * only it can look (user, 2027-01-01). Only the apps of [RetroArchApp] can be asked about: no text gets there.
  */
 internal object RetroArchCoreList {
-    fun command(packageName: String): String {
-        require(AppFreezePolicy.isValidPackageName(packageName)) { "invalid package name" }
-        return commandIn("/data/user/0/$packageName/cores")
-    }
+    fun command(app: RetroArchApp): String = commandIn("/data/user/0/${app.packageName}/cores")
 
     internal fun commandIn(folder: String) = "{ cd $folder&&echo cores \$(stat -c %n:%s *.so);} 2>/dev/null"
 

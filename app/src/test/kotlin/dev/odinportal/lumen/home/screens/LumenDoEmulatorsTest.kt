@@ -103,7 +103,7 @@ class LumenDoEmulatorsTest {
         }
         val asked = mutableListOf<String>()
         val cores = RetroArchCores(
-            installed = { there.toMap() }, files = files,
+            installed = { name -> there.toMap().takeIf { name == "com.retroarch.aarch64" } }, files = files,
             inUse = { listOf("com.retroarch.aarch64/snes9x", "com.retroarch.aarch64/mgba", "com.retroarch.aarch64/mgba", "com.joeyos.dolphinemu") },
             prefs = { context.getSharedPreferences("cores", 0) },
         ) { url, _ ->
@@ -121,7 +121,7 @@ class LumenDoEmulatorsTest {
             cutAt = null
             assertEquals(CoresEnd(1, emptyList()), cores.install(app, listOf("mgba")))
             assertEquals(emptyList<String>(), cores.missing(app))
-            assertNull("its cores are of another kind", cores.missing("com.retroarch.ra32"))
+            assertNull("its cores can't be read", cores.missing("com.retroarch.ra32"))
         }
         assertEquals("https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/mgba_libretro_android.so.zip", asked.first())
         assertEquals("Install 2", (coresItem(listOf("a", "b"), null) {} as SettingsItem.Action).trailingText)
