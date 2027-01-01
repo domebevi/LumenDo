@@ -147,6 +147,9 @@ interface PrivilegedGateway {
      */
     suspend fun copyEmulatorFiles(): Boolean = false
 
+    /** LumenDo: the core files the RetroArch [packageName] has, to their sizes; null when they can't be read ([RetroArchCoreList]). */
+    suspend fun retroArchCores(packageName: String): Map<String, Long>? = null
+
     /** Allows Lumen itself (only its own package) to change system settings and Do Not Disturb, so Quick settings needs no Allow. */
     suspend fun grantQuickSettings(): Boolean = false
 

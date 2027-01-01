@@ -174,6 +174,9 @@ class PServerGateway internal constructor(
     override suspend fun copyEmulatorFiles(): Boolean =
         EmulatorFileCopy.done(execRaw(emulatorFolder?.let { PServerExecCommand.copyEmulatorFiles(it) }))
 
+    override suspend fun retroArchCores(packageName: String): Map<String, Long>? =
+        RetroArchCoreList.parse(execRaw(PServerExecCommand.retroArchCores(packageName)))
+
     override suspend fun grantQuickSettings(): Boolean = DeviceQuickSettings.ok(execRaw(PServerExecCommand.grantQuickSettings(ownPackage)))
 
     /** The command's first line of output; null without a connection, on a failure, or for a refused value. */

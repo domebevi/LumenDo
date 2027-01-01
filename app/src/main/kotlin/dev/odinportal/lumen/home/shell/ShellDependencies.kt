@@ -108,6 +108,8 @@ class ShellDependencies(
     val emulatorEssentials: dev.odinportal.lumen.core.emulators.EmulatorEssentials? = null,
     /** LumenDo: the recommended emulators downloaded and installed; null in tests. */
     val emulatorInstalls: dev.odinportal.lumen.home.update.EmulatorInstalls? = null,
+    /** LumenDo: the RetroArch cores the library's games use, installed; null in tests. */
+    val retroArchCores: dev.odinportal.lumen.home.update.RetroArchCores? = null,
     /** LumenDo: RetroArch's saves in a folder per platform; null in tests. */
     val retroArchSaves: dev.odinportal.lumen.core.emulators.RetroArchSaves? = null,
     /** LumenDo: what the SYSTEMS folder holds for each emulator; null in tests. */

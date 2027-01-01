@@ -14,13 +14,17 @@ import dev.odinportal.lumen.home.shell.NoticeKind
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.ui.SettingsItem
 import dev.odinportal.lumen.home.update.CatalogApp
+import dev.odinportal.lumen.home.update.CoreStep
+import dev.odinportal.lumen.home.update.CoresEnd
 import dev.odinportal.lumen.home.update.EmulatorCatalog
 import dev.odinportal.lumen.home.update.InstallStep
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 object EmulatorsKeys {
     /** The row in Settings > Games. */
     const val OPEN = "games:emulators"
+    const val CORES = "emulators:retroarch_cores"
     const val SAVES = "emulators:retroarch_saves"
 
     fun row(packageName: String) = "emulators:$packageName"
@@ -46,6 +50,18 @@ internal fun emulatorItems(versions: Map<String, String?>, steps: Map<String, In
             progress = (step as? InstallStep.Downloading)?.progress,
         )
     }
+
+/** The cores the player's games still need; null while it isn't known ([missing]), or RetroArch's folder can't be read. */
+internal fun coresItem(missing: List<String>?, step: CoreStep?, install: () -> Unit): SettingsItem? = when {
+    step != null -> SettingsItem.Action(EmulatorsKeys.CORES, "RetroArch cores", step.name, onActivate = null, trailingText = "Downloading", progress = step.progress)
+    missing == null -> null
+    missing.isEmpty() ->
+        SettingsItem.Action(EmulatorsKeys.CORES, "RetroArch cores", "All the ones your games use.", onActivate = null, trailingText = "Installed", trailingCheck = true)
+    else -> SettingsItem.Action(EmulatorsKeys.CORES, "RetroArch cores", "The ones your games use.", onActivate = install, trailingText = "Install ${missing.size}")
+}
+
+internal fun coresNotice(end: CoresEnd): Pair<String, Boolean> =
+    if (end.failed.isEmpty()) "${end.installed} installed" to true else "Not installed: ${end.failed.joinToString(", ")}. Try again in a moment." to false
 
 /** RetroArch's saves, by core or by platform; null while it isn't known, or there are no settings of its to change. */
 internal fun savesByPlatformItem(state: SavesByPlatform?, set: () -> Unit): SettingsItem? = when (state) {
@@ -82,6 +98,20 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
     val retroArch = RETROARCH.firstOrNull { versions[it] != null || installs.installedVersion(it) != null }
     val saves by produceState<SavesByPlatform?>(null, visits, retroArch) { value = retroArch?.let { controller.deps.retroArchSaves?.state(it) } }
 
+    val coreStep by remember(controller) { controller.deps.retroArchCores?.step ?: MutableStateFlow(null) }.collectAsStateWithLifecycle()
+    val missing by produceState<List<String>?>(null, visits, retroArch) { value = retroArch?.let { controller.deps.retroArchCores?.missing(it) } }
+
+    fun installCores() {
+        val name = retroArch ?: return
+        val cores = missing ?: return
+        controller.deps.scope.launch {
+            val end = controller.deps.retroArchCores?.install(name, cores) ?: return@launch
+            val (words, done) = coresNotice(end)
+            controller.showNotice("RetroArch cores", words, if (done) NoticeKind.DONE else NoticeKind.ALERT)
+            visits++
+        }
+    }
+
     fun install(app: CatalogApp) {
         installs.install(app) { end -> controller.showNotice(end.app.name, end.words, if (end.done) NoticeKind.DONE else NoticeKind.ALERT) }
     }
@@ -96,7 +126,7 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
         }
     }
 
-    PlatformPage(controller, entry, "Emulators", emulatorItems(versions, steps, ::install) + listOfNotNull(savesByPlatformItem(saves, ::setSaves)))
+    PlatformPage(controller, entry, "Emulators", emulatorItems(versions, steps, ::install) + listOfNotNull(coresItem(missing, coreStep, ::installCores), savesByPlatformItem(saves, ::setSaves)))
 }
 
 private val RETROARCH = listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32")

@@ -10,6 +10,7 @@ import android.content.pm.PackageInstaller
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -21,7 +22,6 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.net.HttpURLConnection
 import java.net.URL
-import kotlin.coroutines.coroutineContext
 
 /** One HTTP answer: its status code, GitHub's `X-RateLimit-Remaining` header, and the body (read only for 200). */
 class HttpAnswer(val code: Int, val rateLimitRemaining: String? = null, val body: String? = null)
@@ -139,45 +139,7 @@ class ApkInstaller(
     private val folder: String,
     private val onAnswer: (String, Int) -> Unit,
 ) {
-    suspend fun download(url: String, fileName: String, progress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
-        val start = URL(url)
-        require(start.protocol == "https" && isReleaseHost(start.host)) { "Apps come from their makers' own sites only" }
-        val folder = File(context.cacheDir, folder).apply { mkdirs() }
-        folder.listFiles()?.forEach { it.delete() }
-        val target = File(folder, fileName)
-        val connection = start.openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 30_000
-            connection.instanceFollowRedirects = true
-            connection.setRequestProperty("User-Agent", userAgent)
-            val code = connection.responseCode
-            if (code != 200) throw IOException("The download answered HTTP $code")
-            val host = connection.url.host
-            if (connection.url.protocol != "https" || !isReleaseHost(host)) {
-                throw IOException("The download was sent somewhere else ($host)")
-            }
-            val total = connection.contentLengthLong
-            var read = 0L
-            connection.inputStream.use { input ->
-                target.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        coroutineContext.ensureActive()
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        output.write(buffer, 0, n)
-                        read += n
-                        if (total > 0) progress((read.toFloat() / total).coerceIn(0f, 1f))
-                    }
-                }
-            }
-            if (total > 0 && read != total) throw IOException("The download stopped early ($read of $total bytes)")
-            target
-        } finally {
-            connection.disconnect()
-        }
-    }
+    suspend fun download(url: String, fileName: String, progress: (Float) -> Unit): File = downloadRelease(context, userAgent, folder, url, fileName, progress)
 
     /** False when Android refused at once. An [apk] that isn't [packageName] is refused by Android. */
     fun install(apk: File, packageName: String): Boolean = try {
@@ -234,6 +196,54 @@ class ApkInstaller(
         private val RELEASE_HOSTS = setOf("github.com", "gitlab.com", "buildbot.libretro.com", "www.ppsspp.org", "stable.eden-emu.dev")
 
         internal fun isReleaseHost(host: String): Boolean = host in RELEASE_HOSTS || host.endsWith(".githubusercontent.com")
+    }
+}
+
+/** LumenDo: [url] as [fileName], alone in the cache's [folderName]; only from the hosts apps come from ([ApkInstaller.isReleaseHost]). */
+internal suspend fun downloadRelease(
+    context: Context,
+    userAgent: String,
+    folderName: String,
+    url: String,
+    fileName: String,
+    progress: (Float) -> Unit,
+): File = withContext(Dispatchers.IO) {
+    val start = URL(url)
+    require(start.protocol == "https" && ApkInstaller.isReleaseHost(start.host)) { "Apps come from their makers' own sites only" }
+    val folder = File(context.cacheDir, folderName).apply { mkdirs() }
+    folder.listFiles()?.forEach { it.delete() }
+    val target = File(folder, fileName)
+    val connection = start.openConnection() as HttpURLConnection
+    try {
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 30_000
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", userAgent)
+        val code = connection.responseCode
+        if (code != 200) throw IOException("The download answered HTTP $code")
+        val host = connection.url.host
+        if (connection.url.protocol != "https" || !ApkInstaller.isReleaseHost(host)) {
+            throw IOException("The download was sent somewhere else ($host)")
+        }
+        val total = connection.contentLengthLong
+        var read = 0L
+        connection.inputStream.use { input ->
+            target.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    output.write(buffer, 0, n)
+                    read += n
+                    if (total > 0) progress((read.toFloat() / total).coerceIn(0f, 1f))
+                }
+            }
+        }
+        if (total > 0 && read != total) throw IOException("The download stopped early ($read of $total bytes)")
+        target
+    } finally {
+        connection.disconnect()
     }
 }
 

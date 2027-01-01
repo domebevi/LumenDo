@@ -184,6 +184,8 @@ class CompositeGateway internal constructor(
 
     override suspend fun copyEmulatorFiles(): Boolean = rootOrNull()?.copyEmulatorFiles() == true
 
+    override suspend fun retroArchCores(packageName: String): Map<String, Long>? = rootOrNull()?.retroArchCores(packageName)
+
     override suspend fun grantQuickSettings(): Boolean = rootOrNull()?.grantQuickSettings() == true
 
     /** PServer when it is the active, connected backend (the only one that may write a non-public setting). */

@@ -2,11 +2,15 @@ package dev.odinportal.lumen.home.screens
 
 import dev.odinportal.lumen.core.emulators.EmulatorEdit
 import dev.odinportal.lumen.core.emulators.SavesByPlatform
+import dev.odinportal.lumen.core.retro.EmulatorFiles
 import dev.odinportal.lumen.home.ui.SettingsItem
 import dev.odinportal.lumen.home.update.ApkInstaller
 import dev.odinportal.lumen.home.update.CatalogApp
+import dev.odinportal.lumen.home.update.CoresEnd
 import dev.odinportal.lumen.home.update.EmulatorCatalog
 import dev.odinportal.lumen.home.update.InstallStep
+import dev.odinportal.lumen.home.update.RetroArchCores
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,6 +18,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /** LumenDo (user, 2027-01-01): Settings > Games > Emulators, and which file of a release is installed. */
 @RunWith(RobolectricTestRunner::class)
@@ -76,6 +84,48 @@ class LumenDoEmulatorsTest {
         assertEquals("Install", rows.getValue("emulators:com.rfandango.haku_x").trailingText)
         rows.getValue("emulators:com.armsx2").onActivate!!()
         assertEquals("ARMSX2", pressed?.name)
+    }
+
+    @Test
+    fun theCoresTheGamesUseAreInstalledAndCheckedWhole() {
+        val context = RuntimeEnvironment.getApplication()
+        val there = mutableMapOf("snes9x_libretro_android.so" to 5L)
+        var cutAt: Long? = null
+        val files = object : EmulatorFiles {
+            override suspend fun read(paths: List<String>) = null
+            override suspend fun write(files: List<Pair<String, ByteArray>>) = false
+            override suspend fun copy(files: List<Pair<String, String>>): Boolean {
+                val (from, to) = files.single()
+                assertEquals("/data/user/0/com.retroarch.aarch64/cores", to.substringBeforeLast('/'))
+                there[to.substringAfterLast('/')] = cutAt ?: File(from).length()
+                return true
+            }
+        }
+        val asked = mutableListOf<String>()
+        val cores = RetroArchCores(
+            installed = { there.toMap() }, files = files,
+            inUse = { listOf("com.retroarch.aarch64/snes9x", "com.retroarch.aarch64/mgba", "com.retroarch.aarch64/mgba", "com.joeyos.dolphinemu") },
+            prefs = { context.getSharedPreferences("cores", 0) },
+        ) { url, _ ->
+            asked += url
+            File(context.cacheDir, "core.zip").also { zip ->
+                ZipOutputStream(zip.outputStream()).use { it.putNextEntry(ZipEntry("mgba_libretro_android.so")); it.write(ByteArray(9)) }
+            }
+        }
+        val app = "com.retroarch.aarch64"
+        runBlocking {
+            assertEquals(listOf("mgba"), cores.missing(app))
+            cutAt = 4L
+            assertEquals(CoresEnd(0, listOf("mGBA")), cores.install(app, listOf("mgba")))
+            assertEquals("half a core is none", listOf("mgba"), cores.missing(app))
+            cutAt = null
+            assertEquals(CoresEnd(1, emptyList()), cores.install(app, listOf("mgba")))
+            assertEquals(emptyList<String>(), cores.missing(app))
+            assertNull("its cores are of another kind", cores.missing("com.retroarch.ra32"))
+        }
+        assertEquals("https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/mgba_libretro_android.so.zip", asked.first())
+        assertEquals("Install 2", (coresItem(listOf("a", "b"), null) {} as SettingsItem.Action).trailingText)
+        assertNull(coresItem(null, null) {})
     }
 
     @Test

@@ -469,6 +469,10 @@ class AppGraph(private val app: Application) {
             emulatorSettings = emulatorSettings,
             emulatorEssentials = emulatorEssentials,
             emulatorInstalls = dev.odinportal.lumen.home.update.AndroidEmulatorInstalls(app, SteamMetadataRepository.userAgent(app), mainScope),
+            retroArchCores = dev.odinportal.lumen.home.update.RetroArchCores.onDevice(
+                app, SteamMetadataRepository.userAgent(app), privilegedGateway::retroArchCores, emulatorFiles,
+                inUse = { libraryRepository.games.value.mapNotNull { it.launchExtras[dev.odinportal.lumen.core.library.Emulation.EXTRA_EMULATOR] } },
+            ),
             retroArchSaves = retroArchSaves,
             systemsFolder = systemsFolder,
             problemReport = dev.odinportal.lumen.home.report.AndroidProblemReportSource(app, crashGuard),
