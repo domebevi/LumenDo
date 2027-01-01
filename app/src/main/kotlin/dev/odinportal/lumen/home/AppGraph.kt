@@ -170,6 +170,17 @@ class AppGraph(private val app: Application) {
     private val emulatorEditor by lazy { dev.odinportal.lumen.core.emulators.EmulatorFileEditor(emulatorFiles, privilegedGateway::endLeftover) }
     private val emulatorSettings by lazy { dev.odinportal.lumen.core.emulators.EmulatorSettings(emulatorEditor, ::sdCard) }
 
+    private val artemisSettings by lazy {
+        val prefs = app.getSharedPreferences("artemis_setup", android.content.Context.MODE_PRIVATE)
+        dev.odinportal.lumen.core.emulators.ArtemisSettings(
+            editor = emulatorEditor,
+            installedAt = { runCatching { app.packageManager.getPackageInfo(dev.odinportal.lumen.core.emulators.ArtemisSettings.PACKAGE, 0).firstInstallTime }.getOrNull() },
+            doneFor = { prefs.getLong("install", -1L).takeIf { it >= 0 } },
+            setDone = { prefs.edit().putLong("install", it).apply() },
+            chip = android.os.Build.SOC_MODEL,
+        )
+    }
+
     private val emulatorBios by lazy {
         dev.odinportal.lumen.core.emulators.EmulatorBios(
             bios = { uiSettingsRepository.currentAppPreferences().biosTreeUri },
@@ -189,7 +200,7 @@ class AppGraph(private val app: Application) {
             val screen = app.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY).mode
             maxOf(screen.physicalWidth, screen.physicalHeight) to minOf(screen.physicalWidth, screen.physicalHeight)
         }
-        dev.odinportal.lumen.core.emulators.EmulatorEssentials(emulatorEditor, ::sdCard, overlays, emulatorBios) {
+        dev.odinportal.lumen.core.emulators.EmulatorEssentials(emulatorEditor, ::sdCard, overlays, emulatorBios, artemisSettings) {
             dev.odinportal.lumen.home.launch.ExternalControllers.pads(
                 seat = dev.odinportal.lumen.home.launch.ControllerSeat.isOn(seat),
                 order = dev.odinportal.lumen.home.launch.ControllerOrder(seat),

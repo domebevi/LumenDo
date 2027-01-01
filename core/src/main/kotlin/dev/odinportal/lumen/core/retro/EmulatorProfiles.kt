@@ -204,8 +204,13 @@ internal object ConfigText {
     }
 
     /** As [setPreference], with [name] added when it isn't there; [isNumber]: kept as a whole number, or the app would fail on it. */
-    fun putPreference(xml: String, name: String, value: String, isNumber: Boolean = false): String {
-        val entry = if (isNumber) "<int name=\"$name\" value=\"$value\" />" else "<string name=\"$name\">${escaped(value)}</string>"
+    fun putPreference(xml: String, name: String, value: String, isNumber: Boolean = false): String =
+        putEntry(xml, name, if (isNumber) "<int name=\"$name\" value=\"$value\" />" else "<string name=\"$name\">${escaped(value)}</string>")
+
+    /** As [putPreference], for a switch: [name] turned on. */
+    fun putOn(xml: String, name: String): String = putEntry(xml, name, "<boolean name=\"$name\" value=\"true\" />")
+
+    private fun putEntry(xml: String, name: String, entry: String): String {
         val quoted = Regex.escape(name)
         val found = Regex("<string name=\"$quoted\">[^<]*</string>|<[a-z]+ name=\"$quoted\"[^>]*/>").find(xml)
         if (found != null) return xml.replaceRange(found.range, entry)

@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.odinportal.lumen.core.emulators.ArtemisSettings
 import dev.odinportal.lumen.core.emulators.BiosGift
 import dev.odinportal.lumen.core.emulators.BiosState
 import dev.odinportal.lumen.core.emulators.EmulatorEdit
@@ -267,6 +268,12 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
     // each once: one that fails waits for A
     LaunchedEffect(next, guided) {
         next?.takeIf { guided && (it is SetupNext.SetFolders || it is SetupNext.GiveBios || it is SetupNext.Cores) }?.let(::go)
+    }
+
+    // once it was opened, and with no row to press: these are its options for this console, changed once
+    LaunchedEffect(visits, versions, root) {
+        val essentials = deps.emulatorEssentials?.takeIf { root && versions[ArtemisSettings.PACKAGE] != null && it.supports(ArtemisSettings.PACKAGE) } ?: return@LaunchedEffect
+        if (essentials.beforeLaunch(ArtemisSettings.PACKAGE) == EmulatorEdit.DONE) controller.showNotice("Artemis", "Set for this console", NoticeKind.DONE)
     }
 
     fun setSaves() {

@@ -21,9 +21,13 @@ class EmulatorEssentials(
     private val sdCard: () -> String?,
     private val overlays: RetroArchOverlays? = null,
     private val bios: EmulatorBios? = null,
+    private val artemis: ArtemisSettings? = null,
     private val pads: () -> Pads?,
 ) {
-    fun supports(packageName: String): Boolean = EmulatorProfile.of(packageName) != null
+    /** Whether [packageName] has something to be set now. */
+    fun supports(packageName: String): Boolean = EmulatorProfile.of(packageName) != null || waitsForArtemis(packageName)
+
+    private fun waitsForArtemis(packageName: String) = packageName == ArtemisSettings.PACKAGE && artemis?.isWaiting() == true
 
     suspend fun beforeLaunch(game: GameEntry) {
         val system = game.launchExtras[Emulation.EXTRA_SYSTEM]
@@ -32,6 +36,7 @@ class EmulatorEssentials(
 
     /** [system]: the one of the game about to start, when it is known. */
     suspend fun beforeLaunch(packageName: String, system: String? = null): EmulatorEdit {
+        if (waitsForArtemis(packageName)) return artemis?.set() ?: EmulatorEdit.NOT_SET_UP
         val profile = EmulatorProfile.of(packageName) ?: return EmulatorEdit.NOT_SET_UP
         val settingsPath = profile.settingsPath(packageName)
         val settings = settingsPath?.let { path -> (editor.read(listOf(path)) ?: return EmulatorEdit.FAILED).single() }
