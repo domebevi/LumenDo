@@ -28,7 +28,7 @@ import dev.odinportal.lumen.home.shell.CollectionOrder
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.shell.autoBackupIfDue
-import dev.odinportal.lumen.home.shell.backUpSettings
+import dev.odinportal.lumen.home.shell.pickBackup
 import dev.odinportal.lumen.home.shell.checkForUpdates
 import dev.odinportal.lumen.home.shell.chooseWallpaperPicture
 import dev.odinportal.lumen.home.shell.clearWallpapersFolder
@@ -39,7 +39,6 @@ import dev.odinportal.lumen.home.shell.pickBiosFolder
 import dev.odinportal.lumen.home.shell.pickSavesFolder
 import dev.odinportal.lumen.home.shell.pickWallpapersFolder
 import dev.odinportal.lumen.home.shell.reportProblem
-import dev.odinportal.lumen.home.shell.restoreSettings
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.SeleneWallpapers
 import dev.odinportal.lumen.home.theme.baseColour
@@ -513,7 +512,7 @@ private fun deviceItems(controller: ShellController, settings: UiSettings, open:
         controller.refreshMediaBytes()
     }
     val shizukuOn = shizuku is PrivilegedState.Connected
-    return listOf(
+    return listOfNotNull(
         choice(
             "battery_saver", "Battery saver", BatterySaver.entries, batterySaver, BatterySaver::label,
             about = "Pauses trailers, songs, effects and downloads, and keeps 60 Hz. When low: ${BatterySaver.LOW_PERCENT}% or less, unplugged.",
@@ -560,14 +559,18 @@ private fun deviceItems(controller: ShellController, settings: UiSettings, open:
         SettingsItem.Action(
             key = "back_up",
             label = "Back up now",
-            about = "Settings, favourites, hidden games and collections. Sign-ins aren't saved.",
-            onActivate = { controller.backUpSettings() },
+            about = "You choose what goes in it. Sign-ins aren't saved.",
+            onActivate = { controller.navigate(Destination.BackUp) },
+            trailingText = if (controller.backups.saving) "Saving" else null,
         ),
         SettingsItem.Action(
             key = "restore",
             label = "Restore",
-            onActivate = { controller.restoreSettings() },
+            about = "You choose what to bring back.",
+            onActivate = { controller.pickBackup() },
+            trailingText = if (controller.backups.restoring) "Restoring" else null,
         ),
+        waitingGamesItem(controller),
         SettingsItem.Action(
             key = "check_updates",
             label = "Check for updates",

@@ -166,6 +166,15 @@ class SettingsBackupTest {
         assertFalse(read.steamAutoSync)
     }
 
+    /** LumenDo: what the file doesn't know of (Auto backup, its day) stays as it is set on the device. */
+    @Test
+    fun aRestoreNeverResetsASettingThatIsNotInTheFile() {
+        val here = current.copy(ui = UiSettings(autoBackup = true, autoBackupDay = "2027-01-01", playTrailers = false))
+        assertEquals(here.ui, SettingsBackup.fromJson("""{"lumenBackup":1,"ui":{}}""", here).ui)
+        assertTrue(SettingsBackup.fromJson(current.toJson(), here).ui.autoBackup)
+        assertTrue(SettingsBackup.fromJson(current.toJson(), here).ui.playTrailers)
+    }
+
     @Test
     fun whatAFileLeavesOutKeepsTheCurrentValue() {
         val partial = """{"lumenBackup":1,"shell":{"soundVolume":140,"homeMode":"NOT_A_MODE"},"ui":{"themeId":"kanagawa"}}"""

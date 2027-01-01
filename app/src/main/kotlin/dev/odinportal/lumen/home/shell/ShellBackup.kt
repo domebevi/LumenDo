@@ -1,8 +1,20 @@
 package dev.odinportal.lumen.home.shell
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.odinportal.lumen.core.backup.GameMarks
+import dev.odinportal.lumen.core.diagnostics.LumenLog
 import dev.odinportal.lumen.core.settings.UiSettings
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /** What Settings > Back up saves: the settings as they are, the favourites and the hidden games. */
 fun ShellController.currentBackup(): SettingsBackup {
@@ -26,22 +38,62 @@ fun ShellController.currentBackup(): SettingsBackup {
         hidden = deps.libraryActions.hiddenGames.value.map { it.id }.toSet(),
         emulators = deps.libraryActions.emulatorChoices.value,
         collections = collections.all.value,
+        platforms = platforms.all.value,
         parentalPin = deps.parentalPin.read(),
         retroAchievementsUser = deps.retro.backupUsername(),
     )
 }
 
-/** Settings > Back up settings: a file where the user picks. */
-fun ShellController.backUpSettings() {
-    val name = "LumenDo-backup-${java.time.LocalDate.now()}.json"
-    deps.scope.launch {
-        val history = runCatching { deps.playHistory.backUp() }.getOrDefault(emptyList())
-        val opened = deps.backupFiles.save(name, currentBackup().copy(playHistory = history).toJson()) { written ->
-            if (written) showNotice("Settings backed up", "", NoticeKind.DONE) else showNotice("Nothing saved", "")
-        }
-        if (!opened) showNotice("No file picker", "")
+/** LumenDo: the backup being saved or restored, and the one picked to restore. */
+class BackupState {
+    var saving by mutableStateOf(false)
+        internal set
+    var restoring by mutableStateOf(false)
+        internal set
+    var picked by mutableStateOf<PickedBackup?>(null)
+        internal set
+    val busy: Boolean get() = saving || restoring
+}
+
+/** Settings > System > Backups > Back up now: the ticked [parts] in a file where the user picks. */
+fun ShellController.backUp(parts: Set<BackupPart>) {
+    if (backups.busy || parts.isEmpty()) return
+    val games = deps.gameBackup
+    val withArt = BackupPart.ARTWORK in parts && games != null
+    // with art it is a zip, text on its own otherwise
+    val name = "LumenDo-backup-${java.time.LocalDate.now()}" + if (withArt) ".zip" else ".json"
+    backups.saving = true
+    val current = currentBackup()
+    val opened = deps.backupFiles.save(
+        name,
+        write = { out ->
+            val history = if (BackupPart.PLAY_TIME in parts) deps.playHistory.backUp() else emptyList()
+            val text = BackupParts.only(current.copy(playHistory = history).toJson(), parts).toByteArray(Charsets.UTF_8)
+            if (withArt) {
+                val zip = ZipOutputStream(out.buffered(1 shl 16))
+                zip.putNextEntry(ZipEntry(BackupParts.TEXT_ENTRY))
+                zip.write(text)
+                zip.closeEntry()
+                games.write(zip, videos = BackupPart.VIDEOS in parts, logos = platformLogoFiles())
+                zip.finish()
+                zip.flush()
+            } else {
+                out.write(text)
+            }
+        },
+        done = { written ->
+            backups.saving = false
+            if (written) showNotice("Backup saved", name, NoticeKind.DONE) else showNotice("Nothing saved", "")
+        },
+    )
+    if (!opened) {
+        backups.saving = false
+        showNotice("No file picker", "")
     }
 }
+
+private fun ShellController.platformLogoFiles(): Map<String, File> = deps.platformLogos.logos.value
+    .mapNotNull { (system, uri) -> android.net.Uri.parse(uri).path?.let(::File)?.takeIf { it.isFile }?.let { system to it } }.toMap()
 
 /**
  * LumenDo: Folders > Auto backup: once a day, the same backup as Back up settings written to the games folder's
@@ -61,25 +113,99 @@ fun ShellController.autoBackupIfDue(now: Boolean = false) {
     }
 }
 
-/** Settings > Restore settings: a backup file's settings, favourites and hidden games, applied now. */
-fun ShellController.restoreSettings() {
-    val opened = deps.backupFiles.open { text ->
-        if (text == null) return@open
-        val backup = try {
-            SettingsBackup.fromJson(text, currentBackup())
-        } catch (e: org.json.JSONException) {
-            showNotice("Not a LumenDo backup", "")
-            return@open
-        } catch (e: IllegalArgumentException) {
-            showNotice("Not a LumenDo backup", "")
-            return@open
+/** Settings > System > Backups > Restore: a backup file, whose page then says what is in it. Nothing changes yet. */
+fun ShellController.pickBackup() {
+    if (backups.busy) return
+    val opened = deps.backupFiles.open { source ->
+        source ?: return@open
+        deps.scope.launch {
+            val parts = withContext(Dispatchers.IO) {
+                try {
+                    source.open()?.use { BackupParts.read(it)?.parts }
+                } catch (e: IOException) {
+                    LumenLog.w("LumenBackup", "Backup not read", e.message)
+                    null
+                } catch (e: SecurityException) {
+                    LumenLog.w("LumenBackup", "Backup not read", e.message)
+                    null
+                }
+            }
+            if (parts.isNullOrEmpty()) {
+                showNotice("Not a LumenDo backup", "")
+            } else {
+                backups.picked = PickedBackup(source, parts)
+                navigate(Destination.RestoreBackup)
+            }
         }
-        applyBackup(backup)
     }
     if (!opened) showNotice("No file picker", "")
 }
 
+/** The ticked [parts] of [picked], applied now; what isn't ticked stays as it is on this device. */
+fun ShellController.restoreBackup(picked: PickedBackup, parts: Set<BackupPart>) {
+    val wanted = parts intersect picked.parts
+    if (backups.busy || wanted.isEmpty()) return
+    backups.restoring = true
+    deps.scope.launch {
+        try {
+            val games = deps.gameBackup
+            val before = currentBackup()
+            val (text, found) = withContext(Dispatchers.IO) {
+                val input = picked.source.open() ?: throw IOException("The backup can't be opened")
+                input.use {
+                    val read = BackupParts.read(it) ?: throw IOException("The backup can't be read")
+                    val text = BackupParts.only(read.text, wanted)
+                    val backup = SettingsBackup.fromJson(text, before)
+                    val marks = BackupParts.gamesIn(backup, wanted).associateWith { id ->
+                        val marked = BackupPart.FAVOURITES in wanted
+                        GameMarks(favourite = marked && id in backup.favourites, hidden = marked && id in backup.hidden)
+                    }
+                    val rest = read.rest.takeIf { BackupPart.ARTWORK in wanted }
+                    text to games?.restore(rest, BackupPart.VIDEOS in wanted, marks) { system, logo ->
+                        deps.platformLogos.fromPicture(system, android.net.Uri.fromFile(logo).toString())
+                    }
+                }
+            }
+            // read again over what is set now: the art may have taken minutes, and what isn't ticked stays as it is
+            val backup = SettingsBackup.fromJson(text, currentBackup()).withIds(found.orEmpty())
+            applyNow(backup)
+            applyToLibrary(backup)
+            val waiting = games?.waiting?.value ?: 0
+            showNotice("Backup restored", if (waiting > 0) waitingGames(waiting) else "", NoticeKind.DONE)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LumenLog.w("LumenBackup", "Backup not restored", e.message)
+            showNotice("Couldn't restore", "The backup can't be read, or there isn't enough space.")
+        } finally {
+            backups.restoring = false
+        }
+    }
+}
+
+internal fun waitingGames(count: Int): String =
+    if (count == 1) "1 game isn't on this device yet." else "$count games aren't on this device yet."
+
+/** The games a restored backup waits for, once a rescan finds them: their art, play time and places in the collections. */
+internal suspend fun ShellController.placeWaitingGames() {
+    val ids = deps.gameBackup?.placeWaiting().orEmpty()
+    if (ids.all { it.key == it.value }) return
+    collections.replaceAll(collections.all.value.withIds(ids))
+    platforms.replaceAll(platforms.all.value.withIds(ids))
+    val choices = deps.libraryActions.emulatorChoices.value
+    val moved = choices.copy(games = choices.games.mapKeys { ids[it.key] ?: it.key }, runners = choices.runners.mapKeys { ids[it.key] ?: it.key })
+    if (moved != choices) deps.libraryActions.setEmulatorChoices(moved)
+}
+
 fun ShellController.applyBackup(backup: SettingsBackup) {
+    applyNow(backup)
+    deps.scope.launch {
+        applyToLibrary(backup)
+        showNotice("Settings restored", "", NoticeKind.DONE)
+    }
+}
+
+private fun ShellController.applyNow(backup: SettingsBackup) {
     val prefs = deps.preferences
     prefs.setSwapConfirmBack(backup.swapConfirmBack)
     prefs.setInterfaceSounds(backup.interfaceSounds)
@@ -94,24 +220,25 @@ fun ShellController.applyBackup(backup: SettingsBackup) {
     prefs.setRefreshPolicy(backup.refreshPolicy)
     prefs.setLoadingScreen(backup.loadingScreen)
     collections.replaceAll(backup.collections)
+    platforms.replaceAll(backup.platforms)
     parental.restorePin(backup.parentalPin)
-    deps.scope.launch {
-        deps.uiSettingsRepository.update { backup.ui }
-        backup.downloads?.let { saved -> deps.mediaStorage.update { saved } }
-        val games = deps.library.games.value
-        games.forEach { game ->
-            val wanted = game.id in backup.favourites
-            if (game.isFavourite != wanted) deps.libraryActions.setFavourite(game.id, wanted)
-        }
-        val hiddenNow = deps.libraryActions.hiddenGames.value.map { it.id }.toSet()
-        val known = games.map { it.id }.toSet() + hiddenNow
-        (backup.hidden - hiddenNow).filter { it in known }.forEach { deps.libraryActions.setHidden(it, true) }
-        (hiddenNow - backup.hidden).forEach { deps.libraryActions.setHidden(it, false) }
-        if (backup.emulators != deps.libraryActions.emulatorChoices.value) deps.libraryActions.setEmulatorChoices(backup.emulators)
-        backup.retroAchievementsUser?.let { deps.retro.restoreUsername(it) }
-        if (backup.playHistory.isNotEmpty()) runCatching { deps.playHistory.restore(backup.playHistory) }
-        showNotice("Settings restored", "", NoticeKind.DONE)
+}
+
+private suspend fun ShellController.applyToLibrary(backup: SettingsBackup) {
+    deps.uiSettingsRepository.update { backup.ui }
+    backup.downloads?.let { saved -> deps.mediaStorage.update { saved } }
+    val games = deps.library.games.value
+    games.forEach { game ->
+        val wanted = game.id in backup.favourites
+        if (game.isFavourite != wanted) deps.libraryActions.setFavourite(game.id, wanted)
     }
+    val hiddenNow = deps.libraryActions.hiddenGames.value.map { it.id }.toSet()
+    val known = games.map { it.id }.toSet() + hiddenNow
+    (backup.hidden - hiddenNow).filter { it in known }.forEach { deps.libraryActions.setHidden(it, true) }
+    (hiddenNow - backup.hidden).forEach { deps.libraryActions.setHidden(it, false) }
+    if (backup.emulators != deps.libraryActions.emulatorChoices.value) deps.libraryActions.setEmulatorChoices(backup.emulators)
+    backup.retroAchievementsUser?.let { deps.retro.restoreUsername(it) }
+    if (backup.playHistory.isNotEmpty()) runCatching { deps.playHistory.restore(backup.playHistory) }
 }
 
 /** LumenDo: the automatic backup's file, replaced each day. */

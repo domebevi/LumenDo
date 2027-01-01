@@ -109,6 +109,12 @@ sealed interface Destination {
     /** LumenDo: where each emulator keeps its data (Settings > Games > Folders). */
     data object EmulatorFolders : Destination
 
+    /** LumenDo: what goes in a backup, ticked before it is saved (Settings > System > Backups). */
+    data object BackUp : Destination
+
+    /** LumenDo: what of the picked backup is restored. */
+    data object RestoreBackup : Destination
+
     /** LumenDo: the streaming PC's MAC address for Wake PC (Settings > Connections > PC streaming). */
     data object PcWake : Destination
 
