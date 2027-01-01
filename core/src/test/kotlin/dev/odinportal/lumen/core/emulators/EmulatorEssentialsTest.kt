@@ -1,6 +1,8 @@
 package dev.odinportal.lumen.core.emulators
 
 import android.view.MotionEvent
+import dev.odinportal.lumen.core.library.GameEntry
+import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.retro.ConfigText
 import dev.odinportal.lumen.core.retro.EmulatorFiles
 import dev.odinportal.lumen.core.saves.SaveBundle
@@ -141,6 +143,42 @@ class EmulatorEssentialsTest {
         disk[options] = "reicast_internal_resolution = \"640x480\"\nreicast_per_content_vmus = \"disabled\"\n"
         launch("com.retroarch.aarch64")
         assertEquals("reicast_internal_resolution = \"640x480\"\nreicast_per_content_vmus = \"All VMUs\"\n", disk[options])
+    }
+
+    private fun gba(core: String = "mgba") = GameEntry(
+        id = "rom:1", title = "Metroid", packageName = "com.retroarch.aarch64", component = null, source = GameSource.EMULATION,
+        lastPlayedAtMillis = null, totalPlayMillis = 0L,
+        launchExtras = mapOf("system" to "gba", "emulator" to "com.retroarch.aarch64/$core", "document_id" to "1234-ABCD:ROMS/gba/Metroid.gba"),
+    )
+
+    /** The window of the user's own `gba.png`: 960 x 720, with a grid over the game and a solid frame around it. */
+    private fun frame() = OverlayPicture(960, 720) { i -> if (i % 960 in 30 until 930 && i / 960 in 60 until 660) 120 else 255 }
+
+    @Test
+    fun anOverlayNamedAsItsConsoleIsUsedWithTheGameInItsWindow() {
+        val app = "$data/com.retroarch.aarch64/files"
+        val config = "/storage/1234-ABCD/SYSTEMS/RetroArch/config"
+        val overlays = "/storage/emulated/0/RetroArch/overlays"
+        disk["$app/retroarch.cfg"] = "rgui_config_directory = \"$config\"\n"
+        disk["$overlays/gba.cfg"] = "overlays = 1\noverlay0_overlay = gba.png\noverlay0_full_screen = true\n"
+        disk["$overlays/gba.png"] = "picture"
+        fun play(game: GameEntry = gba()) = runBlocking { RetroArchOverlays(editor, { 1920 to 1080 }) { frame() }.beforeLaunch(game) }
+        fun key(name: String) = ConfigText.get(disk.getValue("$config/mGBA/gba.cfg"), null, name)
+        play()
+        assertNull("mGBA's folder isn't there until it has run", disk["$config/mGBA/gba.cfg"])
+        disk["$config/mGBA/mGBA.opt"] = "mgba_gb_colors = \"Grayscale\"\n"
+        play()
+        assertEquals("$overlays/gba.cfg", key("input_overlay"))
+        // 4:3 on 16:9: three quarters of the width
+        assertEquals("-0.333333", key("input_overlay_aspect_adjust_landscape"))
+        assertEquals(listOf("23", "1350", "900", "285", "90"), listOf("aspect_ratio_index").plus(listOf("width", "height", "x", "y").map { "custom_viewport_$it" }).map(::key))
+        // one chosen by hand stays, for the folder or for the core
+        disk["$config/mGBA/gba.cfg"] = "input_overlay = \"/mine.cfg\"\n"
+        play()
+        assertEquals("input_overlay = \"/mine.cfg\"\n", disk["$config/mGBA/gba.cfg"])
+        disk["$config/VBA Next/VBA Next.cfg"] = "input_overlay = \"/mine.cfg\"\n"
+        play(gba("vba_next"))
+        assertNull(disk["$config/VBA Next/gba.cfg"])
     }
 
     @Test

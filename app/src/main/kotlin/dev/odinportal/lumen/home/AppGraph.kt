@@ -173,7 +173,11 @@ class AppGraph(private val app: Application) {
     /** LumenDo: what each emulator needs for its games to just work, set before they start (user, 2027-01-01). */
     private val emulatorEssentials by lazy {
         val seat = app.getSharedPreferences(dev.odinportal.lumen.home.launch.ControllerSeat.PREFS, android.content.Context.MODE_PRIVATE)
-        dev.odinportal.lumen.core.emulators.EmulatorEssentials(emulatorEditor, ::sdCard) {
+        val overlays = dev.odinportal.lumen.core.emulators.RetroArchOverlays(emulatorEditor) {
+            val screen = app.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY).mode
+            maxOf(screen.physicalWidth, screen.physicalHeight) to minOf(screen.physicalWidth, screen.physicalHeight)
+        }
+        dev.odinportal.lumen.core.emulators.EmulatorEssentials(emulatorEditor, ::sdCard, overlays) {
             dev.odinportal.lumen.home.launch.ExternalControllers.pads(
                 seat = dev.odinportal.lumen.home.launch.ControllerSeat.isOn(seat),
                 order = dev.odinportal.lumen.home.launch.ControllerOrder(seat),

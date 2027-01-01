@@ -1,5 +1,6 @@
 package dev.odinportal.lumen.core.emulators
 
+import dev.odinportal.lumen.core.library.GameEntry
 import dev.odinportal.lumen.core.retro.Armsx2Profile
 import dev.odinportal.lumen.core.retro.ConfigText
 import dev.odinportal.lumen.core.retro.DolphinCsProfile
@@ -14,8 +15,17 @@ import org.json.JSONObject
  * about: Vulkan, DolphinCS' controllers, and a memory card per game for Dreamcast. Nothing is written when it is already so,
  * when the emulator is open, or before it was opened once. Keys and values checked in the emulators' code on 2027-01-01.
  */
-class EmulatorEssentials(private val editor: EmulatorFileEditor, private val sdCard: () -> String?, private val pads: () -> Pads?) {
+class EmulatorEssentials(
+    private val editor: EmulatorFileEditor,
+    private val sdCard: () -> String?,
+    private val overlays: RetroArchOverlays? = null,
+    private val pads: () -> Pads?,
+) {
     fun supports(packageName: String): Boolean = EmulatorProfile.of(packageName) != null
+
+    suspend fun beforeLaunch(game: GameEntry) {
+        if (beforeLaunch(game.packageName) == EmulatorEdit.DONE && EmulatorProfile.of(game.packageName) == RetroArchProfile) overlays?.beforeLaunch(game)
+    }
 
     suspend fun beforeLaunch(packageName: String): EmulatorEdit {
         val profile = EmulatorProfile.of(packageName) ?: return EmulatorEdit.NOT_SET_UP
@@ -59,10 +69,10 @@ class EmulatorEssentials(private val editor: EmulatorFileEditor, private val sdC
 
     private suspend fun retroArch(packageName: String, folder: String): EmulatorEdit {
         val main = "$folder/retroarch.cfg"
-        val config = RetroArchOptions.folderIn((editor.read(listOf(main)) ?: return EmulatorEdit.FAILED).single()?.let(::utf8), "rgui_config_directory")
+        val cfg = (editor.read(listOf(main)) ?: return EmulatorEdit.FAILED).single()?.let(::utf8)
         // where a core's options come from until it has a file of its own, which is there once it has run
         val shared = "$folder/retroarch-core-options.cfg"
-        val flycast = (if (config != null) listOf(config) else listOf("${EmulatorProfile.INTERNAL}/RetroArch/config", "$folder/config")).map { "$it/Flycast/Flycast.opt" }
+        val flycast = RetroArchOptions.configFolders(cfg, folder).map { "$it/Flycast/Flycast.opt" }
         return editor.edit(packageName, listOf(main, shared) + flycast) { texts ->
             buildMap {
                 // a core that can't draw with Vulkan still gets OpenGL from RetroArch (`driver_switch_enable`)

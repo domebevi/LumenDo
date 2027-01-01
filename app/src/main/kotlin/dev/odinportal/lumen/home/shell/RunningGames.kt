@@ -357,7 +357,7 @@ class RunningGames(private val shell: ShellController) {
                 if (login) deps.emulatorLogins.beforeLaunch(game.packageName)
                 if (essentials != null) {
                     try {
-                        essentials.beforeLaunch(game.packageName)
+                        essentials.beforeLaunch(game)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (e: Exception) {

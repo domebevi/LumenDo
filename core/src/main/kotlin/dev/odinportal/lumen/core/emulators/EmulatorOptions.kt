@@ -275,6 +275,10 @@ internal class RetroArchOptions(private val core: String, private val option: St
             else -> folderIn(cfg, "system_directory") ?: "${EmulatorProfile.INTERNAL}/RetroArch/system"
         }
 
+        /** Where each core's settings may be: the folder [cfg] names, else RetroArch's own two, with its files in [app]. */
+        internal fun configFolders(cfg: String?, app: String): List<String> =
+            folderIn(cfg, "rgui_config_directory")?.let(::listOf) ?: listOf("${EmulatorProfile.INTERNAL}/RetroArch/config", "$app/config")
+
         internal fun folderIn(cfg: String?, key: String): String? =
             cfg?.let { ConfigText.get(it, null, key) }?.takeIf { it.startsWith("/") }?.trimEnd('/')
 
