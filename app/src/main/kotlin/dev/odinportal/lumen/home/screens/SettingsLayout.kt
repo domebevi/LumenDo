@@ -97,7 +97,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Saves", listOf(ConnectionKeys.SAVES_PLACE)),
         SettingsSection("Servers", listOf(ConnectionKeys.row(ConnectionKeys.ROMM), ConnectionKeys.row(ConnectionKeys.DRIVE), ConnectionKeys.row(ConnectionKeys.PC))),
         SettingsSection("Accounts", listOf(ConnectionKeys.row(ConnectionKeys.STEAM), ConnectionKeys.row(ConnectionKeys.RETROACHIEVEMENTS))),
-        SettingsSection("Artwork", listOf(ConnectionKeys.row(ConnectionKeys.STEAMGRIDDB), ConnectionKeys.row(ConnectionKeys.ART_SERVER))),
+        SettingsSection("Artwork", listOf(ConnectionKeys.row(ConnectionKeys.SCREENSCRAPER), ConnectionKeys.row(ConnectionKeys.STEAMGRIDDB), ConnectionKeys.row(ConnectionKeys.ART_SERVER))),
     ),
     SettingsGroup.SOUND to listOf(
         SettingsSection("Volume", listOf("music_volume", SettingsKeys.EFFECTS)),

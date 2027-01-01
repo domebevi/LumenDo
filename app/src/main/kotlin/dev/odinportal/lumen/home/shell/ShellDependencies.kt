@@ -83,6 +83,8 @@ class ShellDependencies(
     /** The player's own platforms ("PS4", "Switch ports"): tabs of their own on the home, a game in one at most. */
     val platformStore: CollectionStore = MemoryCollectionStore(),
     val romm: RomMPort = NoRomM,
+    /** LumenDo: the player's ScreenScraper account, for the ROMs' art. */
+    val screenScraper: ScreenScraperPort = NoScreenScraper,
     /** LumenDo: each platform's logo (Settings > Platforms). */
     val platformLogos: PlatformLogos = NoPlatformLogos,
     /** LumenDo: the platforms' saves with the RomM server or Google Drive. */

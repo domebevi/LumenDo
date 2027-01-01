@@ -16,6 +16,7 @@ import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.library.InstallState
 import dev.odinportal.lumen.core.library.LibraryRepository
 import dev.odinportal.lumen.core.library.steamSiblingId
+import dev.odinportal.lumen.core.screenscraper.ScreenScraperApi
 import dev.odinportal.lumen.core.settings.MediaDownloads
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -410,6 +411,11 @@ class SteamMetadataRepository(
         scope.launch(ingestDispatcher) { if (wanted() != null) enqueueDue(library.games.value) }
     }
 
+    /** LumenDo: a server or account that gives art was just connected: the ROMs' art is fetched again from it, now. */
+    fun serverArtConnected() {
+        scope.launch(ingestDispatcher) { refreshForServerArt() }
+    }
+
     override fun retryDue() {
         if (!autoIngest) return
         offline = false
@@ -554,7 +560,10 @@ class SteamMetadataRepository(
     private suspend fun refreshForServerArt() {
         val key = serverArt?.key() ?: return
         val marker = File(artRoot, SERVER_ART_FILE)
-        if (runCatching { marker.readText().trim() }.getOrNull() == key) return
+        val before = runCatching { marker.readText().trim() }.getOrNull()
+        if (before == key) return
+        // LumenDo: one of two sources taken away (a line less) leaves nothing new to fetch
+        if (before != null && before.lines().containsAll(key.lines())) return marker.writeText(key)
         val stale = metadataDao.getAll().filter { row ->
             row.status != MetadataStatus.ERROR && !row.artEvicted && row.fetchedAtMillis != IngestPolicy.ART_PENDING_FETCHED_AT &&
                 gameDao.get(row.gameId)?.source == dev.odinportal.lumen.core.library.GameSource.EMULATION.name
@@ -572,8 +581,9 @@ class SteamMetadataRepository(
     private suspend fun changedOnServer(game: GameEntry, row: MetadataEntity?): Boolean {
         val source = serverArt ?: return false
         if (row == null || row.status == MetadataStatus.ERROR || row.artEvicted || row.fetchedAtMillis == IngestPolicy.ART_PENDING_FETCHED_AT) return false
-        val version = source.version(game.source.name, game.launchExtras) ?: return false
-        if (serverVersions.get(game.id) == version) return false
+        val version = source.version(game.source.name, game.launchExtras)
+        val changed = version != null && serverVersions.get(game.id) != version
+        if (!changed && !source.owes(game.source.name, game.launchExtras)) return false
         metadataDao.upsert(row.copy(fetchedAtMillis = IngestPolicy.ART_PENDING_FETCHED_AT))
         return true
     }
@@ -705,7 +715,8 @@ class SteamMetadataRepository(
      */
     private suspend fun syncCoverFromServer(gameId: String, server: ServerArt, version: String?) {
         val source = serverArt ?: return
-        val url = server.coverUrls.firstOrNull() ?: return
+        // only the player's own server keeps covers in step with LumenDo's
+        val url = server.coverUrls.firstOrNull()?.takeUnless(ScreenScraperApi::isMedia) ?: return
         if (!userFiles.file(gameId, ArtKind.COVER).isFile) return
         val bytes = try {
             source.bytes(url, MetadataHttp.MAX_IMAGE_BYTES)

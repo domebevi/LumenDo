@@ -42,6 +42,9 @@ sealed interface Destination {
     /** Game sources > RomM: the server's address and login. */
     data object RomMLogin : Destination
 
+    /** LumenDo: Connections > ScreenScraper: the account and the developer login. */
+    data object ScreenScraperLogin : Destination
+
     /** A game's options (Selene's Game options), Y on a game on the home. */
     /** [playWith]: opens on Play with (a failed launch's way out); Back still lands on the options. */
     /** [playOn]: opens on Play on, the list of the places a game in several sources can start from. */

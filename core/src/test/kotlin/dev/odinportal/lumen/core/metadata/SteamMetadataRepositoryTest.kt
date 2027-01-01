@@ -622,7 +622,7 @@ class SteamMetadataRepositoryTest {
 
     @Test
     fun aPersonalKeyWinsOverTheArtworkServer() = runBlocking {
-        serveIndieGemOnSteamGridDb(SteamGridDb.API)
+        serveIndieGemOnSteamGridDb(PROXY_API)
         source.games = listOf(DiscoveredGame("android:indie.gem", "Indie Gem", "indie.gem", null, GameSource.ANDROID_NATIVE))
         val key = "0123456789abcdef0123456789abcdef"
         val (_, repo) = start(sgdbKey = key, artServer = "https://lumen-art.me.workers.dev")
@@ -635,7 +635,7 @@ class SteamMetadataRepositoryTest {
 
     @Test
     fun withNeitherAKeyNorAnArtworkServerSteamGridDbIsNotAsked() = runBlocking {
-        serveIndieGemOnSteamGridDb(SteamGridDb.API)
+        serveIndieGemOnSteamGridDb(PROXY_API)
         source.games = listOf(DiscoveredGame("android:indie.gem", "Indie Gem", "indie.gem", null, GameSource.ANDROID_NATIVE))
         val (_, repo) = start(localArt = { icon() })
 
@@ -1230,6 +1230,36 @@ class SteamMetadataRepositoryTest {
         assertEquals("still paused", IngestState.Paused(IngestPolicy.PAUSE_GAME_RUNNING), repo.ingestState.value)
     }
 
+    /** LumenDo (ScreenScraper's requests used up for the day): what it couldn't say then is fetched when it can. */
+    @Test
+    fun aGameTheArtSourceOwesIsFetchedAgainOnceItCanAnswer() = runBlocking {
+        serveIndieGemOnSteamGridDb(PROXY_API)
+        source.games = listOf(DiscoveredGame("android:indie.gem", "Indie Gem", "indie.gem", null, GameSource.ANDROID_NATIVE))
+        var owing = false
+        var answer: ServerArt? = null
+        val scraper = object : ServerArtSource {
+            override suspend fun key(): String? = null
+            override fun version(source: String, extras: Map<String, String>): String? = null
+            override fun owes(source: String, extras: Map<String, String>) = owing
+            override suspend fun art(game: dev.odinportal.lumen.core.db.GameEntity): ServerArt? = answer.also { owing = false }
+            override suspend fun bytes(url: String, maxBytes: Int): ByteArray? = null
+            override suspend fun saveVideo(url: String, file: File, maxBytes: Long) = false
+        }
+        val (_, repo) = start(artServerDefault = "https://lumen-art.me.workers.dev", serverArt = scraper)
+        assertNull(awaitMetadata(repo, "android:indie.gem").description)
+
+        val first = now
+        now += DAY
+        answer = ServerArt(description = "A gem.", developer = "Two people", genres = listOf("Puzzle"), communityScore = 80)
+        owing = true
+        repo.checkServerChanges()
+        val metadata = awaitFetchedAfter(repo, "android:indie.gem", first)
+        assertEquals("A gem.", metadata.description)
+        assertEquals("Two people", metadata.developer)
+        assertEquals(listOf("Puzzle"), metadata.genres)
+        assertEquals(80, metadata.communityScore)
+    }
+
     private fun icon() = LocalArt(noise(256, 256), isCover = false)
 
     private fun isImage(url: String): Boolean = Regex("""\.(jpg|jpeg|png|webp)(\?|$)""").containsMatchIn(url)
@@ -1241,6 +1271,7 @@ class SteamMetadataRepositoryTest {
         artServer: String? = null,
         artServerDefault: String? = null,
         gameInfoServer: String? = "https://game-info.lumen.test",
+        serverArt: ServerArtSource? = null,
     ): Pair<AndroidLibraryRepository, SteamMetadataRepository> {
         val library = AndroidLibraryRepository(context, db, scope, sources = listOf(source), clock = { 5_000L })
         val stored = mutableMapOf<String, Sealed>()
@@ -1273,6 +1304,7 @@ class SteamMetadataRepositoryTest {
             storageCapBytes = cap,
             clock = { now },
             ingestDispatcher = Dispatchers.IO.limitedParallelism(1),
+            serverArt = serverArt,
         )
         library.refresh()
         return library to repo

@@ -453,7 +453,7 @@ private fun SourceLogo(item: SetupItem, sizeSu: Float, color: Color) {
                 GameSourcesKeys.ACCESS -> LumenIcon.FOLDER
                 GameSourcesKeys.SHORTCUTS -> LumenIcon.HOME
                 ConnectionKeys.STEAM, ConnectionKeys.RETROACHIEVEMENTS -> LumenIcon.ACCOUNT
-                ConnectionKeys.STEAMGRIDDB, ConnectionKeys.ART_SERVER -> LumenIcon.CAPTURES
+                ConnectionKeys.STEAMGRIDDB, ConnectionKeys.SCREENSCRAPER, ConnectionKeys.ART_SERVER -> LumenIcon.CAPTURES
                 else -> LumenIcon.DOWNLOADING
             }
             LumenIconImage(icon, color, Modifier.size(sizeSu.su))

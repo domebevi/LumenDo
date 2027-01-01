@@ -18,6 +18,7 @@ downloads altogether, in Settings > Art and Downloads.
 | More artwork for games Steam doesn't cover | Lumen's artwork server (a Cloudflare Worker that forwards to SteamGridDB, `lumen-art.mattxslv.workers.dev`), or SteamGridDB directly with your own key | A game's name or SteamGridDB / Steam ID. The server stores nothing about you; it only caches SteamGridDB's answers |
 | Trailers | Steam's CDN, YouTube (`youtube-nocookie.com`) | The video being played |
 | ROM artwork, details and videos (LumenDo, only with a RomM server set up) | Your own RomM server | Your RomM login, and which of its ROMs to show. A video is saved with the game's art on the device |
+| ROM artwork, details and videos (LumenDo, only with a ScreenScraper account connected in Settings > Connections) | ScreenScraper (`screenscraper.fr`) | Your ScreenScraper login and developer login, and the file name, or the title, and the system of your ROMs. The ROM files never leave the device. A video is saved with the game's art on the device |
 | A cover you choose for a ROM (LumenDo, only with a RomM server set up and Send covers to RomM on, the default; turn it off in Settings > Connections > RomM Server) | Your own RomM server | Your RomM login, the ROM, and the picture, which becomes its cover on the server |
 | Store (free games, sales, top sellers) | Steam, Epic Games, GOG, Microsoft Store, CheapShark | Nothing about you; the lists are the same for everyone (plus your chosen currency's country) |
 | Achievements (only if you sign in) | Steam (`api.steampowered.com`, `steamcommunity.com`) | Your Steam sign-in, to read your achievements |
@@ -35,6 +36,8 @@ downloads altogether, in Settings > Art and Downloads.
   A profile can have its own Steam sign-in and Web API key (encrypted the same way) and its own owned-games list;
   removing the profile or signing it out of Steam deletes them.
 - **Your SteamGridDB key**, if you add one: stored encrypted the same way.
+- **Your ScreenScraper login and developer login** (LumenDo), if you connect it: stored encrypted the same way, sent only
+  to ScreenScraper, and left out of backups and problem reports. Disconnect removes them.
 - **Your PC's web-page login** (PC streaming), if you set it up: stored encrypted the same way, sent only to that PC on
   your network, and left out of backups and problem reports. Its MAC address, if you add it for Wake PC, is kept with
   it; the wake-up packet is broadcast on your local network only.

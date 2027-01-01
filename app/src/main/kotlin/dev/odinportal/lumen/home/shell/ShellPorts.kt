@@ -805,6 +805,21 @@ object NoPlatformLogos : PlatformLogos {
     override val logos: StateFlow<Map<String, String>> = kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
 }
 
+/** LumenDo (user, 2027-01-01): the player's ScreenScraper account ([dev.odinportal.lumen.core.screenscraper.ScreenScraper]). */
+interface ScreenScraperPort {
+    val state: StateFlow<dev.odinportal.lumen.core.screenscraper.ScreenScraperState>
+
+    /** Null when ScreenScraper took the logins, else why not. An empty developer login keeps the saved one. */
+    suspend fun connect(user: String, password: String, devId: String, devPassword: String): String?
+    suspend fun disconnect()
+}
+
+object NoScreenScraper : ScreenScraperPort {
+    override val state = kotlinx.coroutines.flow.MutableStateFlow(dev.odinportal.lumen.core.screenscraper.ScreenScraperState(loaded = true))
+    override suspend fun connect(user: String, password: String, devId: String, devPassword: String): String? = "ScreenScraper isn't available."
+    override suspend fun disconnect() = Unit
+}
+
 object NoRomM : RomMPort {
     override val state = kotlinx.coroutines.flow.MutableStateFlow(dev.odinportal.lumen.core.romm.RomMState(loaded = true))
     override suspend fun connect(address: String, username: String, secret: String): String? = "RomM isn't available."

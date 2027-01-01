@@ -306,6 +306,7 @@ private fun DestinationHost(controller: ShellController, saveableStateHolder: Sa
                 Destination.PcStreaming -> dev.odinportal.lumen.home.screens.PcStreamingScreen(controller, entry)
                 is Destination.PcStreamingLogin -> dev.odinportal.lumen.home.screens.PcStreamingLoginScreen(controller, entry, destination.address, destination.name)
                 Destination.RomMLogin -> dev.odinportal.lumen.home.screens.RomMLoginScreen(controller, entry)
+                Destination.ScreenScraperLogin -> dev.odinportal.lumen.home.screens.ScreenScraperLoginScreen(controller, entry)
                 Destination.Collections -> dev.odinportal.lumen.home.screens.CollectionsScreen(controller, entry)
                 is Destination.GameName -> dev.odinportal.lumen.home.screens.GameNameScreen(controller, entry, destination.gameId)
                 is Destination.ArtworkPicker -> dev.odinportal.lumen.home.screens.ArtworkPickerScreen(controller, entry, destination.gameId, destination.kind)

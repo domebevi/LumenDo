@@ -219,10 +219,15 @@ internal class GameSources(
         val base = collected ?: Collected(source = MetadataProviders.SERVER)
         return base.copy(
             description = base.description ?: server.description,
-            coverUrls = server.coverUrls + base.coverUrls,
+            developer = base.developer ?: server.developer,
+            publisher = base.publisher ?: server.publisher,
+            releaseDate = base.releaseDate ?: server.releaseDate,
+            genres = base.genres.ifEmpty { server.genres },
+            communityScore = base.communityScore ?: server.communityScore,
+            coverUrls = server.coverUrls + base.coverUrls + server.spareCoverUrls,
             heroUrls = server.heroUrls + base.heroUrls,
             logoUrls = server.logoUrls + base.logoUrls,
-            screenshotUrls = server.screenshotUrls.ifEmpty { base.screenshotUrls },
+            screenshotUrls = server.screenshotUrls.ifEmpty { base.screenshotUrls }.ifEmpty { server.spareScreenshotUrls },
             trailers = if (trailers) server.trailers(title) + base.trailers else base.trailers,
         )
     }

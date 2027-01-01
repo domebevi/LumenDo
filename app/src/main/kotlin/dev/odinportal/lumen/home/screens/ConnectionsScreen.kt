@@ -8,6 +8,7 @@ import dev.odinportal.lumen.core.metadata.CredentialState
 import dev.odinportal.lumen.core.pchost.PcHostState
 import dev.odinportal.lumen.core.retro.RaAccountState
 import dev.odinportal.lumen.core.romm.RomMState
+import dev.odinportal.lumen.core.screenscraper.ScreenScraperState
 import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.core.saves.SaveServer
 import dev.odinportal.lumen.home.drive.DriveState
@@ -34,12 +35,13 @@ object ConnectionKeys {
     const val STEAM = "steam"
     const val RETROACHIEVEMENTS = "retroachievements"
     const val STEAMGRIDDB = "steamgriddb"
+    const val SCREENSCRAPER = "screenscraper"
     const val PC = GameSourcesKeys.PC
 
     /** The row in Settings > Connections that opens the panel on [key]. */
     fun row(key: String) = "connections:$key"
 
-    val ORDER = listOf(ROMM, DRIVE, ART_SERVER, STEAM, RETROACHIEVEMENTS, STEAMGRIDDB, PC)
+    val ORDER = listOf(ROMM, DRIVE, ART_SERVER, STEAM, RETROACHIEVEMENTS, STEAMGRIDDB, SCREENSCRAPER, PC)
 
     /** LumenDo: Settings > Connections > Sync saves with (user, 2026-12-29: his approved design). */
     const val SAVES_PLACE = "connections:saves_place"
@@ -59,6 +61,7 @@ internal data class ConnectionsState(
     val moonlight: Boolean,
     val emulatorLogins: dev.odinportal.lumen.core.retro.EmulatorLoginsState = dev.odinportal.lumen.core.retro.EmulatorLoginsState(),
     val drive: DriveState = DriveState(),
+    val screenScraper: ScreenScraperState = ScreenScraperState(),
 )
 
 /** One connection: its list item, its facts and its buttons (Disconnect when connected, Connect otherwise). */
@@ -106,6 +109,7 @@ internal fun connections(
     sendLogins: () -> Unit = {},
     connectDrive: () -> Unit = {},
     disconnectDrive: () -> Unit = {},
+    disconnectScreenScraper: () -> Unit = {},
 ): List<Connection> = buildList {
     val romm = state.romm
     val rommOn = romm.address != null
@@ -245,6 +249,29 @@ internal fun connections(
             },
         ),
     )
+    val scraper = state.screenScraper
+    add(
+        connection(
+            ConnectionKeys.SCREENSCRAPER,
+            "ScreenScraper",
+            scraper.problem?.takeIf { scraper.user != null } ?: "Covers, backgrounds, logos, videos and details for your ROMs.",
+            connected = scraper.user != null && scraper.problem == null,
+            status = when {
+                scraper.user == null -> "Not connected"
+                scraper.problem != null -> "Needs attention"
+                else -> scraper.user.orEmpty()
+            },
+            facts = listOfNotNull(
+                scraper.user?.let { "Account" to it },
+                scraper.quota?.takeIf { it.usedToday != null && it.perDay != null }?.let { "Requests today" to "${it.usedToday} of ${it.perDay}" },
+            ),
+            buttons = if (scraper.user != null) {
+                listOf(PaneButton("change", "Change", { open(Destination.ScreenScraperLogin) }), PaneButton("disconnect", "Disconnect", disconnectScreenScraper))
+            } else {
+                listOf(PaneButton("connect", "Connect", { open(Destination.ScreenScraperLogin) }))
+            },
+        ),
+    )
     val host = state.pc.host
     add(
         connection(
@@ -325,6 +352,7 @@ private fun connectionsState(controller: ShellController): ConnectionsState {
     val settings by deps.uiSettings.collectAsStateWithLifecycle()
     val emulatorLogins by deps.emulatorLogins.state.collectAsStateWithLifecycle()
     val drive by deps.drive.state.collectAsStateWithLifecycle()
+    val screenScraper by deps.screenScraper.state.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(Unit) { deps.emulatorLogins.refresh() }
     return ConnectionsState(
         romm = romm,
@@ -339,6 +367,7 @@ private fun connectionsState(controller: ShellController): ConnectionsState {
         moonlight = GameSource.MOONLIGHT in deps.sourceApps.installedSources(),
         emulatorLogins = emulatorLogins,
         drive = drive,
+        screenScraper = screenScraper,
     )
 }
 
@@ -358,6 +387,7 @@ internal fun rememberConnections(controller: ShellController): List<Connection> 
     sendLogins = controller::sendLoginToEmulators,
     connectDrive = controller::connectDrive,
     disconnectDrive = controller::disconnectDrive,
+    disconnectScreenScraper = { controller.deps.scope.launch { controller.deps.screenScraper.disconnect() } },
 )
 
 /** What the RomM panel says of the covers chosen in Lumen: sent to RomM, kept on the device, or why they wait. */
@@ -378,7 +408,7 @@ fun ConnectionsScreen(controller: ShellController, entry: BackStackEntry, start:
     val byKey = list.associateBy { it.item.key }
     val groups = listOf(
         "Servers" to listOf(ConnectionKeys.ROMM, ConnectionKeys.DRIVE, ConnectionKeys.ART_SERVER),
-        "Accounts" to listOf(ConnectionKeys.STEAM, ConnectionKeys.RETROACHIEVEMENTS, ConnectionKeys.STEAMGRIDDB),
+        "Accounts" to listOf(ConnectionKeys.STEAM, ConnectionKeys.RETROACHIEVEMENTS, ConnectionKeys.STEAMGRIDDB, ConnectionKeys.SCREENSCRAPER),
         "Streaming" to listOf(ConnectionKeys.PC),
     ).map { (title, keys) -> title to keys.mapNotNull { byKey[it]?.item } }
     SourcesPanel(controller, entry, "Connections", groups, list.associate { it.item.key to it.facts }, startKey = start) { card ->

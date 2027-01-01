@@ -18,6 +18,9 @@ interface ServerArtSource {
      */
     fun version(source: String, extras: Map<String, String>): String?
 
+    /** LumenDo: whether the source couldn't answer for a game when asked, and may now: its art is fetched again. */
+    fun owes(source: String, extras: Map<String, String>): Boolean = false
+
     /** [game]'s art on the server; null when it isn't one of the server's games, or the server can't be reached. */
     suspend fun art(game: GameEntity): ServerArt?
 
@@ -58,7 +61,33 @@ data class ServerArt(
     val videoUrl: String? = null,
     val youtubeId: String? = null,
     val description: String? = null,
+    /** LumenDo: covers and screenshots that only stand in when no other source has one. */
+    val spareCoverUrls: List<String> = emptyList(),
+    val spareScreenshotUrls: List<String> = emptyList(),
+    val developer: String? = null,
+    val publisher: String? = null,
+    val releaseDate: String? = null,
+    val genres: List<String> = emptyList(),
+    val communityScore: Int? = null,
 ) {
+    /** LumenDo: [other]'s art behind this one's, its text where this one has none. */
+    fun over(other: ServerArt): ServerArt = ServerArt(
+        coverUrls = coverUrls + other.coverUrls,
+        heroUrls = heroUrls + other.heroUrls,
+        logoUrls = logoUrls + other.logoUrls,
+        screenshotUrls = screenshotUrls.ifEmpty { other.screenshotUrls },
+        videoUrl = videoUrl ?: other.videoUrl,
+        youtubeId = youtubeId ?: other.youtubeId,
+        description = description ?: other.description,
+        spareCoverUrls = spareCoverUrls + other.spareCoverUrls,
+        spareScreenshotUrls = spareScreenshotUrls.ifEmpty { other.spareScreenshotUrls },
+        developer = developer ?: other.developer,
+        publisher = publisher ?: other.publisher,
+        releaseDate = releaseDate ?: other.releaseDate,
+        genres = genres.ifEmpty { other.genres },
+        communityScore = communityScore ?: other.communityScore,
+    )
+
     /**
      * [title]'s trailers from the server, best first: its own video (ScreenScraper's, played from the device once saved),
      * then IGDB's trailer on YouTube. With either, Lumen's own YouTube search isn't needed.

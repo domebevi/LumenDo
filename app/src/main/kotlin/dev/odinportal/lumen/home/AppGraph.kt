@@ -92,6 +92,15 @@ class AppGraph(private val app: Application) {
         dev.odinportal.lumen.core.romm.RomMLibrary(app, dev.odinportal.lumen.core.romm.RomMStore(AndroidKeystoreCipher(), DataStoreSealedStorage(app)))
     }
 
+    /** LumenDo: the ROMs' art and details from ScreenScraper, with the player's own account (Settings > Connections). */
+    val screenScraper: dev.odinportal.lumen.core.screenscraper.ScreenScraper by lazy {
+        dev.odinportal.lumen.core.screenscraper.ScreenScraper(
+            app,
+            dev.odinportal.lumen.core.screenscraper.ScreenScraperStore(AndroidKeystoreCipher(), DataStoreSealedStorage(app)),
+            dev.odinportal.lumen.core.screenscraper.ScreenScraperConnection("LumenDo/${BuildConfig.VERSION_NAME} (Android launcher)"),
+        )
+    }
+
     /** Which owned Steam games GameNative has installed, as Lumen worked out itself (device state: no backup). */
     val gameNativeInstalls: dev.odinportal.lumen.core.library.GameNativeInstallStore by lazy {
         dev.odinportal.lumen.core.library.GameNativeInstallStore(java.io.File(app.noBackupFilesDir, "gamenative_installs.txt"))
@@ -352,7 +361,7 @@ class AppGraph(private val app: Application) {
         uiSettingsRepository.mediaDownloads.stateIn(mainScope, SharingStarted.Eagerly, null)
     }
     val metadataRepository: SteamMetadataRepository by lazy {
-        SteamMetadataRepository(app, database, libraryRepository, backgroundScope, mediaDownloads, artServerDefault = BuildConfig.ART_SERVER_URL, gameInfoServer = BuildConfig.GAME_INFO_SERVER_URL, serverArt = romm)
+        SteamMetadataRepository(app, database, libraryRepository, backgroundScope, mediaDownloads, artServerDefault = BuildConfig.ART_SERVER_URL, gameInfoServer = BuildConfig.GAME_INFO_SERVER_URL, serverArt = dev.odinportal.lumen.core.screenscraper.RomArtSources(romm, screenScraper))
     }
     val artworkKeys: SteamGridDbArtworkKeys by lazy { SteamGridDbArtworkKeys(metadataRepository, backgroundScope, BuildConfig.ART_SERVER_URL) }
     val soundPlayer: SoundPoolPlayer by lazy { SoundPoolPlayer(app) }
@@ -425,6 +434,12 @@ class AppGraph(private val app: Application) {
             collectionStore = dev.odinportal.lumen.home.shell.SharedPrefsCollectionStore(app),
             platformStore = dev.odinportal.lumen.home.shell.SharedPrefsCollectionStore(app, "lumen_platforms"),
             platformLogos = platformLogos,
+            screenScraper = object : dev.odinportal.lumen.home.shell.ScreenScraperPort {
+                override val state = screenScraper.state
+                override suspend fun connect(user: String, password: String, devId: String, devPassword: String): String? =
+                    screenScraper.connect(user, password, devId, devPassword).also { if (it == null) metadataRepository.serverArtConnected() }
+                override suspend fun disconnect() = screenScraper.disconnect()
+            },
             romm = object : dev.odinportal.lumen.home.shell.RomMPort {
                 override val state = romm.state
                 override suspend fun connect(address: String, username: String, secret: String): String? =

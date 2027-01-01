@@ -18,6 +18,8 @@ built by this repository's workflow and tried on the device. Expect rough edges.
 - **Art from your RomM server.** For ROMs on the server, its cover, screenshots, summary and the fanart, logo and
   video saved by its ScreenScraper scan come first, then IGDB's trailer on YouTube; Lumen's own sources fill in the
   rest. Videos are saved with the art, so they play offline.
+- **Art from ScreenScraper, without a server.** With your own ScreenScraper account and a developer login (ScreenScraper
+  gives one on its forum), ROMs get its covers, backgrounds, logos, videos and details. Settings > Connections.
 - **4 GB** of room for art (Lumen: 1.5 GB).
 
 It installs beside Lumen (`dev.odinportal.lumen.home.dev`), so both can be on the device.
