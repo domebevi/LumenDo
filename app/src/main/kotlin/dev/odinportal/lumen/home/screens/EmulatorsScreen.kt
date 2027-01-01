@@ -30,6 +30,7 @@ import dev.odinportal.lumen.home.update.EmulatorSetup
 import dev.odinportal.lumen.home.update.InstallEnd
 import dev.odinportal.lumen.home.update.InstallStep
 import dev.odinportal.lumen.home.update.SetupNext
+import dev.odinportal.lumen.home.update.waitsIn
 import dev.odinportal.lumen.privileged.PrivilegedApi
 import dev.odinportal.lumen.privileged.PrivilegedState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +40,7 @@ object EmulatorsKeys {
     /** The row in Settings > Games. */
     const val OPEN = "games:emulators"
     const val SETUP = "emulators:setup"
+    const val SKIP = "emulators:skip"
     const val NO_ROOT = "emulators:no_root"
     const val CORES = "emulators:retroarch_cores"
     const val SAVES = "emulators:retroarch_saves"
@@ -47,7 +49,7 @@ object EmulatorsKeys {
 }
 
 /** What A on the first row does for [next]; null for nothing. */
-internal fun setupItem(next: SetupNext, busy: Boolean, go: () -> Unit): SettingsItem {
+internal fun setupItem(next: SetupNext, busy: Boolean, skipped: Boolean = false, go: () -> Unit): SettingsItem {
     val (about, state) = when (next) {
         is SetupNext.Install -> "Installs them one after the other. Android asks for each: cancel one to skip it." to "Install ${next.apps.size}"
         SetupNext.NoRoot -> null to "Installed"
@@ -59,7 +61,7 @@ internal fun setupItem(next: SetupNext, busy: Boolean, go: () -> Unit): Settings
         is SetupNext.Cores -> "The RetroArch cores your games use." to "Install ${next.cores.size} ${if (next.cores.size == 1) "core" else "cores"}"
         is SetupNext.ChooseIn -> ("Choose SYSTEMS/${next.folder} as its folder" + (if (next.app.packageName == "com.armsx2") ", and your BIOS file in BIOS/ps2" else "") + ", then come back here.") to "Open ${next.app.name}"
         is SetupNext.MoveFiles -> "Move ${next.app.name}'s files to SYSTEMS/${next.folder} first." to "Folders"
-        SetupNext.Ready -> "They use your folders." to "Ready"
+        SetupNext.Ready -> if (skipped) "The ones you skipped come back when you open this page again." to "Some skipped" else "They use your folders." to "Ready"
     }
     val done = next == SetupNext.Ready || next == SetupNext.NoRoot
     return SettingsItem.Action(
@@ -68,8 +70,13 @@ internal fun setupItem(next: SetupNext, busy: Boolean, go: () -> Unit): Settings
         about = about,
         onActivate = go.takeUnless { done || busy },
         trailingText = if (busy) "Working" else state,
-        trailingCheck = next == SetupNext.Ready,
+        trailingCheck = next == SetupNext.Ready && !skipped,
     )
+}
+
+/** Goes on without the emulator [next] waits for; no row when it waits for none. */
+internal fun skipItem(next: SetupNext, skip: (CatalogApp) -> Unit): SettingsItem? = next.waitsIn()?.let { app ->
+    SettingsItem.Action(EmulatorsKeys.SKIP, "Skip ${app.name} for now", "Goes on with the others.", onActivate = { skip(app) })
 }
 
 /** The folders still to choose, the same rows as in Settings > Games > Folders. */
@@ -158,6 +165,7 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
     // once started, what LumenDo can do by itself follows by itself
     var guided by rememberSaveable { mutableStateOf(false) }
     var refused by remember { mutableStateOf(emptySet<BiosGift>()) }
+    var skipped by remember { mutableStateOf(emptySet<String>()) }
     var working by remember { mutableStateOf(false) }
     // back from Android's installer, or from an emulator
     OnResume { visits++ }
@@ -168,11 +176,11 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
     val coreStep by remember(controller) { deps.retroArchCores?.step ?: MutableStateFlow(null) }.collectAsStateWithLifecycle()
     val games by deps.library.games.collectAsStateWithLifecycle()
     val missing by produceState<List<String>?>(null, visits, retroArch, root, games) { value = retroArch?.let { deps.retroArchCores?.missing(it) } }
-    val next by produceState<SetupNext?>(null, visits, versions, failed, root, systems, bios, missing) {
-        val apps = EmulatorCatalog.apps.filter { versions[it.packageName] != null && deps.emulatorEssentials?.supports(it.packageName) == true }
+    val next by produceState<SetupNext?>(null, visits, versions, failed, skipped, root, systems, bios, missing) {
+        val apps = EmulatorCatalog.apps.filter { it.packageName !in skipped && versions[it.packageName] != null && deps.emulatorEssentials?.supports(it.packageName) == true }
         val plans = if (root) deps.systemsFolder?.let { folders -> apps.associateWith { folders.plan(it.packageName) } } else null
         val left = EmulatorSetup.missing({ versions[it] != null }, { it in failed || installs.isPassed(it) })
-        val eden = deps.emulatorBios?.takeIf { root && bios != null && versions[EmulatorSetup.EDEN] != null }
+        val eden = deps.emulatorBios?.takeIf { root && bios != null && versions[EmulatorSetup.EDEN] != null && EmulatorSetup.EDEN !in skipped }
         value = EmulatorSetup.next(left, root, systems != null, plans.orEmpty(), missing, eden?.gifts().orEmpty() - refused, eden?.let { it.hasForEden() && !it.edenWasOpened() } == true)
     }
 
@@ -272,7 +280,8 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
     }
 
     val busy = working || coreStep != null || steps.values.any { it != InstallStep.HandedOver }
-    val items = listOfNotNull(next?.let { step -> setupItem(step, busy) { go(step) } }) +
+    val items = listOfNotNull(next?.let { step -> setupItem(step, busy, skipped.isNotEmpty()) { go(step) } }) +
+        listOfNotNull(next?.let { step -> skipItem(step) { skipped = skipped + it.packageName } }) +
         listOfNotNull(SettingsItem.Text(EmulatorsKeys.NO_ROOT, NO_ROOT, strong = true).takeIf { !root && privileged != PrivilegedState.Connecting }) +
         missingFolderItems(roms, systems, bios, controller::pickRomsFolder, controller::pickSavesFolder, controller::pickBiosFolder) +
         emulatorItems(versions, steps, updates, ::install) +

@@ -16,6 +16,7 @@ import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.ui.SettingsItem
 import dev.odinportal.lumen.home.update.CatalogApp
 import dev.odinportal.lumen.home.update.EmulatorCatalog
 import dev.odinportal.lumen.home.update.EmulatorInstalls
@@ -140,6 +141,10 @@ class LumenDoEmulatorSetupTest {
         assertEquals(SetupNext.Cores(listOf("mgba")), next(choose, cores = listOf("mgba")))
         assertEquals(SetupNext.ChooseIn(psp, "ppsspp"), next(choose, retro to EmulatorPlan.InPlace, cores = emptyList()))
         assertEquals(SetupNext.Ready, next(retro to EmulatorPlan.InPlace))
+        // one that waits for the player can be left for later
+        assertEquals("Skip PPSSPP for now", (skipItem(SetupNext.Allow(psp)) {} as SettingsItem.Action).label)
+        assertEquals(null, skipItem(SetupNext.Cores(listOf("mgba"))) {})
+        assertEquals("Some skipped", (setupItem(SetupNext.Ready, busy = false, skipped = true) {} as SettingsItem.Action).trailingText)
         fun eden(gifts: List<BiosGift>, open: Boolean) = EmulatorSetup.next(emptyList(), root = true, systems = true, plans = emptyMap(), cores = listOf("mgba"), gifts = gifts, openEden = open)
         assertEquals(SetupNext.Open(app("Eden")), eden(emptyList(), open = true))
         assertEquals(SetupNext.GiveBios(listOf(BiosGift.KEYS)), eden(listOf(BiosGift.KEYS), open = false))

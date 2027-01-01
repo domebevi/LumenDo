@@ -31,6 +31,15 @@ sealed interface SetupNext {
     data object Ready : SetupNext
 }
 
+/** The app [this] waits for the player in, who can go on without it; null for a step that is LumenDo's own, or for all. */
+fun SetupNext.waitsIn(): CatalogApp? = when (this) {
+    is SetupNext.Open -> app
+    is SetupNext.Allow -> app
+    is SetupNext.ChooseIn -> app
+    is SetupNext.MoveFiles -> app
+    else -> null
+}
+
 object EmulatorSetup {
     const val EDEN = "dev.eden.eden_emulator"
 

@@ -2,6 +2,7 @@ package dev.odinportal.lumen.home.update
 
 import android.Manifest
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
@@ -18,8 +19,12 @@ import org.robolectric.Shadows.shadowOf
 class FilesPermissionTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
 
-    private fun asks(vararg permissions: String, given: Boolean = false) = PackageInfo().apply {
+    private fun asks(vararg permissions: String, given: Boolean = false, target: Int = 28) = PackageInfo().apply {
         packageName = "com.retroarch.aarch64"
+        applicationInfo = ApplicationInfo().also {
+            it.packageName = packageName
+            it.targetSdkVersion = target
+        }
         requestedPermissions = arrayOf(*permissions)
         requestedPermissionsFlags = IntArray(permissions.size) { if (given) PackageInfo.REQUESTED_PERMISSION_GRANTED else 0 }
     }
@@ -30,6 +35,7 @@ class FilesPermissionTest {
         assertEquals(FilesPermission.STORAGE_MISSING, FilesPermission.of(asks(*storage)))
         assertEquals(FilesPermission.STORAGE_GIVEN, FilesPermission.of(asks(*storage, given = true)))
         assertEquals(FilesPermission.ALL_FILES, FilesPermission.of(asks(*storage, Manifest.permission.MANAGE_EXTERNAL_STORAGE, given = true)))
+        assertEquals("PPSSPP is given its folder in the app", FilesPermission.NONE, FilesPermission.of(asks(*storage, target = 37)))
         assertEquals(FilesPermission.NONE, FilesPermission.of(asks(Manifest.permission.INTERNET)))
         assertNull(FilesPermission.of(app, "com.retroarch.aarch64"))
     }
