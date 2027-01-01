@@ -284,6 +284,11 @@ class AndroidLibraryRepository(
         }.getOrNull()
     }
 
+    /** LumenDo: the file at [location] (one of [listFolder]'s); null when it can't be read. */
+    suspend fun openFile(location: String): java.io.InputStream? = withContext(ioDispatcher) {
+        runCatching { context.contentResolver.openInputStream(Uri.parse(location)) }.getOrNull()
+    }
+
     /** LumenDo: makes the folder [name] in the one at [location]; its own location, or null when it can't be made. */
     suspend fun makeFolder(location: String, name: String): String? = withContext(ioDispatcher) {
         runCatching { SafTree(context, Uri.parse(location)) }.getOrNull()

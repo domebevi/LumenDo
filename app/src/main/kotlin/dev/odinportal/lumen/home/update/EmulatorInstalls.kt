@@ -34,6 +34,12 @@ interface EmulatorInstalls {
     /** The app being installed, by package; none when empty. */
     val steps: StateFlow<Map<String, InstallStep>>
 
+    /** The installed ones with a newer version, by package, as last looked up. */
+    val updates: StateFlow<Set<String>> get() = NO_UPDATES
+
+    /** Looks for newer versions once a day; [onNew] with the ones not told about before. Nothing is installed. */
+    suspend fun lookForUpdates(onNew: (List<CatalogApp>) -> Unit) = Unit
+
     /** [packageName]'s version, or null when it isn't installed. */
     fun installedVersion(packageName: String): String?
 
@@ -42,11 +48,18 @@ interface EmulatorInstalls {
 
     /** Installs [app], or its newest version over the one there. [onEnd] says how it went. */
     fun install(app: CatalogApp, onEnd: (InstallEnd) -> Unit)
+
+    companion object {
+        private val NO_UPDATES = MutableStateFlow(emptySet<String>())
+    }
 }
 
 class AndroidEmulatorInstalls(private val context: Context, private val userAgent: String, private val scope: CoroutineScope) : EmulatorInstalls {
     private val mutableSteps = MutableStateFlow<Map<String, InstallStep>>(emptyMap())
     override val steps: StateFlow<Map<String, InstallStep>> = mutableSteps
+
+    private val mutableUpdates = MutableStateFlow<Set<String>>(emptySet())
+    override val updates: StateFlow<Set<String>> = mutableUpdates
 
     /** The release each app was last installed from here: an app's own version is often written another way. */
     private val prefs: SharedPreferences by lazy { context.getSharedPreferences("emulator_installs", Context.MODE_PRIVATE) }
@@ -56,7 +69,8 @@ class AndroidEmulatorInstalls(private val context: Context, private val userAgen
         val app = EmulatorCatalog.of(packageName)
         if (app != null) {
             val done = status == PackageInstaller.STATUS_SUCCESS
-            if (done) release?.let { prefs.edit().putString(packageName, it.version).apply() }
+            if (done) release?.let { prefs.edit().putString(packageName, it.version).putString(NEWEST + packageName, it.version).remove(UPDATE + packageName).apply() }
+            if (done) mutableUpdates.update { it - packageName }
             end(app, done, if (done) "Installed. Open it once to set it up." else installRefusal(status), cancelled = status == PackageInstaller.STATUS_FAILURE_ABORTED)
         }
     }
@@ -100,6 +114,27 @@ class AndroidEmulatorInstalls(private val context: Context, private val userAgen
         }
     }
 
+    override suspend fun lookForUpdates(onNew: (List<CatalogApp>) -> Unit) {
+        val now = System.currentTimeMillis()
+        val installed = EmulatorCatalog.apps.filter { installedVersion(it.packageName) != null }
+        if (now - prefs.getLong(LOOKED_AT, 0L) >= DAY_MILLIS) {
+            prefs.edit().putLong(LOOKED_AT, now).apply()
+            val new = installed.filter { app ->
+                val newest = try {
+                    withContext(Dispatchers.IO) { EmulatorCatalog.release(app, get(app.source.api), Build.VERSION.SDK_INT) }?.version ?: return@filter false
+                } catch (_: IOException) {
+                    return@filter false
+                }
+                val before = prefs.getString(NEWEST + app.packageName, null)
+                val older = EmulatorCatalog.isOlder(installedVersion(app.packageName).orEmpty(), prefs.getString(app.packageName, null), before, newest)
+                prefs.edit().putString(NEWEST + app.packageName, newest).putBoolean(UPDATE + app.packageName, older).apply()
+                older && before != newest
+            }
+            if (new.isNotEmpty()) onNew(new)
+        }
+        mutableUpdates.value = installed.map { it.packageName }.filter { prefs.getBoolean(UPDATE + it, false) }.toSet()
+    }
+
     private fun isIn(app: CatalogApp, release: AppRelease): Boolean {
         val version = installedVersion(app.packageName) ?: return false
         // RetroArch calls itself `1.22.2_GIT`
@@ -132,6 +167,10 @@ class AndroidEmulatorInstalls(private val context: Context, private val userAgen
 
     private companion object {
         const val PASSED = "passed:"
+        const val NEWEST = "newest:"
+        const val UPDATE = "update:"
+        const val LOOKED_AT = "looked_at"
+        const val DAY_MILLIS = 24 * 60 * 60 * 1000L
     }
 }
 

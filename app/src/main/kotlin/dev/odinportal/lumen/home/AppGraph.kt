@@ -170,6 +170,18 @@ class AppGraph(private val app: Application) {
     private val emulatorEditor by lazy { dev.odinportal.lumen.core.emulators.EmulatorFileEditor(emulatorFiles, privilegedGateway::endLeftover) }
     private val emulatorSettings by lazy { dev.odinportal.lumen.core.emulators.EmulatorSettings(emulatorEditor, ::sdCard) }
 
+    private val emulatorBios by lazy {
+        dev.odinportal.lumen.core.emulators.EmulatorBios(
+            bios = { uiSettingsRepository.currentAppPreferences().biosTreeUri },
+            list = { libraryRepository.listFolder(it) },
+            make = { location, name -> libraryRepository.makeFolder(location, name) },
+            open = { libraryRepository.openFile(it) },
+            files = emulatorFiles,
+            firmware = { privilegedGateway.edenFirmware() },
+            scratch = { File(app.filesDir, "bios_copy") },
+        )
+    }
+
     /** LumenDo: what each emulator needs for its games to just work, set before they start (user, 2027-01-01). */
     private val emulatorEssentials by lazy {
         val seat = app.getSharedPreferences(dev.odinportal.lumen.home.launch.ControllerSeat.PREFS, android.content.Context.MODE_PRIVATE)
@@ -177,7 +189,7 @@ class AppGraph(private val app: Application) {
             val screen = app.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY).mode
             maxOf(screen.physicalWidth, screen.physicalHeight) to minOf(screen.physicalWidth, screen.physicalHeight)
         }
-        dev.odinportal.lumen.core.emulators.EmulatorEssentials(emulatorEditor, ::sdCard, overlays) {
+        dev.odinportal.lumen.core.emulators.EmulatorEssentials(emulatorEditor, ::sdCard, overlays, emulatorBios) {
             dev.odinportal.lumen.home.launch.ExternalControllers.pads(
                 seat = dev.odinportal.lumen.home.launch.ControllerSeat.isOn(seat),
                 order = dev.odinportal.lumen.home.launch.ControllerOrder(seat),
@@ -479,6 +491,7 @@ class AppGraph(private val app: Application) {
             ),
             retroArchSaves = retroArchSaves,
             systemsFolder = systemsFolder,
+            emulatorBios = emulatorBios,
             problemReport = dev.odinportal.lumen.home.report.AndroidProblemReportSource(app, crashGuard),
             pcHosts = pcHosts,
             secondDisplay = secondScreen.available,

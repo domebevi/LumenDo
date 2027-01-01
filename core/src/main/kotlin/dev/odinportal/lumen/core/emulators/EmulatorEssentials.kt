@@ -1,5 +1,6 @@
 package dev.odinportal.lumen.core.emulators
 
+import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameEntry
 import dev.odinportal.lumen.core.retro.Armsx2Profile
 import dev.odinportal.lumen.core.retro.ConfigText
@@ -19,15 +20,18 @@ class EmulatorEssentials(
     private val editor: EmulatorFileEditor,
     private val sdCard: () -> String?,
     private val overlays: RetroArchOverlays? = null,
+    private val bios: EmulatorBios? = null,
     private val pads: () -> Pads?,
 ) {
     fun supports(packageName: String): Boolean = EmulatorProfile.of(packageName) != null
 
     suspend fun beforeLaunch(game: GameEntry) {
-        if (beforeLaunch(game.packageName) == EmulatorEdit.DONE && EmulatorProfile.of(game.packageName) == RetroArchProfile) overlays?.beforeLaunch(game)
+        val system = game.launchExtras[Emulation.EXTRA_SYSTEM]
+        if (beforeLaunch(game.packageName, system) == EmulatorEdit.DONE && EmulatorProfile.of(game.packageName) == RetroArchProfile) overlays?.beforeLaunch(game)
     }
 
-    suspend fun beforeLaunch(packageName: String): EmulatorEdit {
+    /** [system]: the one of the game about to start, when it is known. */
+    suspend fun beforeLaunch(packageName: String, system: String? = null): EmulatorEdit {
         val profile = EmulatorProfile.of(packageName) ?: return EmulatorEdit.NOT_SET_UP
         val settingsPath = profile.settingsPath(packageName)
         val settings = settingsPath?.let { path -> (editor.read(listOf(path)) ?: return EmulatorEdit.FAILED).single() }
@@ -39,7 +43,7 @@ class EmulatorEssentials(
         return when (profile) {
             DolphinCsProfile -> dolphin(packageName, folder)
             PpssppProfile -> edit(packageName, "$folder/ppsspp.ini") { vulkan(it, "Graphics", "GraphicsBackend", "3 (VULKAN)") }
-            RetroArchProfile -> retroArch(packageName, folder)
+            RetroArchProfile -> retroArch(packageName, folder, system)
             else -> EmulatorEdit.NOT_SET_UP
         }
     }
@@ -67,16 +71,19 @@ class EmulatorEssentials(
         }
     }
 
-    private suspend fun retroArch(packageName: String, folder: String): EmulatorEdit {
+    private suspend fun retroArch(packageName: String, folder: String, system: String?): EmulatorEdit {
         val main = "$folder/retroarch.cfg"
         val cfg = (editor.read(listOf(main)) ?: return EmulatorEdit.FAILED).single()?.let(::utf8)
         // where a core's options come from until it has a file of its own, which is there once it has run
         val shared = "$folder/retroarch-core-options.cfg"
         val flycast = RetroArchOptions.configFolders(cfg, folder).map { "$it/Flycast/Flycast.opt" }
+        // in BIOS already, so it goes to the system's own folder there; one chosen elsewhere stays
+        val files = RetroArchOptions.biosIn(cfg)?.takeIf { bios?.isInBios(it) == true }?.let { now -> system?.let { bios?.folderFor(it) }?.takeUnless { it.equals(now, ignoreCase = true) } }
         return editor.edit(packageName, listOf(main, shared) + flycast) { texts ->
             buildMap {
                 // a core that can't draw with Vulkan still gets OpenGL from RetroArch (`driver_switch_enable`)
-                put(main, vulkan(texts[main].orEmpty(), null, "video_driver", "vulkan", quoted = true))
+                val set = vulkan(texts[main].orEmpty(), null, "video_driver", "vulkan", quoted = true)
+                put(main, if (files == null) set else ConfigText.set(set, null, mapOf("system_directory" to String(files.toByteArray(), Charsets.ISO_8859_1)), quoted = true))
                 put(shared, memoryCards(texts[shared].orEmpty()))
                 for (path in flycast) texts[path]?.let { put(path, memoryCards(it)) }
             }

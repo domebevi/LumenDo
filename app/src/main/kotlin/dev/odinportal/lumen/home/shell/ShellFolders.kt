@@ -117,7 +117,11 @@ fun ShellController.pickSavesFolder() = pickSuggested(
 
 fun ShellController.pickBiosFolder() = pickSuggested(
     { (deps.libraryActions.biosFolder.value?.let(::pickerStart)) ?: deps.libraryActions.suggestedBiosFolder() ?: deps.libraryActions.romsFolder.value?.let(::pickerStart) },
-) { treeUri -> deps.libraryActions.setBiosFolder(treeUri) }
+) { treeUri ->
+    deps.libraryActions.setBiosFolder(treeUri)
+    // a folder per system, as ROMS has (user, 2027-01-01)
+    deps.emulatorBios?.makeFolders()
+}
 
 private fun ShellController.pickSuggested(start: suspend () -> String?, store: suspend (String) -> Unit) {
     sounds.play(UiSound.CONFIRM)

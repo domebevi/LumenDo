@@ -106,6 +106,9 @@ sealed interface Destination {
     /** LumenDo: the recommended emulators, to install and update (Settings > Games). */
     data object Emulators : Destination
 
+    /** LumenDo: the BIOS files each system needs, and which are there (Settings > Games > Emulators). */
+    data object BiosFiles : Destination
+
     /** LumenDo: where each emulator keeps its data (Settings > Games > Folders). */
     data object EmulatorFolders : Destination
 

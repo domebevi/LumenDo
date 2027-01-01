@@ -37,7 +37,7 @@ class EmulatorStartTest {
 
     @Test
     fun everyCommandFits() {
-        val commands = EmulatorOwnFolder.entries.map(EmulatorStart::holdsFilesCommand) + AllFilesApp.entries.map(EmulatorStart::allFilesCommand)
+        val commands = EmulatorOwnFolder.entries.map(EmulatorStart::holdsFilesCommand) + AllFilesApp.entries.map(EmulatorStart::allFilesCommand) + EdenFirmware.COMMAND
         for (command in commands) assertTrue(command, command.length <= DeviceQuickSettings.MAX_COMMAND_BYTES)
         assertNull(AllFilesApp.of("com.retroarch.ra32"))
     }

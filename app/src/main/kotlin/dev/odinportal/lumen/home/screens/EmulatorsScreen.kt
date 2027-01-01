@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.odinportal.lumen.core.emulators.BiosGift
+import dev.odinportal.lumen.core.emulators.BiosState
 import dev.odinportal.lumen.core.emulators.EmulatorEdit
 import dev.odinportal.lumen.core.emulators.SavesByPlatform
 import dev.odinportal.lumen.home.shell.BackStackEntry
@@ -53,8 +55,9 @@ internal fun setupItem(next: SetupNext, busy: Boolean, go: () -> Unit): Settings
         is SetupNext.SetFolders -> "A makes their folders in SYSTEMS and sets them." to "Set folders"
         is SetupNext.Open -> "Let ${next.app.name} start once, then close it and come back here." to "Open ${next.app.name}"
         is SetupNext.Allow -> "A opens Android's page: allow it to use all files, or it can't reach SYSTEMS." to "Allow ${next.app.name}"
+        is SetupNext.GiveBios -> "Copies them from BIOS/switch. The firmware can take a few minutes." to "Eden's ${if (BiosGift.FIRMWARE in next.gifts) "firmware" else "keys"}"
         is SetupNext.Cores -> "The RetroArch cores your games use." to "Install ${next.cores.size} ${if (next.cores.size == 1) "core" else "cores"}"
-        is SetupNext.ChooseIn -> "Choose SYSTEMS/${next.folder} as its folder, then come back here." to "Open ${next.app.name}"
+        is SetupNext.ChooseIn -> ("Choose SYSTEMS/${next.folder} as its folder" + (if (next.app.packageName == "com.armsx2") ", and your BIOS file in BIOS/ps2" else "") + ", then come back here.") to "Open ${next.app.name}"
         is SetupNext.MoveFiles -> "Move ${next.app.name}'s files to SYSTEMS/${next.folder} first." to "Folders"
         SetupNext.Ready -> "They use your folders." to "Ready"
     }
@@ -77,7 +80,7 @@ internal fun missingFolderItems(roms: String?, systems: String?, bios: String?, 
 )
 
 /** One row per recommended emulator: its version or that it isn't there, and how far its download is. */
-internal fun emulatorItems(versions: Map<String, String?>, steps: Map<String, InstallStep>, install: (CatalogApp) -> Unit): List<SettingsItem> =
+internal fun emulatorItems(versions: Map<String, String?>, steps: Map<String, InstallStep>, updates: Set<String> = emptySet(), install: (CatalogApp) -> Unit): List<SettingsItem> =
     EmulatorCatalog.apps.map { app ->
         val version = versions[app.packageName]
         val step = steps[app.packageName]
@@ -91,6 +94,7 @@ internal fun emulatorItems(versions: Map<String, String?>, steps: Map<String, In
                 step is InstallStep.Downloading -> "Downloading"
                 step == InstallStep.HandedOver -> "Installing"
                 version == null -> "Install"
+                app.packageName in updates -> "Update"
                 else -> version.ifEmpty { "Installed" }
             },
             progress = (step as? InstallStep.Downloading)?.progress,
@@ -142,6 +146,7 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
     val installs = deps.emulatorInstalls ?: return
     val library = deps.libraryActions
     val steps by installs.steps.collectAsStateWithLifecycle()
+    val updates by installs.updates.collectAsStateWithLifecycle()
     val roms by library.romsFolder.collectAsStateWithLifecycle()
     val systems by library.savesFolder.collectAsStateWithLifecycle()
     val bios by library.biosFolder.collectAsStateWithLifecycle()
@@ -152,6 +157,7 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
     var failed by remember { mutableStateOf(emptySet<String>()) }
     // once started, what LumenDo can do by itself follows by itself
     var guided by rememberSaveable { mutableStateOf(false) }
+    var refused by remember { mutableStateOf(emptySet<BiosGift>()) }
     var working by remember { mutableStateOf(false) }
     // back from Android's installer, or from an emulator
     OnResume { visits++ }
@@ -166,8 +172,12 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
         val apps = EmulatorCatalog.apps.filter { versions[it.packageName] != null && deps.emulatorEssentials?.supports(it.packageName) == true }
         val plans = if (root) deps.systemsFolder?.let { folders -> apps.associateWith { folders.plan(it.packageName) } } else null
         val left = EmulatorSetup.missing({ versions[it] != null }, { it in failed || installs.isPassed(it) })
-        value = EmulatorSetup.next(left, root, systems != null, plans.orEmpty(), missing)
+        val eden = deps.emulatorBios?.takeIf { root && bios != null && versions[EmulatorSetup.EDEN] != null }
+        value = EmulatorSetup.next(left, root, systems != null, plans.orEmpty(), missing, eden?.gifts().orEmpty() - refused, eden?.let { it.hasForEden() && !it.edenWasOpened() } == true)
     }
+
+    val biosSystems = remember(games) { systemsIn(games) }
+    val biosStates by produceState<List<BiosState>?>(null, visits, bios) { value = deps.emulatorBios?.scan() }
 
     fun installCores() {
         val name = retroArch ?: return
@@ -210,6 +220,27 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
         }
     }
 
+    fun giveBios(gifts: List<BiosGift>) {
+        val files = deps.emulatorBios ?: return
+        working = true
+        deps.scope.launch {
+            try {
+                for (gift in gifts) {
+                    val name = if (gift == BiosGift.KEYS) "Eden's keys" else "Eden's firmware"
+                    if (files.give(gift)) controller.showNotice(name, "Copied", NoticeKind.DONE)
+                    else {
+                        // the rest of the setup goes on without it; asked again the next time the page opens
+                        refused = refused + gift
+                        controller.showNotice(name, "Not copied. Check the files in BIOS/switch, then open this page again.")
+                    }
+                }
+            } finally {
+                working = false
+                visits++
+            }
+        }
+    }
+
     fun go(step: SetupNext) {
         guided = true
         when (step) {
@@ -218,6 +249,7 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
             is SetupNext.SetFolders -> setFolders(step.apps)
             is SetupNext.Open -> controller.openApp(step.app.packageName, step.app.name)
             is SetupNext.Allow -> controller.openSystemScreen { deps.systemActions.openAllFilesAccess(step.app.packageName) }
+            is SetupNext.GiveBios -> giveBios(step.gifts)
             is SetupNext.Cores -> installCores()
             is SetupNext.ChooseIn -> controller.openApp(step.app.packageName, step.app.name)
             is SetupNext.MoveFiles -> controller.navigate(Destination.EmulatorFolders)
@@ -226,7 +258,7 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
     }
     // each once: one that fails waits for A
     LaunchedEffect(next, guided) {
-        next?.takeIf { guided && (it is SetupNext.SetFolders || it is SetupNext.Cores) }?.let(::go)
+        next?.takeIf { guided && (it is SetupNext.SetFolders || it is SetupNext.GiveBios || it is SetupNext.Cores) }?.let(::go)
     }
 
     fun setSaves() {
@@ -243,7 +275,8 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
     val items = listOfNotNull(next?.let { step -> setupItem(step, busy) { go(step) } }) +
         listOfNotNull(SettingsItem.Text(EmulatorsKeys.NO_ROOT, NO_ROOT, strong = true).takeIf { !root && privileged != PrivilegedState.Connecting }) +
         missingFolderItems(roms, systems, bios, controller::pickRomsFolder, controller::pickSavesFolder, controller::pickBiosFolder) +
-        emulatorItems(versions, steps, ::install) +
+        emulatorItems(versions, steps, updates, ::install) +
+        listOfNotNull(biosItem(biosStates?.let { biosMissing(it, biosSystems) }) { controller.navigate(Destination.BiosFiles) }.takeIf { bios != null }) +
         listOfNotNull(coresItem(missing, coreStep, ::installCores), savesByPlatformItem(saves, ::setSaves))
     PlatformPage(controller, entry, "Emulators", items.takeIf { next != null }.orEmpty())
 }

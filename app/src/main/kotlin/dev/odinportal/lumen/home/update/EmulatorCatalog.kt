@@ -87,6 +87,19 @@ object EmulatorCatalog {
         null
     }
 
+    /**
+     * Whether an app at [version] has to be updated to [newest]. An app's own version is often written another way than its
+     * release: then it is the release it was [installedFrom] here, or else the newest one known [before], that is compared.
+     */
+    fun isOlder(version: String, installedFrom: String?, before: String?, newest: String): Boolean {
+        fun numbers(text: String) = text.removePrefix("v").substringBefore('_').takeIf { Regex("\\d+(\\.\\d+)+").matches(it) }
+        val (now, new) = numbers(version) to numbers(newest)
+        if (now != null && now == new) return false
+        if (installedFrom != null) return installedFrom != newest
+        if (now != null && new != null && now.count { it == '.' } == new.count { it == '.' }) return VERSIONS.compare(now, new) < 0
+        return before != null && before != newest
+    }
+
     private fun pick(app: CatalogApp, release: JSONObject, files: JSONArray?, urlKey: String, from: String, sdk: Int): AppRelease? {
         val version = release.optString("tag_name").takeIf { it.isNotEmpty() } ?: return null
         val apks = (0 until (files?.length() ?: 0)).mapNotNull { files?.optJSONObject(it) }

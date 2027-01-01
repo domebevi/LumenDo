@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import dev.odinportal.lumen.core.emulators.BiosGift
 import dev.odinportal.lumen.core.emulators.EmulatorPlan
 import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.home.fakes.FakeShell
@@ -139,6 +140,9 @@ class LumenDoEmulatorSetupTest {
         assertEquals(SetupNext.Cores(listOf("mgba")), next(choose, cores = listOf("mgba")))
         assertEquals(SetupNext.ChooseIn(psp, "ppsspp"), next(choose, retro to EmulatorPlan.InPlace, cores = emptyList()))
         assertEquals(SetupNext.Ready, next(retro to EmulatorPlan.InPlace))
+        fun eden(gifts: List<BiosGift>, open: Boolean) = EmulatorSetup.next(emptyList(), root = true, systems = true, plans = emptyMap(), cores = listOf("mgba"), gifts = gifts, openEden = open)
+        assertEquals(SetupNext.Open(app("Eden")), eden(emptyList(), open = true))
+        assertEquals(SetupNext.GiveBios(listOf(BiosGift.KEYS)), eden(listOf(BiosGift.KEYS), open = false))
         assertEquals(SetupNext.NoRoot, next(choose, root = false))
     }
 

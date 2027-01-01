@@ -188,6 +188,8 @@ class CompositeGateway internal constructor(
 
     override suspend fun holdsFiles(folder: EmulatorOwnFolder): Boolean? = rootOrNull()?.holdsFiles(folder)
 
+    override suspend fun edenFirmware(): Map<String, Long>? = rootOrNull()?.edenFirmware()
+
     override suspend fun hasAllFiles(app: AllFilesApp): Boolean? = rootOrNull()?.hasAllFiles(app)
 
     override suspend fun grantQuickSettings(): Boolean = rootOrNull()?.grantQuickSettings() == true

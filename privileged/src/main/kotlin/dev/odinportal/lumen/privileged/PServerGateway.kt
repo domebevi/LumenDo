@@ -179,6 +179,8 @@ class PServerGateway internal constructor(
 
     override suspend fun holdsFiles(folder: EmulatorOwnFolder): Boolean? = EmulatorStart.parse(execRaw(PServerExecCommand.holdsFiles(folder)))
 
+    override suspend fun edenFirmware(): Map<String, Long>? = EdenFirmware.parse(execRaw(PServerExecCommand.edenFirmware()))
+
     override suspend fun hasAllFiles(app: AllFilesApp): Boolean? = EmulatorStart.parse(execRaw(PServerExecCommand.hasAllFiles(app)))
 
     override suspend fun grantQuickSettings(): Boolean = DeviceQuickSettings.ok(execRaw(PServerExecCommand.grantQuickSettings(ownPackage)))
