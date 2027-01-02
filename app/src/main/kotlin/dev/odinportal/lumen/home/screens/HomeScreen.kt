@@ -157,6 +157,8 @@ enum class SourceTab(override val label: String, val source: GameSource?) : Home
     DROIDDECK("DroidDeck", GameSource.DROIDDECK),
     ANDROID("Android", GameSource.ANDROID_NATIVE),
     MOONLIGHT("Moonlight", GameSource.MOONLIGHT),
+
+    /** LumenDo: only its name and icon; on the home each console has its own tab (user, 2027-01-02). */
     EMULATION("Emulators", GameSource.EMULATION);
 
     override fun matches(game: GameEntry): Boolean = source == null || game.source == source
@@ -225,9 +227,9 @@ internal const val COLLECTION_TAB = "collection-"
 fun collectionTabs(collections: List<GameCollection>, games: List<GameEntry>): List<PlatformTab> =
     collections.filter { c -> games.any { c.holds(it.id) } }.map { PlatformTab(it.copy(id = COLLECTION_TAB + it.id)) }
 
-/** All, then each source whose app is installed or that has games, in [SourceTab] order. */
+/** All, then each source whose app is installed or that has games, in [SourceTab] order; the emulators' games are in their consoles' tabs. */
 fun visibleSourceTabs(games: List<GameEntry>, installed: Set<GameSource>): List<SourceTab> {
-    val sources = SourceTab.entries.filter { tab -> tab.source != null && (tab.source in installed || games.any { it.source == tab.source }) }
+    val sources = SourceTab.entries.filter { tab -> tab.source != null && tab != SourceTab.EMULATION && (tab.source in installed || games.any { it.source == tab.source }) }
     // All sits in the middle of the carousel, with sources on both sides of it
     return sources.toMutableList().apply { add(sources.size / 2, SourceTab.ALL) }
 }
@@ -287,8 +289,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     val gameNativeFolder by deps.libraryActions.gameNativeFolder.collectAsStateWithLifecycle()
     val droidDeckFolder by deps.libraryActions.droidDeckFolder.collectAsStateWithLifecycle()
     val romsFolder by deps.libraryActions.romsFolder.collectAsStateWithLifecycle()
-    // an ES-DE ROMs folder on storage, offered when the ROMs have no folder yet
-    val romsFound by produceState<String?>(null, romsFolder) { value = if (romsFolder == null) deps.libraryActions.suggestedRomsFolder() else null }
     val steamAccount by deps.steam.state.collectAsStateWithLifecycle()
     val downloads by deps.mediaStorage.downloads.collectAsStateWithLifecycle()
     var installed by remember { mutableStateOf(deps.sourceApps.installedSources()) }
@@ -361,7 +361,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         onDispose { if (searchForPcs) deps.pcHosts.stopDiscovery() }
     }
     val emptyAction = when (tab) {
-        is SourceTab -> emptySourceAction(tab, controller, installed, SourceFolders(gameNativeFolder, droidDeckFolder, romsFolder, romsFound), steamSignedIn, pcState, pcFound)
+        is SourceTab -> emptySourceAction(tab, controller, installed, SourceFolders(gameNativeFolder, droidDeckFolder), steamSignedIn, pcState, pcFound)
         is PlatformTab -> EmptyAction("No games in ${tab.label} yet", "", null, null)
     }
 
@@ -768,8 +768,8 @@ class EmptyAction(
     val hasSecondary: Boolean get() = secondaryLabel != null && secondaryRun != null
 }
 
-/** The library's folders as an empty tab needs them: each source's (null: none yet) and an ES-DE ROMs folder found. */
-private class SourceFolders(val gameNative: String?, val droidDeck: String?, val roms: String?, val romsFound: String?)
+/** The library's folders as an empty tab needs them: each source's (null: none yet). */
+private class SourceFolders(val gameNative: String?, val droidDeck: String?)
 
 /** What the system folder picker asks, said before it opens (it is the one step outside Lumen). */
 internal const val PICKER_STEPS = "choose Use this folder, then Allow."
@@ -966,21 +966,8 @@ private fun emptySourceAction(
             ::droidDeckExportStep, controller::pickDroidDeckFolder,
         )
         SourceTab.MOONLIGHT -> moonlightSetup(controller, pc, pcFound, steamSignedIn)
-        SourceTab.EMULATION -> when {
-            folders.roms != null -> EmptyAction(
-                "No emulator games yet",
-                "Put games in a folder per system in ${treeFolderLabel(folders.roms)} (nes, snes, gba, psx, psp...).",
-                "Choose another folder",
-                controller::pickRomsFolder,
-            )
-            folders.romsFound != null -> EmptyAction(
-                "No emulator games yet",
-                "Found ${treeFolderLabel(folders.romsFound)} on this device: $PICKER_STEPS",
-                "Use ROMs folder",
-                controller::pickRomsFolder,
-            )
-            else -> EmptyAction("No emulator games yet", "", "Set up", openGameSources(controller))
-        }
+        // no tab of its own: each console has one
+        SourceTab.EMULATION -> null
     }
 }
 

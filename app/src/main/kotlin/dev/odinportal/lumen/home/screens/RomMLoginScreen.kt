@@ -50,7 +50,7 @@ internal const val ROMM_LOGIN_ABOUT = "Your RomM server's address and your RomM 
 
 /**
  * Game sources > RomM server (players on Reddit, 2026-12-07): its address, then a user and password or a client API
- * token. Connect checks them with the server; its games then show in Emulators. The D-pad moves between the fields and
+ * token. Connect checks them with the server; its games then show in their consoles' tabs. The D-pad moves between the fields and
  * the buttons; A on a field brings up the keyboard; B puts it away, then goes back.
  */
 @Composable
