@@ -200,7 +200,7 @@ class AppGraph(private val app: Application) {
             val screen = app.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY).mode
             maxOf(screen.physicalWidth, screen.physicalHeight) to minOf(screen.physicalWidth, screen.physicalHeight)
         }
-        dev.odinportal.lumen.core.emulators.EmulatorEssentials(emulatorEditor, ::sdCard, overlays, emulatorBios, artemisSettings) {
+        dev.odinportal.lumen.core.emulators.EmulatorEssentials(emulatorEditor, ::sdCard, overlays, emulatorBios, artemisSettings, retroArchSaves) {
             dev.odinportal.lumen.home.launch.ExternalControllers.pads(
                 seat = dev.odinportal.lumen.home.launch.ControllerSeat.isOn(seat),
                 order = dev.odinportal.lumen.home.launch.ControllerOrder(seat),

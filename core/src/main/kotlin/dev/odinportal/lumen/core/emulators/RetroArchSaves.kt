@@ -8,7 +8,10 @@ import dev.odinportal.lumen.core.retro.EmulatorProfile
 import dev.odinportal.lumen.core.saves.SaveBundle
 import dev.odinportal.lumen.core.saves.SavesFolder
 import dev.odinportal.lumen.privileged.LeftoverEnd
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** How RetroArch's saves are kept, and what setting them by platform came to. */
@@ -30,7 +33,8 @@ sealed interface SavesByPlatform {
 /**
  * LumenDo (user, 2027-01-01): RetroArch's saves and save states in a folder per platform, named as the games' own
  * (`saves/snes/Game.srm`), not per core (`saves/Snes9x/Game.srm`): another core then finds the same save. RetroArch never
- * moves old ones, so they are copied first and only then is it set; nothing is deleted or written over.
+ * moves old ones, so they are copied first and only then is it set; nothing is deleted or written over. Always so, with no
+ * option (user, 2027-01-02): set from the Emulators page, or before a game starts.
  */
 class RetroArchSaves(
     private val editor: EmulatorFileEditor,
@@ -41,6 +45,9 @@ class RetroArchSaves(
     /** The games' document ids (`primary:ROMS/snes/Game.sfc`). */
     private val games: suspend () -> List<String>,
 ) {
+    /** The page and a game's start may both ask for it. */
+    private val oneAtATime = Mutex()
+
     suspend fun state(packageName: String): SavesByPlatform {
         val cfg = read(packageName) ?: return SavesByPlatform.Failed(EmulatorEdit.NOT_SET_UP)
         return when {
@@ -50,33 +57,45 @@ class RetroArchSaves(
         }
     }
 
-    suspend fun set(packageName: String): SavesByPlatform = withContext(NonCancellable) {
-        val cfg = read(packageName) ?: return@withContext SavesByPlatform.Failed(EmulatorEdit.NOT_SET_UP)
-        if (isSet(cfg)) return@withContext SavesByPlatform.On
-        val folders = folders(cfg) ?: return@withContext SavesByPlatform.NotInSystems
+    suspend fun set(packageName: String): SavesByPlatform = withContext(NonCancellable) { oneAtATime.withLock { copyAndSet(packageName) } }
+
+    private suspend fun copyAndSet(packageName: String): SavesByPlatform {
+        val cfg = read(packageName) ?: return SavesByPlatform.Failed(EmulatorEdit.NOT_SET_UP)
+        if (isSet(cfg)) return SavesByPlatform.On
+        val folders = folders(cfg) ?: return SavesByPlatform.NotInSystems
+        // whose each save is comes from the games: without them all would stay behind
+        val games = games().ifEmpty { return SavesByPlatform.Failed(EmulatorEdit.NOT_SET_UP) }
         // a game being played would go on saving in the old place
         when (endLeftover(packageName)) {
             LeftoverEnd.ENDED -> Unit
-            LeftoverEnd.OPEN -> return@withContext SavesByPlatform.Failed(EmulatorEdit.OPEN)
-            LeftoverEnd.UNKNOWN -> return@withContext SavesByPlatform.Failed(EmulatorEdit.FAILED)
+            LeftoverEnd.OPEN -> return SavesByPlatform.Failed(EmulatorEdit.OPEN)
+            LeftoverEnd.UNKNOWN -> return SavesByPlatform.Failed(EmulatorEdit.FAILED)
         }
-        val owners = owners(games())
+        val owners = owners(games)
         var copied = 0
         var left = 0
         for (folder in folders) {
-            val done = copy(folder, owners) ?: return@withContext SavesByPlatform.Failed(EmulatorEdit.FAILED)
+            val done = copy(folder, owners) ?: return SavesByPlatform.Failed(EmulatorEdit.FAILED)
             copied += done.copied
             left += done.left
         }
         val path = path(packageName)
         val edit = editor.edit(packageName, listOf(path)) { texts -> mapOf(path to ConfigText.set(texts[path].orEmpty(), null, WANTED, quoted = true)) }
-        if (edit == EmulatorEdit.DONE) SavesByPlatform.Set(copied, left) else SavesByPlatform.Failed(edit)
+        return if (edit == EmulatorEdit.DONE) SavesByPlatform.Set(copied, left) else SavesByPlatform.Failed(edit)
     }
 
     /** Copies each game's files to its platform's folder; null when one couldn't be. */
     private suspend fun copy(folder: SavesFolder, owners: Map<String, Set<String>>): SavesByPlatform.Set? {
-        val files = folder.list()
+        val files = try {
+            folder.list()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // not there, or a card that was taken out
+            return null
+        }
         val there = files.map { it.path.lowercase() }.toMutableSet()
+        val times = files.associate { it.path.lowercase() to it.modifiedMillis }
         var copied = 0
         var left = 0
         // where two cores have a save of the same game, the last one played goes
@@ -86,8 +105,11 @@ class RetroArchSaves(
                 left++
                 continue
             }
-            // in its place already
-            if (!there.add(target.lowercase())) continue
+            // in its place already; a newer one that isn't is never put over the one there, only told about
+            if (!there.add(target.lowercase())) {
+                if (file.modifiedMillis > (times[target.lowercase()] ?: Long.MAX_VALUE)) left++
+                continue
+            }
             val bytes = folder.read(file.path) ?: return null
             // one at the limit may be only the start of a longer file
             if (bytes.size >= SaveBundle.MAX_BYTES) {
@@ -122,7 +144,7 @@ class RetroArchSaves(
         )
         private val STATES_BESIDE_GAMES = listOf("savefiles_in_content_dir", "savestates_in_content_dir")
 
-        private fun isSet(cfg: String) = WANTED.all { (key, value) -> ConfigText.get(cfg, null, key) == value }
+        internal fun isSet(cfg: String) = WANTED.all { (key, value) -> ConfigText.get(cfg, null, key) == value }
 
         /** Each game's name without its type, in lower case, to the folders it is in, RetroArch's names for its saves'. */
         internal fun owners(documentIds: List<String>): Map<String, Set<String>> = documentIds

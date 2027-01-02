@@ -44,7 +44,6 @@ object EmulatorsKeys {
     const val SKIP = "emulators:skip"
     const val NO_ROOT = "emulators:no_root"
     const val CORES = "emulators:retroarch_cores"
-    const val SAVES = "emulators:retroarch_saves"
 
     fun row(packageName: String) = "emulators:$packageName"
 }
@@ -121,27 +120,13 @@ internal fun coresItem(missing: List<String>?, step: CoreStep?, install: () -> U
 internal fun coresNotice(end: CoresEnd): Pair<String, Boolean> =
     if (end.failed.isEmpty()) "${end.installed} installed" to true else "Not installed: ${end.failed.joinToString(", ")}. Try again in a moment." to false
 
-/** RetroArch's saves, by core or by platform; null while it isn't known, or there are no settings of its to change. */
-internal fun savesByPlatformItem(state: SavesByPlatform?, set: () -> Unit): SettingsItem? = when (state) {
-    null, is SavesByPlatform.Failed -> null
-    SavesByPlatform.On, is SavesByPlatform.Set ->
-        SettingsItem.Action(EmulatorsKeys.SAVES, "RetroArch saves", "A folder per platform.", onActivate = null, trailingText = "By platform", trailingCheck = true)
-    SavesByPlatform.NotInSystems ->
-        SettingsItem.Action(EmulatorsKeys.SAVES, "RetroArch saves", "Put them in SYSTEMS first, in Folders.", onActivate = null, trailingText = "Not in SYSTEMS")
-    SavesByPlatform.Off ->
-        SettingsItem.Action(EmulatorsKeys.SAVES, "RetroArch saves", "A copies them into a folder per platform. The old ones stay.", onActivate = set, trailingText = "By core")
-}
-
-/** What setting them came to, as a notice's line, and whether it went well. */
-internal fun savesByPlatformNotice(result: SavesByPlatform): Pair<String, Boolean> = when (result) {
-    SavesByPlatform.On -> "By platform" to true
-    SavesByPlatform.Off, SavesByPlatform.NotInSystems -> "Put its saves in SYSTEMS first." to false
-    is SavesByPlatform.Set -> ("${result.copied} files copied" + if (result.left > 0) ", ${result.left} left where they were" else "") to true
-    is SavesByPlatform.Failed -> when (result.edit) {
-        EmulatorEdit.OPEN -> "Close it, then try again."
-        EmulatorEdit.NOT_SET_UP -> "Open it once, then try again."
-        else -> "Nothing was changed. Its saves are where they were."
-    } to false
+/** What keeping RetroArch's saves by platform came to, and whether it went well; null when there is nothing to tell. */
+internal fun savesByPlatformNotice(result: SavesByPlatform): Pair<String, Boolean>? = when {
+    result is SavesByPlatform.Set && result.copied + result.left > 0 ->
+        ("${result.copied} files copied to a folder per platform" + if (result.left > 0) ", ${result.left} left where they were" else "") to true
+    result == SavesByPlatform.Failed(EmulatorEdit.FAILED) -> "They couldn't be copied. Nothing was changed." to false
+    // tried again before a game starts
+    else -> null
 }
 
 /**
@@ -166,13 +151,13 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
     // once started, what LumenDo can do by itself follows by itself
     var guided by rememberSaveable { mutableStateOf(false) }
     var refused by remember { mutableStateOf(emptySet<BiosGift>()) }
+    var savesFailed by remember { mutableStateOf(false) }
     var skipped by remember { mutableStateOf(emptySet<String>()) }
     var working by remember { mutableStateOf(false) }
     // back from Android's installer, or from an emulator
     OnResume { visits++ }
     val versions = remember(visits, steps.isEmpty()) { EmulatorCatalog.apps.associate { it.packageName to installs.installedVersion(it.packageName) } }
     val retroArch = RETROARCH.firstOrNull { versions[it] != null || installs.installedVersion(it) != null }
-    val saves by produceState<SavesByPlatform?>(null, visits, retroArch, root) { value = retroArch?.let { deps.retroArchSaves?.state(it) } }
 
     val coreStep by remember(controller) { deps.retroArchCores?.step ?: MutableStateFlow(null) }.collectAsStateWithLifecycle()
     val games by deps.library.games.collectAsStateWithLifecycle()
@@ -276,14 +261,13 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
         if (essentials.beforeLaunch(ArtemisSettings.PACKAGE) == EmulatorEdit.DONE) controller.showNotice("Artemis", "Set for this console", NoticeKind.DONE)
     }
 
-    fun setSaves() {
-        val name = retroArch ?: return
-        deps.scope.launch {
-            val result = deps.retroArchSaves?.set(name) ?: return@launch
-            val (words, done) = savesByPlatformNotice(result)
-            controller.showNotice("RetroArch saves", words, if (done) NoticeKind.DONE else NoticeKind.ALERT)
-            visits++
-        }
+    // always by platform, with nothing to choose (user, 2027-01-02); once it can't, not again until the page is opened again
+    LaunchedEffect(visits, retroArch, root, systems, games.isEmpty()) {
+        val name = retroArch?.takeIf { root && !savesFailed } ?: return@LaunchedEffect
+        val saves = deps.retroArchSaves?.takeIf { it.state(name) == SavesByPlatform.Off } ?: return@LaunchedEffect
+        val result = saves.set(name)
+        savesFailed = result is SavesByPlatform.Failed && result.edit == EmulatorEdit.FAILED
+        savesByPlatformNotice(result)?.let { (words, done) -> controller.showNotice("RetroArch saves", words, if (done) NoticeKind.DONE else NoticeKind.ALERT) }
     }
 
     val busy = working || coreStep != null || steps.values.any { it != InstallStep.HandedOver }
@@ -293,7 +277,7 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
         missingFolderItems(roms, systems, bios, controller::pickRomsFolder, controller::pickSavesFolder, controller::pickBiosFolder) +
         emulatorItems(versions, steps, updates, ::install) +
         listOfNotNull(biosItem(biosStates?.let { biosMissing(it, biosSystems) }) { controller.navigate(Destination.BiosFiles) }.takeIf { bios != null }) +
-        listOfNotNull(coresItem(missing, coreStep, ::installCores), savesByPlatformItem(saves, ::setSaves))
+        listOfNotNull(coresItem(missing, coreStep, ::installCores))
     PlatformPage(controller, entry, "Emulators", items.takeIf { next != null }.orEmpty())
 }
 

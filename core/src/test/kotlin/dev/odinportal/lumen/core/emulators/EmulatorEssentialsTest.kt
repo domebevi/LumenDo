@@ -198,7 +198,8 @@ class EmulatorEssentialsTest {
 
     private class Folder(val files: MutableMap<String, Pair<String, Long>>) : SavesFolder {
         var full = false
-        override suspend fun list() = files.map { (path, file) -> SaveBundle.SaveFile(path, file.second) }
+        var gone = false
+        override suspend fun list() = if (gone) throw IllegalArgumentException("gone") else files.map { (path, file) -> SaveBundle.SaveFile(path, file.second) }
         override suspend fun read(path: String) = files[path]?.first?.toByteArray()
         override suspend fun write(path: String, bytes: ByteArray): Boolean {
             if (full) return false
@@ -216,10 +217,12 @@ class EmulatorEssentialsTest {
     )
     private val states = Folder(mutableMapOf("Snes9x/Zelda.state.auto" to ("state" to 1L)))
 
+    private var games = listOf("snes/Zelda.sfc", "gb/Tetris.gb", "nes/Tetris.nes", "dreamcast/Sonic.chd")
+
     private fun retroArchSaves(systems: String = "content://com.android.externalstorage.documents/tree/1234-ABCD%3ASYSTEMS") = RetroArchSaves(
         editor, { leftover }, { systems },
         { if (it.toString().endsWith("states")) states else saves },
-        { listOf("snes/Zelda.sfc", "gb/Tetris.gb", "nes/Tetris.nes", "dreamcast/Sonic.chd").map { "1234-ABCD:ROMS/$it" } },
+        { games.map { "1234-ABCD:ROMS/$it" } },
     )
 
     private fun set(from: RetroArchSaves = retroArchSaves()) = runBlocking { from.set("com.retroarch.aarch64") }
@@ -244,10 +247,30 @@ class EmulatorEssentialsTest {
         assertEquals(SavesByPlatform.On, set())
     }
 
+    /** user, 2027-01-02: with no option for it. */
+    @Test
+    fun aGameStartsWithItsSavesByPlatformAndNoneIsWrittenOver() {
+        writeCfg()
+        saves.files["snes/Zelda.srm"] = "mine" to 5L
+        fun start() = runBlocking { EmulatorEssentials(editor, { null }, saves = retroArchSaves()) { pads }.beforeLaunch("com.retroarch.aarch64", "snes") }
+        games = emptyList()
+        assertEquals(EmulatorEdit.DONE, start())
+        assertFalse("whose they are isn't known yet", "gb/Tetris.srm" in saves.files)
+        assertNull(ConfigText.get(disk.getValue(cfg), null, "sort_savefiles_by_content_enable"))
+        games = listOf("snes/Zelda.sfc", "gb/Tetris.gb", "nes/Tetris.nes")
+        start()
+        assertEquals("mine" to "new", saves.files["snes/Zelda.srm"]?.first to saves.files["Snes9x/Zelda.srm"]?.first)
+        assertEquals("gb", saves.files["gb/Tetris.srm"]?.first)
+        assertEquals("true", ConfigText.get(disk.getValue(cfg), null, "sort_savefiles_by_content_enable"))
+    }
+
     @Test
     fun withASaveThatCantBeCopiedNothingIsSet() {
         writeCfg()
         val text = disk.getValue(cfg)
+        saves.gone = true
+        assertEquals(SavesByPlatform.Failed(EmulatorEdit.FAILED), set())
+        saves.gone = false
         states.full = true
         assertEquals(SavesByPlatform.Failed(EmulatorEdit.FAILED), set())
         leftover = LeftoverEnd.OPEN
