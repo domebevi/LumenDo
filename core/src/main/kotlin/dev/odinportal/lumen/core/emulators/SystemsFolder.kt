@@ -42,7 +42,7 @@ internal class EmulatorHome(
         }
 
         /**
-         * Peanuts Native: its saves and the games it builds, in the folders its own settings name. Each has a folder of its
+         * Peanuts Native: its saves and its own build files, in the folders its settings name. Each has a folder of its
          * own (user, 2027-01-02): Peanuts refuses a saves folder with its builds inside.
          */
         const val PEANUTS = "dev.nxnative.android.peanuts"

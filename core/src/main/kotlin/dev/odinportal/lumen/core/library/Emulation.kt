@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import dev.odinportal.lumen.core.emulators.EmulatorHome
 
 /**
  * How Lumen starts a game in an emulator: launch shapes from ES-DE's MIT-licensed `es_find_rules.xml` /
@@ -402,16 +401,13 @@ object Emulation {
 /**
  * Games in the ROMs folder the user picked and any other folders added for ROMs (ES-DE's layout: a folder per system,
  * `nes/`, `snes/`, `psx/`...; files in subfolders of a system folder count too, two levels down; see [scan]). Each plays in the emulator the player chose for it or its
- * system ([choicesProvider]), else the first installed one for its system. LumenDo: the games Peanuts Native built in SYSTEMS
- * count too ([builtGames]).
+ * system ([choicesProvider]), else the first installed one for its system.
  */
 class EmulationSource(
     private val context: android.content.Context,
     private val choicesProvider: suspend () -> EmulatorChoices = { EmulatorChoices() },
     /** Games on a server (RomM, [dev.odinportal.lumen.core.romm.RomMLibrary]), given the ROMs folder's file names by system. */
     private val serverGames: suspend (Map<String, Set<String>>) -> List<DiscoveredGame> = { emptyList() },
-    /** LumenDo: the SYSTEMS folder, or null. */
-    private val systemsProvider: suspend () -> String? = { null },
     /** The ROMs folder, or null: a folder per system, found by its name. */
     private val folderProvider: suspend () -> String?,
 ) : LibrarySource {
@@ -429,19 +425,11 @@ class EmulationSource(
         val choices = choicesProvider()
         val games = scan(tree.rootId) { tree.children(it, LABEL) }.map { (system, doc) ->
             entry(system, doc.id, doc.name, tree.documentUri(doc.id).toString(), choices, isInstalled)
-        }.plus(built(choices, isInstalled)).distinctBy { it.id }
+        }.distinctBy { it.id }
         val local = games.groupBy({ it.launchExtras[Emulation.EXTRA_SYSTEM].orEmpty() }) {
             Emulation.fileNameOf(it.launchExtras[Emulation.EXTRA_DOCUMENT_ID]).orEmpty().lowercase()
         }.mapValues { it.value.toSet() }
         return games + serverGames(local)
-    }
-
-    /** None when SYSTEMS can't be read: the ROMs folder's games don't wait for it. */
-    private suspend fun built(choices: EmulatorChoices, isInstalled: (String) -> Boolean): List<DiscoveredGame> {
-        val systems = systemsProvider()?.let { SafTree(context, Uri.parse(it)) }?.takeIf { it.hasReadGrant() } ?: return emptyList()
-        val switch = Emulation.system("switch") ?: return emptyList()
-        return runCatching { builtGames(systems.rootId) { systems.children(it, "SYSTEMS") } }.getOrDefault(emptyList())
-            .map { doc -> entry(switch, doc.id, doc.name, systems.documentUri(doc.id).toString(), choices, isInstalled) }
     }
 
     companion object {
@@ -458,22 +446,6 @@ class EmulationSource(
         ): List<Pair<EmuSystem, SafTree.Document>> {
             val (switch, others) = scanAll(rootId, children).partition { (system, _) -> system.id == "switch" }
             return others + SwitchExtras.removed(switch) { (_, doc) -> doc.id }
-        }
-
-        /**
-         * LumenDo (user, 2027-01-02): the games in Peanuts Native's `builds` folder in SYSTEMS ([rootId]). Peanuts makes each
-         * one's folder there, named its title ID, with the `.nup` and the folders it plays from, which hold no game.
-         */
-        internal fun builtGames(rootId: String, children: (String) -> List<SafTree.Document>): List<SafTree.Document> {
-            fun folders(id: String, named: (String) -> Boolean) = children(id).filter { it.isDirectory && named(it.name) }
-            val peanuts = EmulatorHome.of(EmulatorHome.PEANUTS) ?: return emptyList()
-            return folders(rootId, peanuts::isNamed)
-                .flatMap { folders(it.id) { name -> name.equals(EmulatorHome.PEANUTS_BUILDS, ignoreCase = true) } }
-                .flatMap { builds ->
-                    val inside = children(builds.id)
-                    inside + inside.filter { it.isDirectory }.flatMap { children(it.id) }
-                }
-                .filter { !it.isDirectory && !it.name.startsWith('.') && it.name.substringAfterLast('.').lowercase() in setOf("nup", "nutshell") }
         }
 
         private fun scanAll(

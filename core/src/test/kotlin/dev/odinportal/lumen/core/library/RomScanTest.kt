@@ -39,25 +39,6 @@ class RomScanTest {
         assertEquals(listOf("switch" to "Mario.nup", "switch" to "Pack.nsz", "switch" to "Zelda.nsp"), scan("primary:Games/Switch", tree))
     }
 
-    /** LumenDo (user, 2027-01-02): SYSTEMS/peanuts/builds holds the games, outside the ROMs folder. */
-    @Test
-    fun whatPeanutsBuiltInSystemsIsFound() {
-        val root = "primary:SYSTEMS"
-        val builds = "$root/peanuts/builds"
-        val game = "$builds/01007EF00011E000"
-        val tree = mapOf(
-            root to listOf(dir("$root/peanuts"), dir("$root/RetroArch")),
-            "$root/peanuts" to listOf(dir("$root/peanuts/saves"), dir(builds)),
-            "$root/peanuts/saves" to listOf(file("$root/peanuts/saves/Old.nup")),
-            "$root/RetroArch" to listOf(dir("$root/RetroArch/builds")),
-            builds to listOf(dir(game), file("$builds/Loose.nup"), file("$builds/Dump.nsp")),
-            game to listOf(file("$game/Zelda.nup"), file("$game/Zelda.png"), dir("$game/pack")),
-            "$game/pack" to listOf(file("$game/pack/part.nup")),
-        )
-        assertEquals(listOf("Loose.nup", "Zelda.nup"), EmulationSource.builtGames(root) { tree[it].orEmpty() }.map { it.name }.sorted())
-        assertEquals(emptyList<SafTree.Document>(), EmulationSource.builtGames(root) { emptyList() })
-    }
-
     @Test
     fun looseFilesOfATypeOnlyOneSystemHasAreFoundBesideTheSystemFolders() {
         val tree = mapOf(
