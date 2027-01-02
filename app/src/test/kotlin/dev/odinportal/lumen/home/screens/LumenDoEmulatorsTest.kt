@@ -155,14 +155,12 @@ class LumenDoEmulatorsTest {
         assertNull(coresItem(null, null) {})
     }
 
+    /** user, 2027-01-02: by platform always, with no row for it. */
     @Test
-    fun retroArchsSavesAreSetOnceFromHere() {
-        assertNull(savesByPlatformItem(SavesByPlatform.Failed(EmulatorEdit.NOT_SET_UP)) {})
-        var asked = false
-        (savesByPlatformItem(SavesByPlatform.Off) { asked = true } as SettingsItem.Action).onActivate!!()
-        assertTrue(asked)
-        assertNull((savesByPlatformItem(SavesByPlatform.On) {} as SettingsItem.Action).onActivate)
-        assertEquals("5 files copied, 1 left where they were" to true, savesByPlatformNotice(SavesByPlatform.Set(5, 1)))
-        assertEquals("Close it, then try again." to false, savesByPlatformNotice(SavesByPlatform.Failed(EmulatorEdit.OPEN)))
+    fun onlyWhatHappenedToRetroArchsSavesIsTold() {
+        assertEquals("5 files copied to a folder per platform, 1 left where they were" to true, savesByPlatformNotice(SavesByPlatform.Set(5, 1)))
+        assertNull("none yet", savesByPlatformNotice(SavesByPlatform.Set(0, 0)))
+        assertNull("open: tried again later", savesByPlatformNotice(SavesByPlatform.Failed(EmulatorEdit.OPEN)))
+        assertEquals(false, savesByPlatformNotice(SavesByPlatform.Failed(EmulatorEdit.FAILED))?.second)
     }
 }

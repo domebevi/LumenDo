@@ -22,6 +22,7 @@ class EmulatorEssentials(
     private val overlays: RetroArchOverlays? = null,
     private val bios: EmulatorBios? = null,
     private val artemis: ArtemisSettings? = null,
+    private val saves: RetroArchSaves? = null,
     private val pads: () -> Pads?,
 ) {
     /** Whether [packageName] has something to be set now. */
@@ -79,6 +80,8 @@ class EmulatorEssentials(
     private suspend fun retroArch(packageName: String, folder: String, system: String?): EmulatorEdit {
         val main = "$folder/retroarch.cfg"
         val cfg = (editor.read(listOf(main)) ?: return EmulatorEdit.FAILED).single()?.let(::utf8)
+        // the game starts all the same when they couldn't be copied: its save is where it was
+        if (cfg != null && !RetroArchSaves.isSet(cfg)) saves?.set(packageName)
         // where a core's options come from until it has a file of its own, which is there once it has run
         val shared = "$folder/retroarch-core-options.cfg"
         val flycast = RetroArchOptions.configFolders(cfg, folder).map { "$it/Flycast/Flycast.opt" }
