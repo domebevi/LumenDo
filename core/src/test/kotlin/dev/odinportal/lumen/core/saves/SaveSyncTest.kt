@@ -78,6 +78,17 @@ class SaveSyncTest {
         assertEquals(setOf("BASCUS-97328/save", "BASCUS-97328/icon"), SaveBundle.unzip(server.bytes!!).keys)
     }
 
+    /** LumenDo: with every platform on, one whose saves can't be found (or with no place connected) says nothing. */
+    @Test
+    fun aPlatformWithNothingToSyncWithStaysQuiet() = runBlocking {
+        val noFolder = SaveSync(File(dir, "a.json"), File(dir, "backups"), { true }, { null }, { server }, clock = { 42L })
+        assertEquals(SaveSyncResult.OFF, noFolder.beforeLaunch(game))
+        noFolder.launched(game, 10_000)
+        assertEquals(SaveSyncResult.OFF, noFolder.ended(game, 20_000))
+        val noServer = SaveSync(File(dir, "b.json"), File(dir, "backups"), { true }, { folder }, { null }, clock = { 42L })
+        assertEquals(SaveSyncResult.OFF, noServer.beforeLaunch(game))
+    }
+
     @Test
     fun newerSavesFromTheServerComeBeforeTheGameAndWhatTheyReplaceIsBackedUp() = runBlocking {
         sync.launched(game, 10_000)

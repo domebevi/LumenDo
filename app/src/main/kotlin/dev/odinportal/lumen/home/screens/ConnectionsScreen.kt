@@ -21,6 +21,7 @@ import dev.odinportal.lumen.home.shell.connectDrive
 import dev.odinportal.lumen.home.shell.disconnectDrive
 import dev.odinportal.lumen.home.shell.reloadSteamGames
 import dev.odinportal.lumen.home.shell.setArtServer
+import dev.odinportal.lumen.home.shell.setSaveSyncAll
 import dev.odinportal.lumen.home.shell.setSavesPlace
 import dev.odinportal.lumen.home.shell.setSteamGridDbKey
 import dev.odinportal.lumen.home.shell.signOutOfRetroAchievements
@@ -43,6 +44,7 @@ object ConnectionKeys {
 
     /** LumenDo: Settings > Connections > Sync saves with (user, 2026-12-29: his approved design). */
     const val SAVES_PLACE = "connections:saves_place"
+    const val SAVES_ALL = "connections:saves_all"
 }
 
 /** What the panel shows, read once by Settings and by the panel itself. */
@@ -285,10 +287,23 @@ internal fun savesPlaceRows(places: List<String>, place: String, set: (String) -
         SettingsItem.Choice(
             key = ConnectionKeys.SAVES_PLACE,
             label = "Sync saves with",
-            about = "Turn it on for each platform in Games.",
             options = options.map { if (it == SaveServer.NOWHERE) "Off" else SaveServer.nameOf(it) },
             selected = options.indexOf(place).coerceAtLeast(0),
             onSelect = { i -> set(options[i]) },
+        ),
+    )
+}
+
+/** Settings > Connections > Sync every platform; only while the saves are kept in one of the connected [places]. */
+internal fun savesAllRows(places: List<String>, place: String, all: Boolean, set: (Boolean) -> Unit): List<SettingsItem> {
+    if (place !in places) return emptyList()
+    return listOf(
+        SettingsItem.Toggle(
+            key = ConnectionKeys.SAVES_ALL,
+            label = "Sync every platform",
+            about = if (all) "Turn one off on its page in Games." else "Or turn it on for each platform in Games.",
+            checked = all,
+            onToggle = set,
         ),
     )
 }
@@ -298,7 +313,9 @@ internal fun savesPlaceItems(controller: ShellController): List<SettingsItem> {
     val romm by controller.deps.romm.state.collectAsStateWithLifecycle()
     val drive by controller.deps.drive.state.collectAsStateWithLifecycle()
     val place by controller.deps.saveSync.place.collectAsStateWithLifecycle()
-    return savesPlaceRows(savesPlaces(romM = romm.address != null, drive = drive.connected), place, controller::setSavesPlace)
+    val all by controller.deps.saveSync.all.collectAsStateWithLifecycle()
+    val places = savesPlaces(romM = romm.address != null, drive = drive.connected)
+    return savesPlaceRows(places, place, controller::setSavesPlace) + savesAllRows(places, place, all, controller::setSaveSyncAll)
 }
 
 /** Settings > Connections: a row per connection with its status, A opens the panel on it. */

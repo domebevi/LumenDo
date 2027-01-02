@@ -3,9 +3,10 @@ package dev.odinportal.lumen.home.shell
 import dev.odinportal.lumen.core.library.GameCopies
 import dev.odinportal.lumen.core.library.GameEntry
 import dev.odinportal.lumen.home.sound.UiSound
+import dev.odinportal.lumen.home.ui.LumenIcon
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.first
 
 /**
  * Puts [gameId] in platform [platformId] (null: in none), out of any other; the one it left goes when no game is left
@@ -71,6 +72,7 @@ fun ShellController.setSavesPlace(place: String) {
 /** LumenDo: Google's sign-in for the player's Drive; the saves go there from now on when no RomM server has them. */
 fun ShellController.connectDrive() {
     sounds.play(UiSound.CONFIRM)
+    val before = deps.drive.state.value.connected
     deps.scope.launch {
         val problem = deps.drive.connect()
         if (problem != null) {
@@ -79,7 +81,53 @@ fun ShellController.connectDrive() {
         }
         if (deps.romm.state.value.address == null) deps.saveSync.setPlace(dev.odinportal.lumen.core.saves.SaveServer.DRIVE)
         showNotice("Google Drive connected", "", NoticeKind.DONE)
+        if (!before) askToSyncAll(dev.odinportal.lumen.core.saves.SaveServer.DRIVE)
     }
+}
+
+/**
+ * LumenDo (user, 2027-01-02): just connected to [place], whether every platform's saves sync with it. When they sync with
+ * the other one now, the question says that it changes; "Not now" leaves everything as it is.
+ */
+fun ShellController.askToSyncAll(place: String) {
+    val name = dev.odinportal.lumen.core.saves.SaveServer.nameOf(place)
+    val now = deps.saveSync.place.value
+    val other = when (now) {
+        dev.odinportal.lumen.core.saves.SaveServer.ROMM -> deps.romm.state.value.address != null
+        dev.odinportal.lumen.core.saves.SaveServer.DRIVE -> deps.drive.state.value.connected
+        else -> false
+    } && now != place && deps.saveSync.systems.value.isNotEmpty()
+    // already on for every platform and back with the place it had: there is nothing to ask
+    if (deps.saveSync.all.value && !other && now != dev.odinportal.lumen.core.saves.SaveServer.NOWHERE) return
+    openDialog(
+        ShellDialog(
+            icon = LumenIcon.REFRESH,
+            title = "Sync your saves with $name?",
+            body = if (other) {
+                "On every platform, instead of ${dev.odinportal.lumen.core.saves.SaveServer.nameOf(now)}. The saves there stay."
+            } else {
+                "On every platform. You can turn one off on its page in Games."
+            },
+            yesLabel = "Sync all",
+            noLabel = "Not now",
+            warning = false,
+            widthSu = ShellDialog.WIDTH,
+            unasked = true,
+            onYes = {
+                sounds.play(UiSound.CONFIRM)
+                deps.scope.launch {
+                    deps.saveSync.setPlace(place)
+                    deps.saveSync.setAll(true)
+                }
+            },
+            onNo = { sounds.play(UiSound.BACK) },
+        ),
+    )
+}
+
+/** LumenDo: Settings > Connections > Sync every platform. */
+fun ShellController.setSaveSyncAll(on: Boolean) {
+    deps.scope.launch { deps.saveSync.setAll(on) }
 }
 
 /** LumenDo: LumenDo's leave to use Drive given back; the saves there stay. */

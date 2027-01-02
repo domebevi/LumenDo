@@ -323,7 +323,7 @@ private fun EmulatedPlatformScreen(controller: ShellController, entry: BackStack
         *platformSaveSyncItems(
             place = savesPlace,
             on = system in syncing,
-            ready = savesPlace in savesPlaces(romM = romM.address != null, drive = drive.connected) && (system in syncing || saves != null),
+            ready = savesPlace in savesPlaces(romM = romM.address != null, drive = drive.connected) && saves != null,
             toggle = { controller.setSaveSync(system, it) },
             send = { controller.sendPlatformSaves(system) },
             get = { controller.getPlatformSaves(system) },

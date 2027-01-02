@@ -743,6 +743,9 @@ class FakeShell(
     backupFiles: dev.odinportal.lumen.home.shell.BackupFiles = dev.odinportal.lumen.home.shell.NoBackupFiles,
     gameBackup: dev.odinportal.lumen.core.backup.GameBackup? = null,
     playHistory: dev.odinportal.lumen.core.session.PlayHistoryStore = dev.odinportal.lumen.core.session.NoPlayHistory,
+    drive: dev.odinportal.lumen.home.drive.DrivePort = dev.odinportal.lumen.home.drive.NoDrive,
+    romm: dev.odinportal.lumen.home.shell.RomMPort = dev.odinportal.lumen.home.shell.NoRomM,
+    saveSync: dev.odinportal.lumen.home.shell.SaveSyncPort = dev.odinportal.lumen.home.shell.NoSaveSync,
 ) {
     val systemActions = FakeSystemActions()
     val library = FakeLibraryRepository(games)
@@ -802,6 +805,9 @@ class FakeShell(
         backupFiles = backupFiles,
         gameBackup = gameBackup,
         playHistory = playHistory,
+        drive = drive,
+        romm = romm,
+        saveSync = saveSync,
     )
 }
 

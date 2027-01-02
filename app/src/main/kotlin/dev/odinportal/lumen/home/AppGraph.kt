@@ -452,6 +452,8 @@ class AppGraph(private val app: Application) {
             sessionTracker = sessions,
             saveSync = object : dev.odinportal.lumen.home.shell.SaveSyncPort {
                 override val systems = uiSettingsRepository.appPreferences.map { it.saveSyncSystems }.stateIn(mainScope, SharingStarted.Eagerly, emptySet())
+                override val all = uiSettingsRepository.appPreferences.map { it.saveSyncAll }.stateIn(mainScope, SharingStarted.Eagerly, false)
+                override suspend fun setAll(on: Boolean) = uiSettingsRepository.setSaveSyncAll(on)
                 override suspend fun setOn(system: String, on: Boolean) = uiSettingsRepository.setSaveSync(system, on)
                 override val place = uiSettingsRepository.appPreferences.map { it.savesPlace }
                     .stateIn(mainScope, SharingStarted.Eagerly, dev.odinportal.lumen.core.saves.SaveServer.ROMM)

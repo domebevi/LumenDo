@@ -37,8 +37,10 @@ data class AppPreferences(
     val biosTreeUri: String? = null,
     /** LumenDo: the SYSTEMS folder (a folder per emulator), or null; the name it is stored under is from when it was Saves. */
     val savesTreeUri: String? = null,
-    /** LumenDo: the platforms whose saves sync with the RomM server (off until turned on). */
+    /** LumenDo: the platforms whose saves sync (off until turned on); with [saveSyncAll], every one not turned off. */
     val saveSyncSystems: Set<String> = emptySet(),
+    /** LumenDo: the saves of every platform sync, those added later too (user, 2027-01-02). */
+    val saveSyncAll: Boolean = false,
     /** LumenDo: where saves are kept ([dev.odinportal.lumen.core.saves.SaveServer]'s places; user, 2026-12-29). */
     val savesPlace: String = dev.odinportal.lumen.core.saves.SaveServer.ROMM,
     /** LumenDo: the Google account whose Drive is connected (empty when Google doesn't say); null with none. */
@@ -129,8 +131,21 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
     /** LumenDo: whether [system]'s saves sync. */
     suspend fun setSaveSync(system: String, on: Boolean) {
         store.edit { prefs ->
-            val now = prefs[Keys.SAVE_SYNC_SYSTEMS].orEmpty()
-            prefs[Keys.SAVE_SYNC_SYSTEMS] = if (on) now + system else now - system
+            if (prefs[Keys.SAVE_SYNC_ALL] == true) {
+                val off = prefs[Keys.SAVE_SYNC_OFF].orEmpty()
+                prefs[Keys.SAVE_SYNC_OFF] = if (on) off - system else off + system
+            } else {
+                val now = prefs[Keys.SAVE_SYNC_SYSTEMS].orEmpty()
+                prefs[Keys.SAVE_SYNC_SYSTEMS] = if (on) now + system else now - system
+            }
+        }
+    }
+
+    /** LumenDo: every platform's saves sync from now on; turned off, the ones chosen one by one before do. */
+    suspend fun setSaveSyncAll(on: Boolean) {
+        store.edit { prefs ->
+            prefs[Keys.SAVE_SYNC_ALL] = on
+            prefs.remove(Keys.SAVE_SYNC_OFF)
         }
     }
 
@@ -242,7 +257,12 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         heldGrantsAdopted = this[Keys.HELD_GRANTS_ADOPTED] ?: false,
         biosTreeUri = this[Keys.BIOS_TREE_URI],
         savesTreeUri = this[Keys.SAVES_TREE_URI],
-        saveSyncSystems = this[Keys.SAVE_SYNC_SYSTEMS].orEmpty(),
+        saveSyncSystems = if (this[Keys.SAVE_SYNC_ALL] == true) {
+            dev.odinportal.lumen.core.library.Emulation.systems.map { it.id }.toSet() - this[Keys.SAVE_SYNC_OFF].orEmpty()
+        } else {
+            this[Keys.SAVE_SYNC_SYSTEMS].orEmpty()
+        },
+        saveSyncAll = this[Keys.SAVE_SYNC_ALL] ?: false,
         savesPlace = this[Keys.SAVES_PLACE] ?: dev.odinportal.lumen.core.saves.SaveServer.ROMM,
         driveAccount = this[Keys.DRIVE_ACCOUNT],
     )
@@ -327,6 +347,8 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         val SAVES_PLACE = stringPreferencesKey("saves_place")
         val DRIVE_ACCOUNT = stringPreferencesKey("drive_account")
         val SAVE_SYNC_SYSTEMS = stringSetPreferencesKey("save_sync_systems")
+        val SAVE_SYNC_ALL = booleanPreferencesKey("save_sync_all")
+        val SAVE_SYNC_OFF = stringSetPreferencesKey("save_sync_off")
         val LIBRARY_TREE_URI = stringPreferencesKey("library_tree_uri")
         val HELD_GRANTS_ADOPTED = booleanPreferencesKey("held_grants_adopted")
         val TEXT_SIZE = stringPreferencesKey("text_size")

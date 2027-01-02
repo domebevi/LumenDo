@@ -27,6 +27,7 @@ import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Hint
 import dev.odinportal.lumen.home.shell.HintSet
 import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.shell.askToSyncAll
 import dev.odinportal.lumen.home.shell.rememberScreenFocus
 import dev.odinportal.lumen.home.sound.UiSound
 import dev.odinportal.lumen.home.theme.Lumen
@@ -83,6 +84,7 @@ fun RomMLoginScreen(controller: ShellController, entry: BackStackEntry) {
             return
         }
         busy = true
+        val before = connected
         fields.forEach { it.hideKeyboard() }
         controller.deps.scope.launch {
             val failure = controller.deps.romm.connect(address.trim(), user.trim(), secret)
@@ -90,6 +92,7 @@ fun RomMLoginScreen(controller: ShellController, entry: BackStackEntry) {
             if (failure == null) {
                 controller.sounds.play(UiSound.SUCCESS)
                 if (controller.navigator.current == entry) controller.navigator.back()
+                if (!before) controller.askToSyncAll(dev.odinportal.lumen.core.saves.SaveServer.ROMM)
             } else {
                 error = failure
                 controller.sounds.play(UiSound.ALERT)

@@ -789,6 +789,10 @@ interface SaveSyncPort {
     suspend fun setPlace(place: String) {}
     suspend fun setOn(system: String, on: Boolean) {}
 
+    /** Whether every platform's saves sync, those added later too, save for the ones turned off. */
+    val all: StateFlow<Boolean> get() = kotlinx.coroutines.flow.MutableStateFlow(false)
+    suspend fun setAll(on: Boolean) {}
+
     /** Whether [game]'s saves are looked at before it starts. */
     suspend fun syncs(game: dev.odinportal.lumen.core.library.GameEntry): Boolean = false
     suspend fun beforeLaunch(game: dev.odinportal.lumen.core.library.GameEntry): dev.odinportal.lumen.core.saves.SaveSyncResult =

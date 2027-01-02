@@ -34,6 +34,24 @@ class DataStoreUiSettingsRepositoryTest {
         assertEquals(dev.odinportal.lumen.core.library.EmulatorChoices(), repository.currentEmulatorChoices())
     }
 
+    /** LumenDo: all at once covers platforms added later, one turned off stays off, and the ones chosen before come back. */
+    @Test
+    fun everyPlatformsSavesSyncExceptTheOnesTurnedOff() = runBlocking {
+        repository.setSaveSyncAll(false)
+        repository.setSaveSync("gba", true)
+        assertEquals(setOf("gba"), repository.currentAppPreferences().saveSyncSystems)
+        repository.setSaveSyncAll(true)
+        repository.setSaveSync("ps2", false)
+        val all = repository.currentAppPreferences()
+        assertEquals(true, all.saveSyncAll)
+        assertEquals(dev.odinportal.lumen.core.library.Emulation.systems.map { it.id }.toSet() - "ps2", all.saveSyncSystems)
+        repository.setSaveSync("ps2", true)
+        assertEquals(true, "ps2" in repository.currentAppPreferences().saveSyncSystems)
+        repository.setSaveSyncAll(false)
+        assertEquals(setOf("gba"), repository.currentAppPreferences().saveSyncSystems)
+        repository.setSaveSync("gba", false)
+    }
+
     @Test
     fun newSettingsStartAsLumenShipsAndComeBackAsWritten() = runBlocking {
         repository.update { UiSettings() }

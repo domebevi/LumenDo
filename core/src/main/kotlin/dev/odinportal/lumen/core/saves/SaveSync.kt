@@ -114,7 +114,7 @@ class SaveSync(
         if (!enabled(system)) return@guarded SaveSyncResult.OFF
         val record = lock.withLock { load()[game.id] } ?: return@guarded SaveSyncResult.NOTHING
         val launchedAt = record.launchedAt ?: return@guarded SaveSyncResult.NOTHING
-        val folder = folderFor(system) ?: return@guarded SaveSyncResult.FAILED
+        val folder = folderFor(system) ?: return@guarded withoutFolder(game)
         val files = folder.list()
         val changed = SaveBundle.changedDuring(files, launchedAt, at)
         // one that isn't there now stays known: with the folder gone or moved, the server's saves are still this game's
@@ -126,11 +126,14 @@ class SaveSync(
         send(game, folder, paths, force = false)
     }
 
+    /** A platform whose saves can't be found doesn't sync; only a game that did before has something to miss. */
+    private suspend fun withoutFolder(game: GameEntry) = if (record(game.id)?.paths.isNullOrEmpty()) SaveSyncResult.OFF else SaveSyncResult.FAILED
+
     /** Before [game] starts: the server's saves when newer, else this device's when they weren't sent yet. */
     suspend fun beforeLaunch(game: GameEntry): SaveSyncResult = guarded {
         val system = systemOf(game) ?: return@guarded SaveSyncResult.OFF
         if (!enabled(system)) return@guarded SaveSyncResult.OFF
-        val folder = folderFor(system) ?: return@guarded SaveSyncResult.FAILED
+        val folder = folderFor(system) ?: return@guarded withoutFolder(game)
         get(game, folder, force = false)
     }
 
@@ -213,7 +216,7 @@ class SaveSync(
         val files = readAll(folder, paths)
         if (files.isEmpty()) return SaveSyncResult.NOTHING
         val hash = SaveBundle.hash(files)
-        val remote = server() ?: return SaveSyncResult.FAILED
+        val remote = server() ?: return SaveSyncResult.OFF
         val step = lock.withLock { load()[game.id] }?.steps?.get(remote.place)
         if (!force && step?.hash == hash) return SaveSyncResult.NOTHING
         val key = remote.keyOf(game) ?: return SaveSyncResult.NOTHING
@@ -230,7 +233,7 @@ class SaveSync(
     }
 
     private suspend fun get(game: GameEntry, folder: SavesFolder, force: Boolean): SaveSyncResult {
-        val remote = server() ?: return SaveSyncResult.FAILED
+        val remote = server() ?: return SaveSyncResult.OFF
         val key = remote.keyOf(game) ?: return SaveSyncResult.NOTHING
         val record = lock.withLock { load()[game.id] } ?: Record()
         val step = record.steps[remote.place]
