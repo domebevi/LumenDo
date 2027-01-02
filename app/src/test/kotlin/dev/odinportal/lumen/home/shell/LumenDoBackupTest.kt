@@ -160,7 +160,12 @@ class LumenDoBackupTest {
 
     /** User, 2027-01-02: "Opening the backup" came up in red, as if it had failed. */
     @Test
-    fun openingABackupIsNewsAndOnlyARefusalIsAProblem() = runTest {
+    fun openingABackupIsNewsAndOnlyARefusalIsAProblem() = runBlocking<Unit> {
+        // a clock of its own: runTest's runs ahead while the file is read, and the notices would be gone before a look
+        with(TestScope()) { openingABackup() }
+    }
+
+    private suspend fun TestScope.openingABackup() {
         val (_, old) = console(Games())
         old.backUp(setOf(BackupPart.SETTINGS))
         val (_, new) = console(Games())
