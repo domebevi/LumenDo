@@ -50,7 +50,7 @@ internal fun emulatorFolderItems(
         SettingsItem.Action(
             key = "emulator_folders:$name",
             label = Emulation.emulatorName(name),
-            about = PEANUTS_ABOUT.takeIf { name == PEANUTS && plan is EmulatorPlan.ChooseInApp } ?: emulatorPlanAbout(plan, retroArch = name.startsWith("com.retroarch")) ?: biosAbout,
+            about = (plan as? EmulatorPlan.ChooseInApp)?.takeIf { name == PEANUTS }?.let { "A opens it. " + peanutsFolders(it.name) } ?: emulatorPlanAbout(plan, retroArch = name.startsWith("com.retroarch")) ?: biosAbout,
             onActivate = { activate(name, plan) },
             trailingText = when {
                 plan == EmulatorPlan.Stays -> "Its own folder"
@@ -64,8 +64,9 @@ internal fun emulatorFolderItems(
     }
 }
 
-/** Peanuts Native names the folder by itself once it is chosen; it copies the saves it has there and keeps the old ones. */
-private const val PEANUTS_ABOUT = "A opens it: in Settings > Library > Add folder > Saves, choose SYSTEMS/peanuts."
+/** Where Peanuts Native's folders are chosen, [saves] in SYSTEMS and the builds beside it; it copies the saves it has there and keeps the old ones. */
+internal fun peanutsFolders(saves: String): String =
+    "In Settings > Library, set the Saves folder to SYSTEMS/$saves, then the Builds folder to SYSTEMS/${saves.substringBeforeLast('/')}/builds."
 
 /** What an emulator's row says it needs; null when everything is in its place. */
 internal fun emulatorPlanAbout(plan: EmulatorPlan, retroArch: Boolean): String? = when (plan) {

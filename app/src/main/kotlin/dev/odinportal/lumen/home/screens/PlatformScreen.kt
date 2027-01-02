@@ -185,6 +185,10 @@ internal fun platformRows(
 /** The emulator that plays a platform: the [chosen] one among [packages], else the first installed. */
 internal fun platformEmulator(packages: List<String>, chosen: String?): String? = Emulation.choiceAmong(chosen, packages) ?: packages.firstOrNull()
 
+/** The emulator whose settings a platform's page has: on Automatic the one after Peanuts Native, which keeps its own in itself. */
+internal fun settingsEmulator(packages: List<String>, chosen: String?): String? =
+    platformEmulator(packages.minus(PEANUTS).ifEmpty { packages }.takeIf { Emulation.choiceAmong(chosen, packages) == null } ?: packages, chosen)
+
 /** The name of the emulator that plays a platform: the [chosen] one among [packages], else the first installed. */
 internal fun platformEmulatorName(packages: List<String>, chosen: String?): String? =
     platformEmulator(packages, chosen)?.let { Emulation.emulatorLabel(it, packages) }
@@ -251,7 +255,10 @@ internal fun emulatorRow(system: String, packages: List<String>, chosen: String?
     return SettingsItem.Action(
         key = PlatformKeys.EMULATOR,
         label = "Emulator",
-        about = (chosen?.let { Emulation.choiceAmong(it, packages) } ?: packages.first()).let(::emulatorCare) + " A goes to the next one.",
+        about = when {
+            index == 0 && packages.first() == PEANUTS && packages.size > 1 -> "Peanuts Native for the games it built, ${Emulation.emulatorName(packages[1])} for the others."
+            else -> emulatorCare(packages[maxOf(index - 1, 0)])
+        } + " A goes to the next one.",
         onActivate = { select(packages.getOrNull(index % options.size)) },
         trailingText = options[index],
         chevron = false,
@@ -289,9 +296,10 @@ private fun EmulatedPlatformScreen(controller: ShellController, entry: BackStack
     val savesRoot by deps.libraryActions.savesFolder.collectAsStateWithLifecycle()
     val packages = deps.libraryActions.installedEmulators(system)
     val emulator = platformEmulator(packages, choices.systems[system])
-    val emulatorSettings by produceState<EmulatorSettingsState?>(null, emulator) {
+    val withSettings = settingsEmulator(packages, choices.systems[system])
+    val emulatorSettings by produceState<EmulatorSettingsState?>(null, withSettings) {
         value = null
-        value = emulator?.let { deps.emulatorSettings?.read(it, system) }
+        value = withSettings?.let { deps.emulatorSettings?.read(it, system) }
     }
     val emulatorSaves by produceState<String?>(null, emulator) {
         value = null
@@ -312,6 +320,7 @@ private fun EmulatedPlatformScreen(controller: ShellController, entry: BackStack
         SettingsItem.Action(
             key = PlatformKeys.EMULATOR_SETTINGS,
             label = "Emulator settings",
+            trailingText = withSettings?.takeIf { it != emulator }?.let { Emulation.emulatorLabel(it, packages) },
             onActivate = { controller.navigate(Destination.EmulatorSettings(system)) },
         ).takeIf { emulatorSettings?.hasDisplay == true },
         platformSavesItem(

@@ -59,7 +59,7 @@ internal fun setupItem(next: SetupNext, busy: Boolean, skipped: Boolean = false,
         is SetupNext.Allow -> "A opens Android's page: let it use your files there, or in Permissions, or it can't reach SYSTEMS." to "Allow ${next.app.name}"
         is SetupNext.GiveBios -> "Copies them from BIOS/switch. The firmware can take a few minutes." to "Eden's ${if (BiosGift.FIRMWARE in next.gifts) "firmware" else "keys"}"
         is SetupNext.Cores -> "The RetroArch cores your games use." to "Install ${next.cores.size} ${if (next.cores.size == 1) "core" else "cores"}"
-        is SetupNext.ChooseIn -> ("Choose SYSTEMS/${next.folder} as its folder" + (if (next.app.packageName == "com.armsx2") ", and your BIOS file in BIOS/ps2" else "") + ", then come back here.") to "Open ${next.app.name}"
+        is SetupNext.ChooseIn -> (if (next.app.packageName == PEANUTS) peanutsFolders(next.folder) + " Then come back here." else "Choose SYSTEMS/${next.folder} as its folder" + (if (next.app.packageName == "com.armsx2") ", and your BIOS file in BIOS/ps2" else "") + ", then come back here.") to "Open ${next.app.name}"
         is SetupNext.MoveFiles -> "Move ${next.app.name}'s files to SYSTEMS/${next.folder} first." to "Folders"
         SetupNext.Ready -> if (skipped) "The ones you skipped come back when you open this page again." to "Some skipped" else "They use your folders." to "Ready"
     }
@@ -163,7 +163,7 @@ fun EmulatorsScreen(controller: ShellController, entry: BackStackEntry) {
     val games by deps.library.games.collectAsStateWithLifecycle()
     val missing by produceState<List<String>?>(null, visits, retroArch, root, games) { value = retroArch?.let { deps.retroArchCores?.missing(it) } }
     val next by produceState<SetupNext?>(null, visits, versions, failed, skipped, root, systems, bios, missing) {
-        val apps = EmulatorCatalog.apps.filter { it.packageName !in skipped && versions[it.packageName] != null && deps.emulatorEssentials?.supports(it.packageName) == true }
+        val apps = EmulatorCatalog.apps.filter { it.packageName !in skipped && versions[it.packageName] != null && (it.packageName == PEANUTS || deps.emulatorEssentials?.supports(it.packageName) == true) }
         val plans = if (root) deps.systemsFolder?.let { folders -> apps.associateWith { folders.plan(it.packageName) } } else null
         val left = EmulatorSetup.missing({ versions[it] != null }, { it in failed || installs.isPassed(it) })
         val eden = deps.emulatorBios?.takeIf { root && bios != null && versions[EmulatorSetup.EDEN] != null && EmulatorSetup.EDEN !in skipped }

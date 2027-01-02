@@ -262,16 +262,20 @@ class SystemsFolderTest {
         val prefs = "/data/user/0/$peanuts/shared_prefs/peanuts.xml"
         emulator = "dev.eden.eden_emulator"
         disk["$card/SYSTEMS/RetroArch/retroarch.cfg"] = ""
-        assertEquals(EmulatorPlan.MakeFolder("peanuts"), plan(peanuts))
+        assertEquals(EmulatorPlan.MakeFolder("peanuts/saves"), plan(peanuts))
         assertTrue(runBlocking { folder.makeFolders(peanuts) })
-        assertEquals(EmulatorPlan.ChooseInApp("peanuts"), plan(peanuts))
+        assertTrue("$card/SYSTEMS/peanuts/builds" in made)
+        assertEquals(EmulatorPlan.ChooseInApp("peanuts/saves"), plan(peanuts))
         disk[prefs] = "<map><boolean name=\"x\" value=\"true\" /></map>"
         assertNull("a folder it doesn't use", saves("switch"))
         disk[prefs] = "<map>\n    <string name=\"save_dir\">$card/SYSTEMS/peanuts</string>\n</map>"
-        assertEquals("$card/SYSTEMS/peanuts", saves("switch"))
+        assertEquals("saves chosen there before still sync", "$card/SYSTEMS/peanuts", saves("switch"))
+        assertEquals("Peanuts refuses builds inside it", EmulatorPlan.ChooseInApp("peanuts/saves"), plan(peanuts))
+        disk[prefs] = "<map>\n    <string name=\"save_dir\">$card/SYSTEMS/peanuts/saves</string>\n</map>"
+        assertEquals("$card/SYSTEMS/peanuts/saves", saves("switch"))
         assertEquals(EmulatorPlan.InPlace, plan(peanuts))
         disk[prefs] = "<map>\n    <string name=\"save_dir\">$card/Other</string>\n</map>"
         assertNull(saves("switch"))
-        assertEquals(EmulatorPlan.ChooseInApp("peanuts"), plan(peanuts))
+        assertEquals(EmulatorPlan.ChooseInApp("peanuts/saves"), plan(peanuts))
     }
 }

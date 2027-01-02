@@ -107,7 +107,7 @@ fun EmulatorSettingsScreen(controller: ShellController, entry: BackStackEntry, s
     val settings = deps.emulatorSettings ?: return
     val choices by deps.libraryActions.emulatorChoices.collectAsStateWithLifecycle()
     val packages = deps.libraryActions.installedEmulators(system)
-    val emulator = platformEmulator(packages, choices.systems[system]) ?: return
+    val emulator = settingsEmulator(packages, choices.systems[system]) ?: return
     val name = Emulation.emulatorLabel(emulator, packages)
     var shown by remember(emulator) { mutableStateOf<EmulatorSettingsState?>(null) }
     var pending by remember(emulator) { mutableIntStateOf(0) }

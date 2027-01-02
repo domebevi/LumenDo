@@ -37,12 +37,17 @@ internal class EmulatorHome(
             "com.armsx2", "com.armsx2.nightly" -> EmulatorHome(listOf("armsx2"), "PCSX2-Android.ini")
             "me.magnum.melonds" -> EmulatorHome(listOf("melonDS"), saves = "")
             "org.azahar_emu.azahar" -> EmulatorHome(listOf("Azahar"), saves = "sdmc/Nintendo 3DS")
-            PEANUTS -> EmulatorHome(listOf("peanuts", "Peanuts Native"), saves = "")
+            PEANUTS -> EmulatorHome(listOf("peanuts", "Peanuts Native"), saves = PEANUTS_SAVES)
             else -> null
         }
 
-        /** Peanuts Native: only its saves go to SYSTEMS, in the folder its own settings name. */
+        /**
+         * Peanuts Native: its saves and the games it builds, in the folders its own settings name. Each has a folder of its
+         * own (user, 2027-01-02): Peanuts refuses a saves folder with its builds inside.
+         */
         const val PEANUTS = "dev.nxnative.android.peanuts"
+        const val PEANUTS_SAVES = "saves"
+        const val PEANUTS_BUILDS = "builds"
     }
 }
 
@@ -119,7 +124,8 @@ class SystemsFolder(
     suspend fun savesOf(system: String): String? {
         if (system == "switch") {
             // Peanuts Native's whatever plays the platform: Eden's don't sync (user, 2027-01-01)
-            val saves = peanutsSaves() ?: return homeOf(EmulatorHome.PEANUTS)?.location
+            // without its settings, the folder it should have; the whole of its own is where the saves went at first
+            val saves = peanutsSaves() ?: return homeOf(EmulatorHome.PEANUTS)?.let { inside(it, EmulatorHome.PEANUTS_SAVES) ?: it.location }
             return saves.path?.let { inGranted(it) }
         }
         val choice = emulatorOf(system) ?: return null
@@ -146,7 +152,8 @@ class SystemsFolder(
         val name = home.suggested
         val profile = EmulatorProfile.of(packageName)
         if (profile == RetroArchProfile) return retroArchPlan(packageName, name)
-        if (profile != null || packageName == EmulatorHome.PEANUTS) {
+        if (packageName == EmulatorHome.PEANUTS) return peanutsPlan(name)
+        if (profile != null) {
             val now = folders(packageName)
             if (now != null && now.there && isIn(systems(), now.data)) return EmulatorPlan.InPlace
             if (repointed(packageName) != null) return EmulatorPlan.Set()
@@ -157,6 +164,17 @@ class SystemsFolder(
         return EmulatorPlan.ChooseInApp(folder.name)
     }
 
+    /** Peanuts Native is given its folders in its own settings, which copies the saves it has to the new one. */
+    private suspend fun peanutsPlan(name: String): EmulatorPlan {
+        val home = homeOf(EmulatorHome.PEANUTS)
+        val now = folders(EmulatorHome.PEANUTS)
+        // the whole of its folder leaves no room for the builds
+        val isWhole = now != null && home != null && now.data.equals(EmulatorSettings.pathOf(home.location), ignoreCase = true)
+        if (now != null && now.there && !isWhole && isIn(systems(), now.data)) return EmulatorPlan.InPlace
+        val folder = "${home?.name ?: name}/${EmulatorHome.PEANUTS_SAVES}"
+        return if (home != null && inside(home, EmulatorHome.PEANUTS_SAVES) != null) EmulatorPlan.ChooseInApp(folder) else EmulatorPlan.MakeFolder(folder)
+    }
+
     /** Makes [packageName]'s folder in SYSTEMS, as it lays it out itself; one that is there stays as it is. False when it can't. */
     suspend fun makeFolders(packageName: String): Boolean {
         val home = EmulatorHome.of(packageName) ?: return false
@@ -165,8 +183,12 @@ class SystemsFolder(
         val folder = homeOf(packageName)?.location ?: there.firstOrNull { it.isDirectory && home.isNamed(it.name) }?.location
             ?: make(systems, home.names.first()) ?: return false
         if (home.inner != null && !folder.trimEnd('/').endsWith(home.inner) && list(folder).isNullOrEmpty()) return make(folder, home.inner) != null
-        if (EmulatorProfile.of(packageName) != RetroArchProfile) return true
-        return RETROARCH_FOLDERS.all { inside(folder, it) != null || make(folder, it) != null }
+        val parts = when {
+            packageName == EmulatorHome.PEANUTS -> listOf(EmulatorHome.PEANUTS_SAVES, EmulatorHome.PEANUTS_BUILDS)
+            EmulatorProfile.of(packageName) == RetroArchProfile -> RETROARCH_FOLDERS
+            else -> emptyList()
+        }
+        return parts.all { inside(folder, it) != null || make(folder, it) != null }
     }
 
     /** Writes the folders [plan] found in [packageName]'s settings; the emulator has to be closed. */

@@ -154,9 +154,9 @@ class LumenDoEmulatorSetupTest {
     @Test
     fun theOnesInstalledForGamesAreTheRecommendedOnes() {
         val games = EmulatorCatalog.apps.filter { it.packageName in Emulation.emulatorPackages }
-        assertEquals(5, games.size)
+        assertEquals(6, games.size)
         for (app in games) assertTrue(app.name, Emulation.isRecommended(app.packageName))
-        assertEquals("LumenDo only starts it.", emulatorCare("dev.nxnative.android.peanuts"))
+        assertEquals("LumenDo only starts it.", emulatorCare("com.github.stenzek.duckstation"))
         assertEquals("Recommended, set up by LumenDo.", emulatorCare("com.retroarch.aarch64/mgba"))
     }
 }

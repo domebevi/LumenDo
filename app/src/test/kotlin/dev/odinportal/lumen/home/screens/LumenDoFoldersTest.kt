@@ -188,8 +188,17 @@ class LumenDoAutoBackupTest {
     fun ofTheSwitchOnlyPeanutsNativesSavesSync() {
         // user, 2027-01-01: "Solo Peanuts Native"
         assertEquals(listOf(PEANUTS), foldersEmulators { if (it == "switch") listOf("dev.eden.eden_emulator", PEANUTS) else emptyList() })
-        val rows = emulatorFolderItems(listOf(PEANUTS), mapOf(PEANUTS to EmulatorPlace(null, EmulatorPlan.ChooseInApp("peanuts"))), null, null) { _, _ -> }
-        assertEquals("A opens it: in Settings > Library > Add folder > Saves, choose SYSTEMS/peanuts.", (rows.single() as SettingsItem.Action).about)
+        val rows = emulatorFolderItems(listOf(PEANUTS), mapOf(PEANUTS to EmulatorPlace(null, EmulatorPlan.ChooseInApp("peanuts/saves"))), null, null) { _, _ -> }
+        assertEquals("A opens it. In Settings > Library, set the Saves folder to SYSTEMS/peanuts/saves, then the Builds folder to SYSTEMS/peanuts/builds.", (rows.single() as SettingsItem.Action).about)
+        // on Automatic it plays the platform, and Eden's settings stay within reach
+        val eden = "dev.eden.eden_emulator"
+        assertEquals(eden, settingsEmulator(listOf(PEANUTS, eden), null))
+        assertEquals(PEANUTS, settingsEmulator(listOf(PEANUTS, eden), PEANUTS))
+        assertEquals(PEANUTS, settingsEmulator(listOf(PEANUTS), null))
+        assertEquals(
+            "Peanuts Native for the games it built, Eden for the others. A goes to the next one.",
+            (emulatorRow("switch", listOf(PEANUTS, eden), null) {} as SettingsItem.Action).about,
+        )
         assertEquals("Only Peanuts Native's sync, once its saves folder is in SYSTEMS.", (platformSavesItem(null, null, switch = true, openEmulators = null) as SettingsItem.Action).about)
     }
 }

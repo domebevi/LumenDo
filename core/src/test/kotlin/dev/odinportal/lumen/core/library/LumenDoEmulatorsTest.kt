@@ -44,7 +44,7 @@ class LumenDoEmulatorsTest {
     @Test
     fun theRecommendedEmulatorIsTheFirstOfEverySystem() {
         for (system in Emulation.systems) assertTrue(system.id, Emulation.isRecommended(Emulation.emulatorsOf(system).first().id))
-        for (other in listOf("com.github.stenzek.duckstation", "dev.nxnative.android.peanuts", "xyz.aethersx2.android", "org.dolphinemu.dolphinemu")) {
+        for (other in listOf("com.github.stenzek.duckstation", "dev.bananative.android", "xyz.aethersx2.android", "org.dolphinemu.dolphinemu")) {
             assertTrue(other, !Emulation.isRecommended(other) && other in Emulation.emulatorPackages)
         }
     }

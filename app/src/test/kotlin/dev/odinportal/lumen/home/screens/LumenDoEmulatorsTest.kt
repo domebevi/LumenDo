@@ -93,6 +93,8 @@ class LumenDoEmulatorsTest {
     fun anUpdateIsToldFromAVersionWrittenAnotherWay() {
         assertTrue(EmulatorCatalog.isOlder("1.22.0_GIT", null, null, "1.22.2"))
         assertFalse(EmulatorCatalog.isOlder("1.22.2_GIT", "1.22.0", null, "1.22.2"))
+        assertFalse("Peanuts Native's release has a number of its own", EmulatorCatalog.isOlder("0.2.3", null, null, "v0.2.3-1"))
+        assertTrue(EmulatorCatalog.isOlder("0.2.2.1", "v0.2.2.1-1", null, "v0.2.3-1"))
         assertFalse("newer than the release", EmulatorCatalog.isOlder("v2.0.3", null, null, "2.0.2"))
         assertFalse("never looked before", EmulatorCatalog.isOlder("2609b", null, null, "CS-3"))
         assertTrue(EmulatorCatalog.isOlder("2609b", null, "CS-3", "CS-4"))

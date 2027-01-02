@@ -58,8 +58,9 @@ object EmulatorCatalog {
         CatalogApp("com.joeyos.dolphinemu", "DolphinCS", "GameCube and Wii", AppSource.GitHub("JoeysRetroHandhelds/DolphinCS")),
         CatalogApp("com.armsx2", "ARMSX2", "PlayStation 2", AppSource.GitHub("ARMSX2/ARMSX2")),
         CatalogApp("org.ppsspp.ppsspp", "PPSSPP", "PSP", PPSSPP),
+        CatalogApp("dev.nxnative.android.peanuts", "Peanuts Native", "Nintendo Switch: the games it supports, built on the console", AppSource.GitHub("igawa6/peanuts-native"), Regex("PeanutsNative-[0-9.]+\\.apk")),
         // the others are for older devices, or pose as another app
-        CatalogApp("dev.eden.eden_emulator", "Eden", "Nintendo Switch", EDEN, Regex("Eden-Android-.*-standard\\.apk")),
+        CatalogApp("dev.eden.eden_emulator", "Eden", "Nintendo Switch: the other games", EDEN, Regex("Eden-Android-.*-standard\\.apk")),
         CatalogApp("com.rfandango.haku_x", "hakuX", "Xbox. LumenDo can't start its games yet.", AppSource.GitHub("rfandango/hakuX"), inSetup = false),
         // the others of a release pose as another app (`DroidDeck-0.9.2-pubg.apk`)
         CatalogApp("com.droiddeck.launcher", "DroidDeck", "Steam", AppSource.GitLab("droiddeck/DroidDeck"), Regex("DroidDeck-[0-9.]+\\.apk")),
@@ -92,7 +93,7 @@ object EmulatorCatalog {
      * release: then it is the release it was [installedFrom] here, or else the newest one known [before], that is compared.
      */
     fun isOlder(version: String, installedFrom: String?, before: String?, newest: String): Boolean {
-        fun numbers(text: String) = text.removePrefix("v").substringBefore('_').takeIf { Regex("\\d+(\\.\\d+)+").matches(it) }
+        fun numbers(text: String) = text.removePrefix("v").substringBefore('_').substringBefore('-').takeIf { Regex("\\d+(\\.\\d+)+").matches(it) }
         val (now, new) = numbers(version) to numbers(newest)
         if (now != null && now == new) return false
         if (installedFrom != null) return installedFrom != newest

@@ -33,7 +33,7 @@ sealed interface LaunchRecovery {
                 when {
                     romUnreadable || system == null -> null
                     installed.size > 1 -> PlayWith
-                    installed.isEmpty() -> system.emulators.firstOrNull { it.opens(fileName) }?.packageName
+                    installed.isEmpty() -> Emulation.emulatorsFor(system, fileName).firstOrNull()?.packageName
                         ?.let { GetApp(it, Emulation.emulatorName(it)) }
                     else -> null
                 }

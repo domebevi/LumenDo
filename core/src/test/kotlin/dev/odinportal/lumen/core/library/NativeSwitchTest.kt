@@ -37,6 +37,17 @@ class NativeSwitchTest {
         assertEquals("Eden", Emulation.emulatorName("dev.eden.eden_emulator"))
     }
 
+    /** LumenDo (user, 2027-01-02): Peanuts Native is the Switch's own; a dump it may not have built goes to Eden, unless it was chosen. */
+    @Test
+    fun peanutsIsTheSwitchsOwnAndEdenPlaysTheDumps() {
+        val peanuts = "dev.nxnative.android.peanuts"
+        val eden = "dev.eden.eden_emulator"
+        assertEquals(peanuts, Emulation.resolveEmulator(switch, { true })?.packageName)
+        assertEquals(listOf(eden, peanuts), Emulation.emulatorsFor(switch, "Game.nsp").map { it.packageName }.filter { it == eden || it == peanuts })
+        assertEquals(peanuts, Emulation.resolveEmulator(switch, { true }, gameChoice = peanuts, fileName = "Game.nsp")?.packageName)
+        assertEquals(peanuts, Emulation.resolveEmulator(switch, { it == peanuts }, fileName = "Game.nsp")?.packageName)
+    }
+
     /** Reddit, 2.0.0: Eden Nightly installed, yet Play said no Switch emulator was installed. */
     @Test
     fun edenNightlyAndOtherEdenBuildsPlaySwitchDumps() {
