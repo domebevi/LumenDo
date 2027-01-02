@@ -1,5 +1,6 @@
 package dev.odinportal.lumen.home.shell
 
+import dev.odinportal.lumen.core.backup.BackupArchive
 import dev.odinportal.lumen.core.backup.GameBackup
 import dev.odinportal.lumen.core.backup.GameBackupSize
 import dev.odinportal.lumen.core.backup.GameMarks
@@ -32,7 +33,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /** LumenDo (user, 2027-01-01): a backup's parts, ticked when it is saved and when it is restored. */
@@ -67,8 +67,8 @@ class LumenDoBackupTest {
             zip.closeEntry()
         }
 
-        override suspend fun restore(zip: ZipInputStream?, videos: Boolean, marks: Map<String, GameMarks>, keepLogo: suspend (String, File) -> Unit): Map<String, String> {
-            gotArt = zip?.nextEntry?.name == "games.json"
+        override suspend fun restore(archive: BackupArchive?, videos: Boolean, marks: Map<String, GameMarks>, keepLogo: suspend (String, File) -> Unit): Map<String, String> {
+            gotArt = archive != null && "games.json" in archive.files
             this.marks = marks
             return found.filterKeys { it in marks }
         }
@@ -153,12 +153,31 @@ class LumenDoBackupTest {
     @Test
     fun aBackupFromBeforeThePartsStillOpens() {
         val old = """{"lumenBackup":1,"shell":{"musicVolume":40},"ui":{},"favourites":["a"],"hidden":[],"playHistory":[{"game":"a","start":1,"end":2}]}"""
-        val read = BackupParts.read(ByteArrayInputStream(old.toByteArray()))!!
+        val read = BackupParts.read(fileOf(old.toByteArray()))
         assertEquals(setOf(BackupPart.SETTINGS, BackupPart.PLAY_TIME, BackupPart.FAVOURITES), read.parts)
-        assertNull(read.rest)
-        assertNull(BackupParts.read(ByteArrayInputStream("""{"name":"else"}""".toByteArray())))
-        assertNull(BackupParts.read(ByteArrayInputStream("PK not a zip".toByteArray())))
-        assertNull(BackupParts.read(ByteArrayInputStream(ByteArray(0))))
+        assertNull(read.archive)
+    }
+
+    private fun fileOf(bytes: ByteArray) = File.createTempFile("backup", null).apply {
+        deleteOnExit()
+        writeBytes(bytes)
+    }
+
+    private fun refusal(source: BackupSource): String = try {
+        BackupParts.take(source)
+        "taken"
+    } catch (e: BackupUnreadable) {
+        e.words
+    }
+
+    @Test
+    fun aRefusedFileSaysWhy() {
+        fun bytes(bytes: ByteArray) = BackupSource { ByteArrayInputStream(bytes) }
+        assertTrue(refusal(bytes("""{"name":"else"}""".toByteArray())).contains("isn't a LumenDo backup"))
+        assertTrue(refusal(bytes(ByteArray(0))).contains("isn't a LumenDo backup"))
+        assertTrue(refusal(bytes("PK not a zip".toByteArray())).contains("damaged"))
+        assertTrue(refusal(BackupSource { throw SecurityException("no grant") }).contains("can't open"))
+        assertTrue(refusal(BackupSource { null }).contains("can't open"))
     }
 
     @Test

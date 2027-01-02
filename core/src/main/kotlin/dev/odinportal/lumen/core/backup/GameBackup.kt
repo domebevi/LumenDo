@@ -20,10 +20,8 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /** How much a backup's pictures and videos take, in bytes. */
@@ -47,12 +45,12 @@ interface GameBackup {
     suspend fun write(zip: ZipOutputStream, videos: Boolean, logos: Map<String, File>)
 
     /**
-     * Takes the games from [zip] (a backup read past its first entry; null: one without them) and finds them here, with the
+     * Takes the games from [archive] (null: a backup without them) and finds them here, with the
      * games [marks] names: their ids in the backup to their ids here. Each platform's logo goes to [keepLogo]. Nothing
-     * changes on the device when [zip] can't be read to its end: it throws [IOException].
+     * changes on the device when they can't be read: it throws [IOException].
      */
     suspend fun restore(
-        zip: ZipInputStream?,
+        archive: BackupArchive?,
         videos: Boolean,
         marks: Map<String, GameMarks>,
         keepLogo: suspend (String, File) -> Unit = { _, _ -> },
@@ -134,13 +132,13 @@ class StoredGameBackup(
             game.chosen.forEach { add("$CHOSEN/$index/${it.name}", it) }
         }
         logos.forEach { (system, file) -> add("$LOGOS/$system.webp", file) }
-        // a file cut short has no end
+        // (builds before 2027-01-02 take a backup without it for one cut short)
         zip.putNextEntry(ZipEntry(END))
         zip.closeEntry()
     }
 
     override suspend fun restore(
-        zip: ZipInputStream?,
+        archive: BackupArchive?,
         videos: Boolean,
         marks: Map<String, GameMarks>,
         keepLogo: suspend (String, File) -> Unit,
@@ -150,7 +148,7 @@ class StoredGameBackup(
             val staging = File(dir, STAGING + System.nanoTime().toString(36))
             try {
                 staging.mkdirs()
-                val ids = if (zip == null) emptyList() else unpack(zip, staging, videos)
+                val ids = if (archive == null) emptyList() else unpack(archive, staging, videos)
                 // the games the backup names without art of theirs (played, favourite, in a collection)
                 var next = ids.size
                 for ((id, mark) in marks) {
@@ -174,7 +172,15 @@ class StoredGameBackup(
                 before[id]?.let { joinWaiting(it, folder) }
                 if (folder.isDirectory) folder.renameTo(File(dir, "$stamp-${folder.name}"))
             }
-            File(staging, LOGOS).listFiles()?.forEach { keepLogo(it.name.removeSuffix(".webp"), it) }
+            File(staging, LOGOS).listFiles()?.forEach { logo ->
+                try {
+                    keepLogo(logo.name.removeSuffix(".webp"), logo)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    LumenLog.w(TAG, "A logo of the backup wasn't restored", e.message)
+                }
+            }
             staging.deleteRecursively()
             place(restoring = true)
         }
@@ -192,26 +198,18 @@ class StoredGameBackup(
         (if (keepsOld) new else old).deleteRecursively()
     }
 
-    /** [zip]'s files into [into], a folder per game; the games' ids, in order. */
-    private fun unpack(zip: ZipInputStream, into: File, videos: Boolean): List<String> {
-        var ids = emptyList<String>()
-        var ended = false
-        while (true) {
-            val entry = zip.nextEntry ?: break
-            if (entry.isDirectory) continue
-            if (entry.name == END) ended = true
-            if (entry.name == GAMES) {
-                val list = JSONObject(readText(zip)).optJSONArray("games") ?: JSONArray()
-                ids = (0 until list.length()).map { index ->
-                    val game = list.optJSONObject(index) ?: return@map ""
-                    val id = game.optString("id")
-                    if (id.isNotEmpty()) File(File(into, index.toString()).apply { mkdirs() }, GAME).writeText(game.toString())
-                    id
-                }
-                continue
-            }
+    /** [archive]'s files into [into], a folder per game; the games' ids, in order. A damaged picture is left out. */
+    private fun unpack(archive: BackupArchive, into: File, videos: Boolean): List<String> {
+        val list = JSONObject(archive.text(GAMES, MAX_GAMES_BYTES) ?: throw IOException("The backup has no games")).optJSONArray("games") ?: JSONArray()
+        val ids = (0 until list.length()).map { index ->
+            val game = list.optJSONObject(index) ?: return@map ""
+            val id = game.optString("id")
+            if (id.isNotEmpty()) File(File(into, index.toString()).apply { mkdirs() }, GAME).writeText(game.toString())
+            id
+        }
+        for ((path, entry) in archive.files) {
             // only the names a backup writes: never a path of the file's own making
-            val parts = entry.name.split('/')
+            val parts = path.split('/')
             val name = parts.last()
             if (!SavedGameInfo.isFileName(name) || (SavedGameInfo.isVideo(name) && !videos)) continue
             val folder = when {
@@ -221,9 +219,12 @@ class StoredGameBackup(
                 else -> continue
             }
             folder.mkdirs()
-            File(folder, name).outputStream().use { zip.copyTo(it) }
+            val file = File(folder, name)
+            if (!file.outputStream().use { archive.copy(entry, it) }) {
+                LumenLog.w(TAG, "A damaged file of the backup was left out", name)
+                file.delete()
+            }
         }
-        if (!ended) throw IOException("The backup is cut short")
         return ids
     }
 
@@ -311,12 +312,6 @@ class StoredGameBackup(
         } catch (e: IOException) {
             LumenLog.w(TAG, "Found games not kept", e.message)
         }
-    }
-
-    private fun readText(input: InputStream): String {
-        val bytes = input.readNBytes(MAX_GAMES_BYTES + 1)
-        if (bytes.size > MAX_GAMES_BYTES) throw IOException("The backup's games are too long")
-        return String(bytes, Charsets.UTF_8)
     }
 
     private companion object {

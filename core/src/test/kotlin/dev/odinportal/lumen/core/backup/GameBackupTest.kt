@@ -32,6 +32,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
@@ -112,7 +114,53 @@ class GameBackupTest {
         return out.toByteArray()
     }
 
-    private fun zip(bytes: ByteArray) = ZipInputStream(ByteArrayInputStream(bytes))
+    private fun zip(bytes: ByteArray) =
+        BackupArchive(File.createTempFile("backup", ".zip", devices.first().files).apply { writeBytes(bytes) })
+
+    /** [bytes] packed again by another app: sorted, in a folder, not compressed. */
+    private fun repacked(bytes: ByteArray): ByteArray {
+        val files = ZipInputStream(ByteArrayInputStream(bytes)).use { zip -> generateSequence { zip.nextEntry?.let { it.name to zip.readBytes() } }.toList() }
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry("LumenDo/"))
+            zip.closeEntry()
+            for ((name, data) in (files + ("backup.json" to "{}".toByteArray())).sortedBy { it.first }) {
+                zip.putNextEntry(
+                    ZipEntry("LumenDo/$name").apply {
+                        method = ZipEntry.STORED
+                        size = data.size.toLong()
+                        crc = CRC32().apply { update(data) }.value
+                    },
+                )
+                zip.write(data)
+                zip.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+
+    /** LumenDo (user, 2027-01-02): a good backup was refused; who packed it and in which order doesn't matter. */
+    @Test
+    fun aBackupPackedAgainByAnotherAppIsReadTheSame() = runBlocking {
+        val bytes = repacked(odin2().saved())
+        val odin3 = Device().apply { add(NEW) }
+        assertEquals("{}", zip(bytes).text(BackupArchive.TEXT, 100))
+        assertEquals(mapOf(OLD to NEW), odin3.backup.restore(zip(bytes), videos = true, marks = emptyMap()))
+        assertEquals("cover.webp", textOf(odin3.db.metadataDao().get(NEW)!!.coverUri))
+    }
+
+    @Test
+    fun aDamagedPictureIsLeftOutAndTheRestComesBack() = runBlocking {
+        val bytes = repacked(odin2().saved())
+        // the stored picture's own bytes ("tile.webp" after its name): one changed
+        val text = String(bytes, Charsets.ISO_8859_1)
+        bytes[text.indexOf("tile.webptile.webp") + "tile.webp".length] = 'X'.code.toByte()
+        val odin3 = Device().apply { add(NEW) }
+        odin3.backup.restore(zip(bytes), videos = true, marks = emptyMap())
+        val row = odin3.db.metadataDao().get(NEW)!!
+        assertNull(row.squareUri)
+        assertEquals("cover.webp", textOf(row.coverUri))
+    }
 
     private fun textOf(uri: String?) = File(Uri.parse(uri).path!!).readText()
 

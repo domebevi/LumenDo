@@ -1,10 +1,12 @@
 package dev.odinportal.lumen.home.shell
 
+import dev.odinportal.lumen.core.backup.BackupArchive
 import org.json.JSONException
 import org.json.JSONObject
-import java.io.BufferedInputStream
+import java.io.Closeable
+import java.io.File
+import java.io.IOException
 import java.io.InputStream
-import java.util.zip.ZipInputStream
 
 /**
  * LumenDo (user, 2027-01-01): what a backup can hold, each ticked or not when it is saved and again when it is restored.
@@ -28,8 +30,6 @@ fun Set<BackupPart>.with(part: BackupPart, on: Boolean): Set<BackupPart> = when 
 }
 
 object BackupParts {
-    /** The first entry of a backup with art: [SettingsBackup]'s text, on its own in one without. */
-    const val TEXT_ENTRY = "backup.json"
     private const val MEDIA = "media"
     internal const val MAX_TEXT_BYTES = 16 * 1024 * 1024
 
@@ -63,26 +63,58 @@ object BackupParts {
         if (BackupPart.COLLECTIONS in parts) (backup.collections + backup.platforms).forEach { addAll(it.gameIds) }
     }
 
-    /**
-     * [input]'s text: the whole file, or the first entry of one with art, [input] then being read on from there in
-     * [ReadBackup.rest]. Null when it isn't a backup.
-     */
-    fun read(input: InputStream): ReadBackup? {
-        val start = BufferedInputStream(input)
-        start.mark(2)
-        val zipped = start.read() == 'P'.code && start.read() == 'K'.code
-        start.reset()
-        val zip = if (zipped) ZipInputStream(start) else null
-        if (zip != null && zip.nextEntry?.name != TEXT_ENTRY) return null
-        val text = readCapped(zip ?: start) ?: return null
-        return try {
-            ReadBackup(text, of(text), zip)
-        } catch (_: JSONException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
+    /** The backup in [file], a zip with its art or the text on its own. Throws [BackupUnreadable] when it isn't one. */
+    fun read(file: File): ReadBackup {
+        val zipped = file.inputStream().use { it.read() == 'P'.code && it.read() == 'K'.code }
+        val archive = try {
+            if (zipped) BackupArchive(file) else null
+        } catch (e: IOException) {
+            throw BackupUnreadable("The file is damaged or incomplete.", e)
+        }
+        try {
+            val text = (if (archive != null) archive.text(BackupArchive.TEXT, MAX_TEXT_BYTES) else file.inputStream().use(::readCapped))
+                ?: throw BackupUnreadable(NOT_A_BACKUP)
+            return ReadBackup(text, of(text), archive)
+        } catch (e: Exception) {
+            archive?.close()
+            throw when (e) {
+                is BackupUnreadable -> e
+                is IOException -> BackupUnreadable("The file is damaged or incomplete.", e)
+                is JSONException, is IllegalArgumentException -> BackupUnreadable(NOT_A_BACKUP, e)
+                else -> e
+            }
         }
     }
+
+    /**
+     * The picked [source] copied to this device and read: it may come from a cloud or another app, which lets it be read only
+     * for a while. Throws [BackupUnreadable].
+     */
+    fun take(source: BackupSource): PickedBackup {
+        val file = File(System.getProperty("java.io.tmpdir").orEmpty(), COPY)
+        try {
+            val input = try {
+                source.open()
+            } catch (e: SecurityException) {
+                throw BackupUnreadable(CANT_OPEN, e)
+            } catch (e: IOException) {
+                throw BackupUnreadable(CANT_OPEN, e)
+            } ?: throw BackupUnreadable(CANT_OPEN)
+            try {
+                input.use { from -> file.outputStream().use { from.copyTo(it, 1 shl 16) } }
+            } catch (e: IOException) {
+                throw BackupUnreadable("It couldn't be copied to this device. Check the free space.", e)
+            }
+            return read(file).use { PickedBackup(file, it.parts) }
+        } catch (e: Throwable) {
+            file.delete()
+            throw e
+        }
+    }
+
+    private const val NOT_A_BACKUP = "The file isn't a LumenDo backup."
+    private const val CANT_OPEN = "Android can't open the file. Copy it to this device and pick it again."
+    private const val COPY = "lumendo-restore.backup"
 
     /** The text, or null when it is longer than [MAX_TEXT_BYTES]: never more than that is read into memory. */
     internal fun readCapped(input: InputStream): String? {
@@ -91,11 +123,18 @@ object BackupParts {
     }
 }
 
-/** A backup's text and what it holds; [rest] is the file from its games on (null: it has none). */
-class ReadBackup(val text: String, val parts: Set<BackupPart>, val rest: ZipInputStream?)
+/** Why a picked file can't be restored, in words for the player. */
+class BackupUnreadable(val words: String, cause: Throwable? = null) : IOException(words, cause)
 
-/** A backup picked to restore: its parts are ticked on its page before anything changes. */
-class PickedBackup(val source: BackupSource, val parts: Set<BackupPart>)
+/** A backup's text and what it holds; [archive] is the file with its games' art (null: it has none). */
+class ReadBackup(val text: String, val parts: Set<BackupPart>, val archive: BackupArchive?) : Closeable {
+    override fun close() {
+        archive?.close()
+    }
+}
+
+/** A backup picked to restore, copied to this device: its parts are ticked on its page before anything changes. */
+class PickedBackup(val file: File, val parts: Set<BackupPart>)
 
 /** The same backup with each game under its id on this device ([ids]: the backup's to this one's). */
 fun SettingsBackup.withIds(ids: Map<String, String>): SettingsBackup {

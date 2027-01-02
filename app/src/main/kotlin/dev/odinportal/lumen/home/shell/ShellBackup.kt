@@ -3,6 +3,7 @@ package dev.odinportal.lumen.home.shell
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.odinportal.lumen.core.backup.BackupArchive
 import dev.odinportal.lumen.core.backup.GameMarks
 import dev.odinportal.lumen.core.diagnostics.LumenLog
 import dev.odinportal.lumen.core.settings.UiSettings
@@ -12,7 +13,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -71,7 +71,7 @@ fun ShellController.backUp(parts: Set<BackupPart>) {
             val text = BackupParts.only(current.copy(playHistory = history).toJson(), parts).toByteArray(Charsets.UTF_8)
             if (withArt) {
                 val zip = ZipOutputStream(out.buffered(1 shl 16))
-                zip.putNextEntry(ZipEntry(BackupParts.TEXT_ENTRY))
+                zip.putNextEntry(ZipEntry(BackupArchive.TEXT))
                 zip.write(text)
                 zip.closeEntry()
                 games.write(zip, videos = BackupPart.VIDEOS in parts, logos = platformLogoFiles())
@@ -119,26 +119,26 @@ fun ShellController.pickBackup() {
     val opened = deps.backupFiles.open { source ->
         source ?: return@open
         deps.scope.launch {
-            val parts = withContext(Dispatchers.IO) {
-                try {
-                    source.open()?.use { BackupParts.read(it)?.parts }
-                } catch (e: IOException) {
-                    LumenLog.w("LumenBackup", "Backup not read", e.message)
-                    null
-                } catch (e: SecurityException) {
-                    LumenLog.w("LumenBackup", "Backup not read", e.message)
-                    null
-                }
-            }
-            if (parts.isNullOrEmpty()) {
-                showNotice("Not a LumenDo backup", "")
-            } else {
-                backups.picked = PickedBackup(source, parts)
+            showNotice("Opening the backup", "")
+            try {
+                backups.picked = withContext(Dispatchers.IO) { BackupParts.take(source) }
                 navigate(Destination.RestoreBackup)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                backupFailed("Couldn't open the backup", e)
             }
         }
     }
     if (!opened) showNotice("No file picker", "")
+}
+
+/** Says what went wrong, with the error's own name: the one thing that tells two failures apart in a report. */
+private fun ShellController.backupFailed(title: String, e: Exception) {
+    LumenLog.w("LumenBackup", title, (e.cause ?: e).toString())
+    val words = (e as? BackupUnreadable)?.words ?: "It can't be read, or there isn't enough space."
+    val kind = (e.cause ?: e.takeIf { it !is BackupUnreadable })?.javaClass?.simpleName
+    showNotice(title, if (kind == null) words else "$words ($kind)")
 }
 
 /** The ticked [parts] of [picked], applied now; what isn't ticked stays as it is on this device. */
@@ -151,17 +151,15 @@ fun ShellController.restoreBackup(picked: PickedBackup, parts: Set<BackupPart>) 
             val games = deps.gameBackup
             val before = currentBackup()
             val (text, found) = withContext(Dispatchers.IO) {
-                val input = picked.source.open() ?: throw IOException("The backup can't be opened")
-                input.use {
-                    val read = BackupParts.read(it) ?: throw IOException("The backup can't be read")
+                BackupParts.read(picked.file).use { read ->
                     val text = BackupParts.only(read.text, wanted)
                     val backup = SettingsBackup.fromJson(text, before)
                     val marks = BackupParts.gamesIn(backup, wanted).associateWith { id ->
                         val marked = BackupPart.FAVOURITES in wanted
                         GameMarks(favourite = marked && id in backup.favourites, hidden = marked && id in backup.hidden)
                     }
-                    val rest = read.rest.takeIf { BackupPart.ARTWORK in wanted }
-                    text to games?.restore(rest, BackupPart.VIDEOS in wanted, marks) { system, logo ->
+                    val archive = read.archive.takeIf { BackupPart.ARTWORK in wanted }
+                    text to games?.restore(archive, BackupPart.VIDEOS in wanted, marks) { system, logo ->
                         deps.platformLogos.fromPicture(system, android.net.Uri.fromFile(logo).toString())
                     }
                 }
@@ -170,13 +168,15 @@ fun ShellController.restoreBackup(picked: PickedBackup, parts: Set<BackupPart>) 
             val backup = SettingsBackup.fromJson(text, currentBackup()).withIds(found.orEmpty())
             applyNow(backup)
             applyToLibrary(backup)
+            // done with the copy: the page goes back by itself
+            backups.picked = null
+            withContext(Dispatchers.IO) { picked.file.delete() }
             val waiting = games?.waiting?.value ?: 0
             showNotice("Backup restored", if (waiting > 0) waitingGames(waiting) else "", NoticeKind.DONE)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            LumenLog.w("LumenBackup", "Backup not restored", e.message)
-            showNotice("Couldn't restore", "The backup can't be read, or there isn't enough space.")
+            backupFailed("Couldn't restore", e)
         } finally {
             backups.restoring = false
         }
