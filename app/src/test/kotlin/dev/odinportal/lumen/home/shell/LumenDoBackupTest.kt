@@ -158,6 +158,25 @@ class LumenDoBackupTest {
         assertNull(read.archive)
     }
 
+    /** User, 2027-01-02: "Opening the backup" came up in red, as if it had failed. */
+    @Test
+    fun openingABackupIsNewsAndOnlyARefusalIsAProblem() = runTest {
+        val (_, old) = console(Games())
+        old.backUp(setOf(BackupPart.SETTINGS))
+        val (_, new) = console(Games())
+        new.pickBackup()
+        until { new.backups.picked != null }
+        assertEquals("Opening the backup", new.notices.current!!.title)
+        assertEquals(NoticeKind.INFO, new.notices.current!!.kind)
+
+        files.bytes = "else".toByteArray()
+        val (_, other) = console(Games())
+        other.pickBackup()
+        until { other.notices.current?.kind == NoticeKind.ALERT }
+        assertEquals("Couldn't open the backup", other.notices.current!!.title)
+        assertTrue("the refusal takes the place of the news", other.notices.queued.isEmpty())
+    }
+
     private fun fileOf(bytes: ByteArray) = File.createTempFile("backup", null).apply {
         deleteOnExit()
         writeBytes(bytes)

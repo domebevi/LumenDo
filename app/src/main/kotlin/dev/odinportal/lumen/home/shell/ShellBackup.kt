@@ -119,9 +119,10 @@ fun ShellController.pickBackup() {
     val opened = deps.backupFiles.open { source ->
         source ?: return@open
         deps.scope.launch {
-            showNotice("Opening the backup", "")
+            showNotice("Opening the backup", "", NoticeKind.INFO, key = BACKUP_OPEN_NOTICE)
             try {
                 backups.picked = withContext(Dispatchers.IO) { BackupParts.take(source) }
+                notices.withdraw(BACKUP_OPEN_NOTICE)
                 navigate(Destination.RestoreBackup)
             } catch (e: CancellationException) {
                 throw e
@@ -138,8 +139,11 @@ private fun ShellController.backupFailed(title: String, e: Exception) {
     LumenLog.w("LumenBackup", title, (e.cause ?: e).toString())
     val words = (e as? BackupUnreadable)?.words ?: "It can't be read, or there isn't enough space."
     val kind = (e.cause ?: e.takeIf { it !is BackupUnreadable })?.javaClass?.simpleName
-    showNotice(title, if (kind == null) words else "$words ($kind)")
+    showNotice(title, if (kind == null) words else "$words ($kind)", key = BACKUP_OPEN_NOTICE)
 }
+
+/** A backup being opened, and what went wrong with it in its place. */
+private const val BACKUP_OPEN_NOTICE = "backup-open"
 
 /** The ticked [parts] of [picked], applied now; what isn't ticked stays as it is on this device. */
 fun ShellController.restoreBackup(picked: PickedBackup, parts: Set<BackupPart>) {
