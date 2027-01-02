@@ -135,32 +135,6 @@ class LibraryFolderSetupTest {
     }
 
     @Test
-    fun anEsDeRomsFolderOnTheDeviceIsOfferedFirst() {
-        val found = "content://com.android.externalstorage.documents/document/primary%3AROMs"
-        start(installed = setOf(GameSource.EMULATION), prepare = { library.suggestedRoms = found })
-        // Android, All, Emulators
-        repeat(2) { press(KeyEvent.KEYCODE_BUTTON_R1) }
-        compose.onNodeWithText("Found ROMs on this device: $PICKER_STEPS").assertExists()
-        compose.onNodeWithTag(HomeKeys.EMPTY_ACTION).assertIsFocused()
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals(listOf(found), shell.folderPicker.initialUris)
-    }
-
-    @Test
-    fun withoutRomsAnywhereTheLibraryFolderHoldsThem() {
-        start(installed = setOf(GameSource.EMULATION))
-        shell.folderPicker.result = lumen
-        // Android, All, Emulators
-        repeat(2) { press(KeyEvent.KEYCODE_BUTTON_R1) }
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals(Destination.GameSources, controller.navigator.current.destination)
-        // nothing needs the player (no GameNative or DroidDeck): focus starts on folder access, which makes the ROMs folder
-        compose.onNodeWithTag(GameSourcesKeys.card(GameSourcesKeys.ACCESS)).assertIsSelected()
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals("$lumen/document/roms", shell.library.roms.value)
-    }
-
-    @Test
     fun folderNamesReadTheFolderInsideTheTree() {
         assertEquals("Documents/Lumen/gamenative", treeFolderLabel("$lumen/document/primary%3ADocuments%2FLumen%2Fgamenative"))
         assertEquals("Documents/Lumen", treeFolderLabel(lumen))

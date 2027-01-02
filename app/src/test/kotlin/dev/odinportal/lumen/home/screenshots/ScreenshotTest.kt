@@ -169,9 +169,6 @@ open class ScreenshotTest {
     fun emptySourceTab() = shoot("empty-source-tab", installed = setOf(GameSource.DROIDDECK), afterSettle = listOf(InputAction.NEXT_TAB, InputAction.NEXT_TAB))
 
     @Test
-    fun emptyEmulatorsTab() = shoot("empty-emulators-tab", installed = setOf(GameSource.EMULATION), afterSettle = listOf(InputAction.PREV_TAB))
-
-    @Test
     fun details() = shoot("details") { navigate(Destination.Details("hollow")) }
 
     @Test

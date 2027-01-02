@@ -663,7 +663,7 @@ private fun pcCard(controller: ShellController, pc: PcHostState, moonlight: Bool
     )
 }
 
-/** RomM: a self-hosted ROM library; its games show in Emulators and download into the ROMs folder. A opens its login. */
+/** RomM: a self-hosted ROM library; its games show in their consoles' tabs and download into the ROMs folder. A opens its login. */
 private fun rommCard(controller: ShellController, romm: dev.odinportal.lumen.core.romm.RomMState): SetupItem {
     val address = romm.address
     val status = when {
@@ -675,7 +675,7 @@ private fun rommCard(controller: ShellController, romm: dev.odinportal.lumen.cor
         key = GameSourcesKeys.ROMM,
         title = "RomM server",
         icon = SetupIcon.ROMS,
-        about = address ?: "Your RomM library: its games show in Emulators and download into the ROMs folder.",
+        about = address ?: "Your RomM library: its games show in their consoles' tabs and download into the ROMs folder.",
         ready = address != null && romm.error == null,
         optional = address == null,
         readyWord = status,

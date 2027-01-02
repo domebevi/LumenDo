@@ -99,6 +99,18 @@ class SourceTabsTest {
         )
     }
 
+    /** user, 2027-01-02: a tab per console, and none with all of them together. */
+    @Test
+    fun theEmulatorsGamesAreOnlyInTheirConsolesTabs() {
+        val rom = fakeGame(5, GameSource.EMULATION).copy(launchExtras = mapOf("system" to "snes"))
+        val tabs = homeTabs(listOf(rom), setOf(GameSource.EMULATION), emptyList(), autoPlatforms = true, pinnedApps = emptyList())
+        assertEquals(2, tabs.size)
+        assertEquals(SourceTab.ALL, tabs.first())
+        assertEquals(true, tabs.last() is PlatformTab && tabs.last().matches(rom))
+        // one that was first in the saved order is passed over
+        assertEquals(tabs, orderedTabs(tabs, listOf("EMULATION", "ALL")))
+    }
+
     @Test
     fun shoulderButtonsFilterTheRowBySource() {
         start()

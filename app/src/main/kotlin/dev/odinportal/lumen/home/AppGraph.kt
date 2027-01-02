@@ -87,7 +87,7 @@ class AppGraph(private val app: Application) {
         }
     }
 
-    /** The player's RomM server (Game sources), its games in the Emulators tab. */
+    /** The player's RomM server (Game sources), its games in their consoles' tabs. */
     val romm: dev.odinportal.lumen.core.romm.RomMLibrary by lazy {
         dev.odinportal.lumen.core.romm.RomMLibrary(app, dev.odinportal.lumen.core.romm.RomMStore(AndroidKeystoreCipher(), DataStoreSealedStorage(app)))
     }
